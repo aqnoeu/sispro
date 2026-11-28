@@ -152,3 +152,9 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - Cartões de processos com todos os vencimentos pendentes discretos, inclusive vencidos sem protocolo; sem contadores ou cores fortes. Autos: envelope com histórico, filtros, comunicação e resposta vinculáveis a documentos do próprio processo; navegação no visualizador existente.
 - Registro manual com data efetiva, ID opcional, peça opcional e seleção de um ou vários prazos; gravação condicional atômica, preservação do vencimento original e da minuta, metadados de auditoria. Não transmite petições. Prazo concluído sem protocolo continua pendente neste painel; suspensos ficam no histórico. Registros legados sem documento próprio precisam ser regularizados em Demandas e prazos antes de registrar protocolo.
 - Testes de regressão adicionados; CI, deploy e homologação autenticada ainda precisam ser confirmados. Sem migração ou exclusão de dados.
+
+
+## Editor de Peticionamento — 1.7.0 (etapa 2 de 6)
+- Etapa 1 homologada pelo responsável. Réguas horizontal (21 cm) e vertical (29,7 cm de referência), marcadores de margens e recuos manipuláveis por ponteiro e teclado; configurações numéricas de margens e parágrafo; intervalo de tabulação, estilos Normal, Título, Título 1/2 e Citação, espaçamento entre linhas/parágrafos e limpeza de formatação. Limpeza mantém texto, lista e margens. A tabulação é um intervalo uniforme configurável por parágrafo; paradas de tabulação individuais/alinhadas são uma extensão futura.
+- Documento estruturado v2 aditivo: leitura de v1 e texto legado, novos valores validados, gravação pelo mesmo fluxo condicional e permissões; versões anteriores do aplicativo não editam v2. Sem migrações. Folha contínua em A4 de referência, rolagem interna em telas pequenas, sem paginação real.
+- Testes de unidade e de navegador (fixtures) ampliados. CI, publicação, Windows e validação autenticada real a confirmar; etapa 3 após homologação.

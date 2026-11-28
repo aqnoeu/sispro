@@ -5,3 +5,44 @@
 .minuta-editor-controls{background:#fff;border-bottom:1px solid #dce8ef;flex-shrink:0}.minuta-editor-tab{font-size:.84rem;color:#006b9a;font-weight:600;border-bottom:2px solid #0098d6;width:max-content;padding:6px 14px;margin-left:12px}.minuta-toolbar{display:flex;align-items:center;gap:6px;padding:4px 12px;overflow-x:auto;min-width:0;background:#f8fafc}.minuta-tool-group{display:flex;align-items:center;gap:3px;flex-shrink:0;padding-right:7px;border-right:1px solid #dce8ef}.minuta-tool-group:last-child{border:0}.minuta-toolbar button{width:35px;min-height:36px;color:#456477;flex-shrink:0}.minuta-toolbar button:hover:not(:disabled),.minuta-back:hover{background:#edf2f5}.minuta-toolbar button[aria-pressed=true]{background:#ddf2fc;color:#006b9a;border-color:#b8dfef}.minuta-toolbar button:disabled{opacity:.38;cursor:default}.minuta-toolbar select{background:white;border:1px solid #dce8ef;border-radius:5px;padding:4px 6px;height:34px;font-size:.84rem;color:#16324f;max-width:155px}.minuta-editor-screen button:focus-visible,.minuta-editor-screen select:focus-visible{outline:2px solid #006b9a;outline-offset:2px}
 .minuta-editor-scroll{flex:1;min-height:0;overflow:auto;padding:20px 16px 30px;overscroll-behavior:contain}.minuta-paper{width:210mm;min-height:297mm;max-width:100%;margin:0 auto;background:#fff;box-shadow:0 2px 8px #16324f13;border:1px solid #d0dbe2;color:#161616;display:flex}.minuta-paper .ProseMirror{font-family:Arial,sans-serif;font-size:12pt;line-height:1.5;padding:25mm 25mm;min-height:calc(297mm - 2px);width:100%;outline:0;overflow-wrap:anywhere;white-space:pre-wrap;word-break:normal;flex:1}.minuta-paper .ProseMirror p{margin:0 0 .6em}.minuta-paper .ProseMirror li p{margin:0 0 .25em}.minuta-paper .ProseMirror ol,.minuta-paper .ProseMirror ul{padding-inline-start:32px;margin:.4em 0}.minuta-editor-footer{background:white;border-top:1px solid #dce8ef;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:5px 16px;color:#53647b;font-size:.72rem}.minuta-editor-loading{margin:10vh auto;max-width:540px;padding:20px}.minuta-editor-loading button{margin:8px}
 @media(max-width:720px){.minuta-editor-brand{padding:0 10px}.minuta-editor-brand>span{display:none}.minuta-editor-top{padding:6px 8px;gap:6px}.minuta-editor-save{width:100%;justify-content:space-between;gap:6px}.minuta-editor-save span{flex-basis:100%}.minuta-editor-save button{min-height:44px;flex:1;font-size:.8rem;padding:6px}.minuta-editor-scroll{padding:12px 8px}.minuta-paper .ProseMirror{padding:28px 20px;min-height:calc((100vw - 16px)*1.414)}.minuta-paper{min-height:calc((100vw - 16px)*1.414)}.minuta-toolbar{padding:4px 6px}.minuta-toolbar button{width:44px;min-height:44px}.minuta-editor-footer{font-size:.67rem;padding:5px 8px}}
+
+/* A régua usa a escala física CSS da mesma folha, inclusive em telas estreitas.
+   A área de trabalho rola horizontalmente sem redimensionar o documento. */
+.minuta-sheet-layout{width:calc(210mm + 32px);min-width:calc(210mm + 32px);margin:0 auto;display:grid;grid-template-columns:26px 210mm;grid-template-rows:36px auto;gap:6px;align-items:start}
+.minuta-sheet-layout .minuta-paper{grid-column:2;grid-row:2;width:210mm;max-width:none;min-height:297mm;margin:0;border:0;outline:1px solid #d0dbe2;box-sizing:border-box}
+.minuta-sheet-layout .minuta-paper .ProseMirror{box-sizing:border-box;min-height:297mm;min-width:0;padding:var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);tab-size:12.5mm}
+.minuta-editor-controls{position:relative;z-index:3}
+.minuta-ruler{position:relative;background:#e4ebef;border:1px solid #cddae2;color:#456477;box-sizing:border-box;user-select:none;touch-action:none}
+.minuta-ruler-h{grid-column:2;grid-row:1;width:210mm;height:34px}
+.minuta-ruler-v{grid-column:1;grid-row:2;width:26px;height:297mm}
+.minuta-ruler-active{position:absolute;background:#fff;inset:0}
+.minuta-ruler-tick{position:absolute;pointer-events:none;background:#889aa7}
+.minuta-ruler-h .minuta-ruler-tick{bottom:5px;height:4px;width:1px}
+.minuta-ruler-h .minuta-ruler-tick.major{height:8px}
+.minuta-ruler-h .minuta-ruler-tick small{position:absolute;bottom:9px;left:2px;font-size:9px;line-height:1}
+.minuta-ruler-v .minuta-ruler-tick{right:3px;width:4px;height:1px}
+.minuta-ruler-v .minuta-ruler-tick.major{width:8px}
+.minuta-ruler-v .minuta-ruler-tick small{position:absolute;right:10px;top:1px;font-size:9px;line-height:1}
+.minuta-ruler-marker{position:absolute;z-index:1;border:0;background:transparent;padding:0;display:grid;place-items:center;color:#006b9a;touch-action:none;cursor:ew-resize;min-width:12px;min-height:12px}
+.minuta-ruler-marker:disabled{cursor:default;opacity:.7}
+.minuta-ruler-h .minuta-ruler-marker{transform:translateX(-50%);width:16px;height:12px;top:0}
+.minuta-ruler-h .minuta-ruler-marker--indent,.minuta-ruler-h .minuta-ruler-marker--rightIndent{top:auto;bottom:0}
+.minuta-ruler-h .minuta-ruler-marker--first{top:12px}
+.minuta-ruler-marker span{display:block;background:currentColor;width:9px;height:8px;border-radius:1px}
+.minuta-ruler-marker--first span{clip-path:polygon(0 0,100% 0,50% 100%)}
+.minuta-ruler-marker--indent span,.minuta-ruler-marker--rightIndent span{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.minuta-ruler-marker--left,.minuta-ruler-marker--right,.minuta-ruler-marker--top,.minuta-ruler-marker--bottom{color:#647989}
+.minuta-ruler-v .minuta-ruler-marker{transform:translateY(-50%);right:0;width:16px;height:18px;cursor:ns-resize}
+.minuta-ruler-v .minuta-ruler-marker span{width:10px;height:4px}
+.minuta-paper .ProseMirror p.minuta-paragraph--title{font-size:18pt;font-weight:700}
+.minuta-paper .ProseMirror p.minuta-paragraph--heading1{font-size:15pt;font-weight:700}
+.minuta-paper .ProseMirror p.minuta-paragraph--heading2{font-size:13pt;font-weight:700}
+.minuta-paper .ProseMirror p.minuta-paragraph--quote{font-style:italic;color:#333}
+.minuta-layout-panel{position:absolute;z-index:5;top:100%;right:10px;width:min(410px,calc(100vw - 20px));background:#fff;border:1px solid #cddce6;border-radius:8px;box-shadow:0 8px 24px #16324f20;padding:12px;color:#16324f}
+.minuta-layout-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:.9rem}
+.minuta-layout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.minuta-layout-grid label{display:grid;gap:4px;font-size:.78rem;min-width:0}
+.minuta-layout-grid input,.minuta-layout-grid select{width:100%;max-width:none;min-width:0;border:1px solid #cddce6;border-radius:5px;padding:6px;color:#16324f;background:#fff;height:36px}
+.minuta-layout-grid small{grid-column:1/-1;color:#53647b;white-space:normal;line-height:1.4}
+.minuta-layout-tools button[aria-expanded=true]{background:#ddf2fc}
+@media(max-width:720px){.minuta-sheet-layout{margin:0}.minuta-layout-panel{max-height:50vh;overflow:auto}.minuta-layout-grid input,.minuta-layout-grid select{height:44px}}
