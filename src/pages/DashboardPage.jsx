@@ -6,8 +6,10 @@ import { CollectionStatus } from '../components/ui/CollectionStatus'
 import { useAuth } from '../contexts/useAuth'
 import { useCollectionData } from '../services/local/useCollectionData'
 import { canAccessOwnedRow } from '../utils/accessScope'
-import { compareByDateDesc, formatDateLabel, formatDayMonth, toDateKey } from '../utils/dates'
-import { getProcessoStatusTone } from '../utils/processos'
+import { compareByDateDesc, formatDateLabel } from '../utils/dates'
+import { dashboardItems } from '../utils/dashboard.mjs'
+import { CalendarDays, ChevronLeft, ChevronRight, ArrowUpRight, Plus, CalendarCheck, Clock3, FilePenLine } from 'lucide-react'
+import '../styles/dashboard.css'
 import { rowBelongsToSector } from '../utils/sectorScope'
 import { usePageSearch } from './usePageSearch'
 
@@ -110,463 +112,49 @@ export function DashboardPage() {
   )
 }
 
-function ProcuradorDashboard({
-  currentUser,
-  latestPrecedent,
-  filteredProcessos,
-  filteredPrazos,
-  filteredAgenda,
-}) {
-  const navigate = useNavigate()
-  const [showPrecedentNotice, setShowPrecedentNotice] = useState(Boolean(latestPrecedent))
-  const [selectedProcessNumero, setSelectedProcessNumero] = useState('')
-  const calendarItems = useMemo(
-    () => [
-      ...filteredPrazos.map((item) => ({
-        id: item.id ?? `prazo-${item.item ?? 'sem-id'}`,
-        title: item.parte ?? item.item ?? 'Prazo sem descrição',
-        subtitle: [item.processo ?? item.numeroProcesso, item.responsavel ?? 'Sem responsável']
-          .filter(Boolean)
-          .join(' • '),
-        type: 'Prazo',
-        dateKey: toDateKey(item.vencimento),
-        timeLabel: formatDayMonth(item.vencimento),
-        processNumero: item.processo ?? item.numeroProcesso ?? '',
-      })),
-      ...filteredProcessos.map((item) => ({
-        id: item.numero ?? `processo-${item.assunto ?? 'sem-id'}`,
-        title: item.assunto ?? 'Processo sem assunto',
-        subtitle: item.fase ?? 'Fase não informada',
-        type: 'Processo',
-        dateKey: toDateKey(item.prazo),
-        timeLabel: formatDayMonth(item.prazo),
-        processNumero: item.numero,
-      })),
-      ...filteredAgenda.map((item) => ({
-        id: item.id ?? `agenda-${item.titulo ?? 'sem-id'}`,
-        title: item.titulo ?? 'Evento sem título',
-        subtitle: item.local ?? 'Local não informado',
-        type: item.tipo ?? 'Agenda',
-        dateKey: toDateKey(item.horario),
-        timeLabel: formatDayMonth(item.horario),
-      })),
-    ].filter((item) => item.dateKey),
-    [filteredAgenda, filteredPrazos, filteredProcessos],
-  )
-  const dashboardStats = [
-    { label: 'Processos cadastrados', value: String(filteredProcessos.length), trend: 'Acompanhamentos registrados' },
-    { label: 'Prazos cadastrados', value: String(filteredPrazos.length), trend: 'Controle atual do setor' },
-    {
-      label: 'Reuniões cadastradas',
-      value: String(filteredAgenda.filter((item) => String(item.tipo ?? '').toLowerCase() === 'reuniao').length),
-      trend: 'Compromissos classificados como reunião',
-    },
-    { label: 'Compromissos totais', value: String(filteredAgenda.length), trend: 'Agenda operacional cadastrada' },
+function ProcuradorDashboard({currentUser,latestPrecedent,filteredProcessos,filteredPrazos,filteredAgenda}) {
+  const navigate=useNavigate()
+  const todayKey=getTodayKey()
+  const [selectedDateKey,setSelectedDateKey]=useState(todayKey)
+  const [visibleMonthDate,setVisibleMonthDate]=useState(getDateFromKey(todayKey))
+  const [showQuickCreate,setShowQuickCreate]=useState(false)
+  const [showPrecedentNotice,setShowPrecedentNotice]=useState(Boolean(latestPrecedent))
+  const calendarItems=dashboardItems(filteredPrazos,filteredAgenda,filteredProcessos,currentUser,todayKey)
+  const dayItems=calendarItems.filter(x=>x.dateKey===selectedDateKey)
+  const calendarMonth=useMemo(()=>buildCalendarMonth(visibleMonthDate),[visibleMonthDate])
+  const selectedDateLabel=formatDateLabel(selectedDateKey)
+  const quickActions=buildQuickActions(selectedDateKey).filter(a=>{const root=a.href.split('?')[0].slice(1);return canAccess(currentUser,root,2)&&(root!=='prazos'||canAccess(currentUser,'processos',2))})
+  const pending=calendarItems.filter(x=>x.type==='Prazo')
+  const dashboardStats=[
+    {label:'Processos cadastrados',value:filteredProcessos.length,trend:'Acompanhamentos registrados'},
+    {label:'Prazos pendentes',value:pending.length,trend:'Aguardando atendimento ou protocolo'},
+    {label:'Vencidos sem protocolo',value:pending.filter(x=>x.overdue).length,trend:'Exigem acompanhamento'},
+    {label:'Compromissos',value:filteredAgenda.length,trend:'Agenda operacional'},
   ]
-  const todayKey = getTodayKey()
-  const [selectedDateKey, setSelectedDateKey] = useState(todayKey)
-  const [calendarView, setCalendarView] = useState('month')
-  const [visibleMonthDate, setVisibleMonthDate] = useState(getDateFromKey(todayKey))
-  const [showQuickCreate, setShowQuickCreate] = useState(false)
-  const selectedDayItems = calendarItems.filter((item) => item.dateKey === selectedDateKey)
-  const selectedDayVisibleItems = useMemo(
-    () => selectedDayItems.filter((item) => item.type !== 'Processo'),
-    [selectedDayItems],
-  )
-  const selectedProcess = useMemo(
-    () => filteredProcessos.find((item) => item.numero === selectedProcessNumero) ?? null,
-    [filteredProcessos, selectedProcessNumero],
-  )
-  const selectedProcessDemandas = useMemo(
-    () => [...filteredPrazos]
-      .filter((item) => (item.processo ?? item.numeroProcesso) === selectedProcessNumero)
-      .sort((left, right) => compareByDateDesc(left.vencimento, right.vencimento)),
-    [filteredPrazos, selectedProcessNumero],
-  )
-  const selectedDayOperationalItems = useMemo(
-    () => [
-      ...filteredPrazos
-        .filter((item) => toDateKey(item.vencimento) === selectedDateKey)
-        .map((item) => ({
-          id: item.id ?? item.documentId ?? `prazo-${item.item ?? 'sem-id'}`,
-          type: 'Prazo',
-          title: item.parte ?? item.item ?? 'Prazo sem descrição',
-          subtitle: [item.processo ?? item.numeroProcesso, item.item ?? 'Demanda processual']
-            .filter(Boolean)
-            .join(' • '),
-          timeLabel: formatDayMonth(item.vencimento),
-          status: item.status ?? 'Sem status',
-        })),
-      ...filteredAgenda
-        .filter((item) => toDateKey(item.horario) === selectedDateKey)
-        .map((item) => ({
-          id: item.id ?? `agenda-${item.titulo ?? 'sem-id'}`,
-          type: item.tipo ?? 'Agenda',
-          title: item.titulo ?? 'Evento sem título',
-          subtitle: item.local ?? 'Local não informado',
-          timeLabel: formatDayMonth(item.horario),
-          status: item.tipo ?? 'Agenda',
-        })),
-    ],
-    [filteredAgenda, filteredPrazos, selectedDateKey],
-  )
-  const calendarMonth = useMemo(
-    () => buildCalendarMonth(visibleMonthDate),
-    [visibleMonthDate],
-  )
-  const selectedDateLabel = formatDateLabel(selectedDateKey)
-  const quickActions = buildQuickActions(selectedDateKey).filter(a=>{const root=a.href.split('?')[0].slice(1);return canAccess(currentUser,root,2)&&(root!=='prazos'||canAccess(currentUser,'processos',2))})
-  const precedentSummary = truncateText(latestPrecedent?.ementa ?? '', 200)
-
-  useEffect(() => {
-    setShowPrecedentNotice(Boolean(latestPrecedent))
-  }, [latestPrecedent?.documentId, latestPrecedent?.id])
-
-  useEffect(() => {
-    if (!latestPrecedent) {
-      return undefined
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setShowPrecedentNotice(false)
-    }, 12000)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [latestPrecedent?.documentId, latestPrecedent?.id])
-
-  function handleQuickAction(href) {
-    if(quickActions.some(a=>a.href===href))navigate(href)
-  }
-
-  return (
-    <div className="page-stack">
-      {latestPrecedent && showPrecedentNotice ? (
-        <button
-          type="button"
-          className="precedent-notice"
-          onClick={() => navigate(`/jurisprudencia/precedentes/${latestPrecedent.documentId ?? latestPrecedent.id}`)}
-        >
-          <div>
-            <span className="precedent-notice__eyebrow">Novo precedente favorável</span>
-            <strong>{precedentSummary || 'Novo precedente favorável cadastrado'}</strong>
-            <small>
-              {latestPrecedent.createdAt
-                ? new Date(latestPrecedent.createdAt).toLocaleDateString('pt-BR')
-                : 'Cadastro recente'}
-            </small>
-          </div>
-          <span className="precedent-notice__cta">Abrir</span>
-        </button>
-      ) : null}
-
-      <section className="showcase-grid">
-        <article className="schedule-card">
-          <div className="panel-card__header">
-            <h4>Prazos e reuniões</h4>
-            <span>{selectedDateLabel}</span>
-          </div>
-
-          <div className="schedule-list">
-            {selectedDayOperationalItems.length ? (
-              selectedDayOperationalItems.map((item) => (
-                <div key={item.id} className="schedule-item">
-                  <div className="schedule-item__date">{item.timeLabel}</div>
-                  <div>
-                    <strong>{item.title}</strong>
-                    <p>{item.subtitle}</p>
-                  </div>
-                  <span>{item.status}</span>
-                </div>
-              ))
-            ) : (
-              <div className="calendar-card__empty">
-                Nenhum prazo ou reunião registrado para a data selecionada.
-              </div>
-            )}
-          </div>
-        </article>
-
-        <article className="calendar-card">
-          <div className="panel-card__header">
-            <h4>Agenda institucional</h4>
-            <span>{calendarView === 'month' ? calendarMonth.monthLabel : `${selectedDayVisibleItems.length} itens no dia`}</span>
-          </div>
-          {calendarView === 'month' ? (
-            <>
-              <div className="calendar-card__toolbar">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setVisibleMonthDate(getShiftedMonthDate(visibleMonthDate, -1))}
-                >
-                  Mês anterior
-                </button>
-                <div className="calendar-card__month">{calendarMonth.monthLabel}</div>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setVisibleMonthDate(getShiftedMonthDate(visibleMonthDate, 1))}
-                >
-                  Próximo mês
-                </button>
-              </div>
-              <div className="calendar-grid" role="grid" aria-label={`Calendário de ${calendarMonth.monthLabel}`}>
-                {calendarMonth.weekdays.map((day) => (
-                  <div key={day} className="calendar-grid__weekday">
-                    {day}
-                  </div>
-                ))}
-                {calendarMonth.days.map((day) => {
-                  const dayItems = calendarItems.filter((item) => item.dateKey === day.dateKey)
-                  const dayTypes = [...new Set(dayItems.map((item) => getTypeTone(item.type)))]
-                  const isSelected = day.dateKey === selectedDateKey
-                  const isToday = day.dateKey === todayKey
-
-                  return (
-                    <button
-                      key={day.dateKey}
-                      type="button"
-                      className={`calendar-grid__day${day.isCurrentMonth ? '' : ' calendar-grid__day--muted'}${isSelected ? ' calendar-grid__day--selected' : ''}${isToday ? ' calendar-grid__day--today' : ''}`}
-                      onClick={() => {
-                        setSelectedDateKey(day.dateKey)
-                        setVisibleMonthDate(getDateFromKey(day.dateKey))
-                        setCalendarView('day')
-                        setShowQuickCreate(false)
-                      }}
-                    >
-                      <span>{day.dayNumber}</span>
-                      <div className="calendar-grid__markers">
-                        {dayTypes.map((tone) => (
-                          <i key={tone} className={`calendar-grid__marker calendar-grid__marker--${tone}`} />
-                        ))}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </>
-          ) : (
-            <div className="calendar-detail calendar-detail--inline">
-              <div className="calendar-detail__header">
-                <strong>{selectedDateLabel}</strong>
-                <small>Visualize os itens do dia, navegue entre datas e inclua novos registros rapidamente.</small>
-              </div>
-
-              <div className="calendar-detail__actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => {
-                    const previousDate = getRelativeDateKey(selectedDateKey, -1)
-                    setSelectedDateKey(previousDate)
-                    setVisibleMonthDate(getDateFromKey(previousDate))
-                    setShowQuickCreate(false)
-                  }}
-                >
-                  &lt;
-                </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => {
-                    setCalendarView('month')
-                    setShowQuickCreate(false)
-                  }}
-                >
-                  Mês
-                </button>
-                <button
-                  type="button"
-                  className={`secondary-button secondary-button--accent${showQuickCreate ? ' secondary-button--active' : ''}`}
-                  disabled={!quickActions.length} onClick={() => setShowQuickCreate((current) => !current)}
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => {
-                    const nextDate = getRelativeDateKey(selectedDateKey, 1)
-                    setSelectedDateKey(nextDate)
-                    setVisibleMonthDate(getDateFromKey(nextDate))
-                    setShowQuickCreate(false)
-                  }}
-                >
-                  &gt;
-                </button>
-              </div>
-
-              {showQuickCreate ? (
-                <div className="calendar-quick-create calendar-quick-create--compact">
-                  <div className="calendar-quick-create__header">
-                    <strong>Novo cadastro em {selectedDateLabel}</strong>
-                  </div>
-                  <div className="calendar-quick-create__actions">
-                    {quickActions.map((action) => (
-                      <button
-                        key={action.label}
-                        type="button"
-                        className="calendar-quick-create__button"
-                        onClick={() => handleQuickAction(action.href)}
-                      >
-                        {action.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="calendar-card__events">
-                {selectedDayVisibleItems.length ? (
-                  selectedDayVisibleItems.map((item) => (
-                    item.type === 'Prazo' && item.processNumero ? (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="calendar-card__event calendar-card__event--button"
-                        onClick={() => setSelectedProcessNumero(item.processNumero)}
-                      >
-                        <div className="calendar-card__event-top">
-                          <strong>{item.title}</strong>
-                          <span className={`calendar-event-tag calendar-event-tag--${getTypeTone(item.type)}`}>
-                            {item.type}
-                          </span>
-                        </div>
-                        <small>{item.timeLabel}{item.subtitle ? ` • ${item.subtitle}` : ''}</small>
-                      </button>
-                    ) : (
-                      <div key={item.id} className="calendar-card__event">
-                        <div className="calendar-card__event-top">
-                          <strong>{item.title}</strong>
-                          <span className={`calendar-event-tag calendar-event-tag--${getTypeTone(item.type)}`}>
-                            {item.type}
-                          </span>
-                        </div>
-                        <small>{item.timeLabel}{item.subtitle ? ` • ${item.subtitle}` : ''}</small>
-                      </div>
-                    )
-                  ))
-                ) : (
-                  <div className="calendar-card__empty">
-                    Nenhum processo, prazo ou reunião registrado para esta data.
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </article>
-      </section>
-
-      <section className="stats-strip">
-        {dashboardStats.map((item) => (
-          <article key={item.label} className="metric-card">
-            <strong>{item.value}</strong>
-            <span>{item.label}</span>
-            <small>{item.trend}</small>
-          </article>
-        ))}
-      </section>
-
-      {selectedProcess ? (
-        <div className="auth-modal-backdrop">
-          <section className="auth-modal processos-modal">
-            <div className="panel-card__header">
-              <h4>Detalhes do processo</h4>
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setSelectedProcessNumero('')}
-              >
-                Fechar
-              </button>
-            </div>
-
-            <div className="process-modal__content">
-              <dl className="process-detail-meta">
-                <div>
-                  <dt>Número CNJ</dt>
-                  <dd>{selectedProcess.numero}</dd>
-                </div>
-                <div>
-                  <dt>Parte</dt>
-                  <dd>{selectedProcess.parte}</dd>
-                </div>
-                <div>
-                  <dt>Assunto</dt>
-                  <dd>{selectedProcess.assunto}</dd>
-                </div>
-                <div>
-                  <dt>Órgão</dt>
-                  <dd>{selectedProcess.orgao}</dd>
-                </div>
-                <div>
-                  <dt>Fase</dt>
-                  <dd>{selectedProcess.fase}</dd>
-                </div>
-                <div>
-                  <dt>Prioridade</dt>
-                  <dd>{selectedProcess.prioridade}</dd>
-                </div>
-                <div>
-                  <dt>Status atual</dt>
-                  <dd><ProcessStatusChip value={selectedProcess.andamentoAtual} /></dd>
-                </div>
-                <div>
-                  <dt>Último protocolo</dt>
-                  <dd>{formatDayMonth(selectedProcess.dataUltimoProtocolo)}</dd>
-                </div>
-              </dl>
-
-              <section className="panel-card process-modal__section">
-                <div className="panel-card__header">
-                  <h4>Demandas e prazos</h4>
-                  <span>{selectedProcessDemandas.length} item(ns)</span>
-                </div>
-                <div className="process-demand-list">
-                  {selectedProcessDemandas.length ? (
-                    selectedProcessDemandas.map((item) => (
-                      <div key={item.id ?? item.documentId} className="process-demand-item">
-                        <div className="process-demand-item__top">
-                          <strong>{item.item ?? 'Prazo processual'}</strong>
-                          <ProcessStatusChip value={item.status ?? 'Planejado'} />
-                        </div>
-                        <div className="process-demand-item__meta">
-                          <span>Vencimento: {formatDateLabel(item.vencimento)}</span>
-                          <span>Parte: {item.parte ?? selectedProcess.parte}</span>
-                          <span>Responsável: {item.responsavel ?? 'Não informado'}</span>
-                        </div>
-                        {item.anexoUrl ? (
-                          <a className="table-link" href={item.anexoUrl} target="_blank" rel="noreferrer">
-                            {item.anexo || 'Abrir petição'}
-                          </a>
-                        ) : null}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="empty-state">Nenhuma demanda vinculada a este processo.</div>
-                  )}
-                </div>
-              </section>
-
-              {selectedProcess.observacoes ? (
-                <section className="panel-card process-modal__section">
-                  <div className="panel-card__header">
-                    <h4>Observações</h4>
-                    <span>Resumo operacional</span>
-                  </div>
-                  <p>{selectedProcess.observacoes}</p>
-                </section>
-              ) : null}
-            </div>
-          </section>
+  useEffect(()=>{setShowPrecedentNotice(Boolean(latestPrecedent));if(!latestPrecedent)return;const timer=window.setTimeout(()=>setShowPrecedentNotice(false),12000);return()=>window.clearTimeout(timer)},[latestPrecedent?.documentId,latestPrecedent?.id])
+  function selectDate(key){setSelectedDateKey(key);setVisibleMonthDate(getDateFromKey(key));setShowQuickCreate(false)}
+  function openItem(item){if(item.href)navigate(item.href)}
+  return <div className="page-stack operational-dashboard">
+    {latestPrecedent&&showPrecedentNotice&&<button type="button" className="precedent-notice" onClick={()=>navigate('/jurisprudencia/precedentes/'+(latestPrecedent.documentId??latestPrecedent.id))}><div><span className="precedent-notice__eyebrow">Novo precedente favorável</span><strong>{truncateText(latestPrecedent.ementa,200)||'Novo precedente favorável cadastrado'}</strong></div><span className="precedent-notice__cta">Abrir</span></button>}
+    <section className="showcase-grid dashboard-workspace">
+      <article className="schedule-card dashboard-panel">
+        <header className="dashboard-panel-heading"><div className="dashboard-heading-icon"><Clock3 size={21}/></div><div><h4>Prazos e reuniões</h4><small>{selectedDateLabel}</small></div><span className="dashboard-count">{dayItems.length} {dayItems.length===1?'item':'itens'}</span></header>
+        <div className="dashboard-day-tools"><button type="button" className="dashboard-icon" aria-label="Dia anterior" onClick={()=>selectDate(getRelativeDateKey(selectedDateKey,-1))}><ChevronLeft size={19}/></button><button type="button" className="dashboard-quiet" onClick={()=>selectDate(todayKey)}>Hoje</button><button type="button" className="dashboard-icon" aria-label="Próximo dia" onClick={()=>selectDate(getRelativeDateKey(selectedDateKey,1))}><ChevronRight size={19}/></button>{quickActions.length>0&&<button type="button" className="dashboard-quiet dashboard-new" aria-expanded={showQuickCreate} onClick={()=>setShowQuickCreate(v=>!v)}><Plus size={17}/> Novo</button>}</div>
+        {showQuickCreate&&<div className="dashboard-quick">{quickActions.map(a=><button type="button" key={a.label} className="secondary-button" onClick={()=>navigate(a.href)}>{a.label}</button>)}</div>}
+        <div className="schedule-list dashboard-list">{dayItems.length?dayItems.map(item=><button key={item.id} type="button" className="dashboard-task" disabled={!item.href} onClick={()=>openItem(item)}><span className="dashboard-task-icon">{item.type==='Prazo'?<FilePenLine size={20}/>:<CalendarDays size={20}/>}</span><span className="dashboard-task-copy"><strong>{item.title}</strong><small>{item.subtitle}</small><span className={'dashboard-task-status'+(item.overdue?' dashboard-task-status--late':'')}>{item.status}</span></span><ArrowUpRight size={19} className="dashboard-task-arrow" aria-hidden="true"/></button>):<div className="dashboard-empty"><CalendarCheck size={32} strokeWidth={1.5}/><strong>Sem compromissos pendentes</strong><small>Nenhum prazo ou reunião nesta data.</small></div>}</div>
+      </article>
+      <article className="calendar-card dashboard-panel">
+        <header className="dashboard-panel-heading"><div className="dashboard-heading-icon"><CalendarDays size={21}/></div><div><h4>Agenda institucional</h4><small>Selecione uma data para acompanhar</small></div></header>
+        <div className="calendar-card__toolbar dashboard-month"><button type="button" className="dashboard-icon" aria-label="Mês anterior" onClick={()=>setVisibleMonthDate(getShiftedMonthDate(visibleMonthDate,-1))}><ChevronLeft size={21}/></button><strong>{calendarMonth.monthLabel}</strong><button type="button" className="dashboard-icon" aria-label="Próximo mês" onClick={()=>setVisibleMonthDate(getShiftedMonthDate(visibleMonthDate,1))}><ChevronRight size={21}/></button></div>
+        <div className="calendar-grid dashboard-calendar" aria-label={'Calendário de '+calendarMonth.monthLabel}>
+          {calendarMonth.weekdays.map(day=><div key={day} className="calendar-grid__weekday">{day}</div>)}
+          {calendarMonth.days.map(day=>{const items=calendarItems.filter(x=>x.dateKey===day.dateKey);return <div key={day.dateKey} className={'dashboard-day'+(!day.isCurrentMonth?' dashboard-day--muted':'')+(day.dateKey===selectedDateKey?' dashboard-day--selected':'')+(day.dateKey===todayKey?' dashboard-day--today':'')}><button type="button" className="dashboard-day-number" aria-pressed={day.dateKey===selectedDateKey} aria-label={formatDateLabel(day.dateKey)+' · '+items.length+' itens'} onClick={()=>selectDate(day.dateKey)}>{day.dayNumber}</button><div className="dashboard-markers">{items.slice(0,3).map(item=><button key={item.id} type="button" className={'dashboard-marker'+(item.type==='Prazo'?' dashboard-marker--deadline':'')+(item.overdue?' dashboard-marker--late':'')} aria-label={'Abrir '+item.type+': '+item.title+' · '+item.timeLabel} title={item.title+' · '+item.status} onClick={()=>item.href?openItem(item):selectDate(day.dateKey)}/>)}{items.length>3&&<button type="button" className="dashboard-more" aria-label={'Ver todos os '+items.length+' itens'} onClick={()=>selectDate(day.dateKey)}>+{items.length-3}</button>}</div></div>})}
         </div>
-      ) : null}
-    </div>
-  )
-}
-
-function ProcessStatusChip({ value }) {
-  return <span className={`process-status-chip process-status-chip--${getProcessoStatusTone(value)}`}>{value}</span>
+        <footer className="dashboard-legend"><span><i/> Prazo</span><span><i/> Compromisso</span><span><i/> Vencido</span></footer>
+      </article>
+    </section>
+    <section className="stats-strip dashboard-stats">{dashboardStats.map(item=><article key={item.label} className="metric-card"><strong>{item.value}</strong><span>{item.label}</span><small>{item.trend}</small></article>)}</section>
+  </div>
 }
 
 function AdminDashboard({
@@ -819,20 +407,6 @@ function getCalendarDay(date, currentMonth) {
   }
 }
 
-function getTypeTone(type) {
-  const normalizedType = String(type ?? '').toLowerCase()
-
-  if (normalizedType.includes('prazo')) {
-    return 'gold'
-  }
-
-  if (normalizedType.includes('processo')) {
-    return 'blue'
-  }
-
-  return 'green'
-}
-
 function getRelativeDateKey(dateKey, offsetDays) {
   const nextDate = getDateFromKey(dateKey)
   nextDate.setDate(nextDate.getDate() + offsetDays)
@@ -845,9 +419,7 @@ function getRelativeDateKey(dateKey, offsetDays) {
 }
 
 function getShiftedMonthDate(baseDate, offsetMonths) {
-  const nextDate = new Date(baseDate)
-  nextDate.setMonth(nextDate.getMonth() + offsetMonths)
-  return nextDate
+  return new Date(baseDate.getFullYear(), baseDate.getMonth() + offsetMonths, 1)
 }
 
 function buildQuickActions(dateKey) {

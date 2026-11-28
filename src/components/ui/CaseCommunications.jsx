@@ -7,9 +7,9 @@ import '../../styles/communications.css'
 
 const dateLabel=value=>dateKey(value)?dateKey(value).split('-').reverse().join('/'):'Não informada'
 const docTitle=d=>[d.reference||d.pjeReference,d.name].filter(Boolean).join(' · ')
-export function CaseCommunications({process,rows,docs,user,canWrite,onClose,onDocument}){
+export function CaseCommunications({process,rows,docs,user,canWrite,onClose,onDocument,initialDeadline}){
   const ref=useRef(null),savingRef=useRef(false)
-  const [tab,setTab]=useState('all'),[expanded,setExpanded]=useState(null)
+  const [tab,setTab]=useState('all'),[expanded,setExpanded]=useState(initialDeadline?'stored:'+initialDeadline:null)
   const [operation,setOperation]=useState(null),[selected,setSelected]=useState([]),[date,setDate]=useState(''),[docId,setDocId]=useState(''),[reference,setReference]=useState('')
   const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState('')
   const today=localToday()
