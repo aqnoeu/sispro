@@ -136,3 +136,5 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - Testes unitários incluídos; homologação de navegador autenticado, CI e publicação pendentes.
 
 - 1.5.1: cabeçalho ilustrado original em SVG para o diretório de Instituições, indicadores integrados e ações centralizadas no cabeçalho. Mantidas as mudanças de Minutas 1.5.0; sem alterações no banco.
+
+- 1.5.2: preenchimento da fachada central da ilustração institucional harmonizado com o azul-claro do fundo e dos edifícios laterais; contornos e layout preservados.

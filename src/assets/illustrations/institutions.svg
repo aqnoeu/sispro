@@ -8,7 +8,7 @@
     <path fill="#e6f2f8" d="M49 151V91h65v60M249 151V98h60v53"/>
     <path d="M44 91h75M54 84h55v7M259 90h40v8M244 98h70"/>
     <path d="M61 102h14v13H61zM87 102h14v13H87zM61 124h14v13H61zM87 124h14v13H87zM261 108h13v13h-13zM285 108h13v13h-13zM261 130h13v13h-13zM285 130h13v13h-13z"/>
-    <path fill="#f4f9fc" d="M112 151V66l67-39 67 39v85z"/>
+    <path fill="#e6f2f8" d="M112 151V66l67-39 67 39v85z"/>
     <path fill="#deedf5" d="M106 66l73-43 73 43zM119 72h120v7H119z"/>
     <circle cx="179" cy="49" r="7"/>
     <path d="M179 23V8h24l-5 5 5 5h-24"/>
