@@ -17,10 +17,12 @@ const safeAlign=value=>ALIGN.includes(value)?value:'left'
 const safeIndent=value=>Number.isInteger(value)&&value>=0&&value<=8?value:0
 const attrs={align:{default:'left',validate:oneOf(ALIGN)},indent:{default:0,validate:validate(v=>Number.isInteger(v)&&v>=0&&v<=8)},
   leftMm:{default:null,validate:validate(isLeft)},rightMm:{default:0,validate:validate(isRight)},firstMm:{default:0,validate:validate(isFirst)},
-  line:{default:1.5,validate:validate(isLine)},before:{default:null,validate:validate(isSpace)},after:{default:null,validate:validate(isSpace)},tabMm:{default:12.5,validate:validate(isTab)},style:{default:'normal',validate:validate(isStyle)},pageBreakBefore:{default:false,validate:validate(v=>typeof v==='boolean')}}
+  line:{default:1.5,validate:validate(isLine)},before:{default:null,validate:validate(isSpace)},after:{default:null,validate:validate(isSpace)},tabMm:{default:12.5,validate:validate(isTab)},style:{default:'normal',validate:validate(isStyle)},pageBreakBefore:{default:false,validate:validate(v=>typeof v==='boolean')},legalRole:{default:null,validate:validate(v=>v===null||['body','address','case','title','topic','quote','signature'].includes(v))},legalBox:{default:false,validate:validate(v=>typeof v==='boolean')}}
 export const DEFAULT_PARAGRAPH=Object.freeze(Object.fromEntries(Object.entries(attrs).map(([key,value])=>[key,value.default])))
 function safeParagraph(el){
  const raw={align:safeAlign(el.style.textAlign),indent:safeIndent(Number(el.getAttribute('data-indent'))),pageBreakBefore:el.getAttribute('data-page-break-before')==='true'}
+ const role=el.getAttribute('data-legal-role');if(['body','address','case','title','topic','quote','signature'].includes(role))raw.legalRole=role
+ raw.legalBox=el.getAttribute('data-legal-box')==='true'
  const keys={leftMm:isLeft,rightMm:isRight,firstMm:isFirst,line:isLine,before:isSpace,after:isSpace,tabMm:isTab,style:isStyle}
  for(const [key,valid] of Object.entries(keys)){
   const value=el.getAttribute('data-format-'+key.toLowerCase())
@@ -35,7 +37,7 @@ function paragraphDOM(node){
  const style=['text-align:'+safeAlign(a.align),'margin-left:'+leftMm(a)+'mm','margin-right:'+a.rightMm+'mm','text-indent:'+a.firstMm+'mm','line-height:'+a.line,'tab-size:'+a.tabMm+'mm']
  if(a.before!==null)style.push('margin-top:'+a.before+'pt')
  if(a.after!==null)style.push('margin-bottom:'+a.after+'pt')
- const data={'data-indent':safeIndent(a.indent),'class':'minuta-paragraph--'+a.style,'data-page-break-before':String(a.pageBreakBefore),'style':style.join(';')}
+ const data={'data-indent':safeIndent(a.indent),'class':'minuta-paragraph--'+a.style,'data-page-break-before':String(a.pageBreakBefore),'data-legal-role':a.legalRole,'data-legal-box':String(a.legalBox),'style':style.join(';')}
  for(const key of ['leftMm','rightMm','firstMm','line','before','after','tabMm','style'])data['data-format-'+key.toLowerCase()]=String(a[key])
  return ['p',data,0]
 }
@@ -125,7 +127,7 @@ export function setParagraphProperty(key,value){
 export function clearFormatting(state,dispatch){
  const {from,to,empty}=state.selection,tr=state.tr
  if(empty)tr.setStoredMarks([]);else for(const mark of Object.values(minutaSchema.marks))if(mark!==minutaSchema.marks.link)tr.removeMark(from,to,mark)
- state.doc.nodesBetween(from,to,(node,pos)=>{if(node.type===minutaSchema.nodes.paragraph)tr.setNodeMarkup(pos,undefined,{...DEFAULT_PARAGRAPH,pageBreakBefore:node.attrs.pageBreakBefore})})
+ state.doc.nodesBetween(from,to,(node,pos)=>{if(node.type===minutaSchema.nodes.paragraph)tr.setNodeMarkup(pos,undefined,{...DEFAULT_PARAGRAPH,pageBreakBefore:node.attrs.pageBreakBefore,legalRole:node.attrs.legalRole})})
  if(dispatch)dispatch(tr.scrollIntoView())
  return true
 }
@@ -137,7 +139,7 @@ export function insertTab(state,dispatch){
 }
 
 export function setPageSetting(key,value){return (state,dispatch)=>{
- if(!Object.hasOwn(DEFAULT_PAGE,key))return false
+ if(!Object.hasOwn(DEFAULT_PAGE,key)&&key!=='paper')return false
  const next={...state.doc.attrs.page,[key]:value}
  if(!isPageSettings(next))return false
  if(dispatch&&next[key]!==state.doc.attrs.page[key])dispatch(state.tr.setDocAttribute('page',next))

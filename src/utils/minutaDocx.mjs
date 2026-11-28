@@ -43,7 +43,7 @@ export function exportDocx(doc){
  }
  function para(node,list=null){
   const a=node.attrs,align=a.align==='justify'?'both':a.align
-  const pp=w('pStyle',styles[a.style]||'Normal')+(a.pageBreakBefore?'<w:pageBreakBefore/>':'')+(list?'<w:numPr>'+w('ilvl',list.depth)+w('numId',list.id)+'</w:numPr>':'')+'<w:tabs><w:tab w:val="left" w:pos="'+tw(a.tabMm)+'"/></w:tabs><w:spacing w:before="'+Math.round((a.before??0)*20)+'" w:after="'+Math.round((a.after??7.2)*20)+'" w:line="'+Math.round(a.line*240)+'" w:lineRule="auto"/><w:ind w:left="'+tw(leftMm(a))+'" w:right="'+tw(a.rightMm)+'" w:firstLine="'+tw(a.firstMm)+'"/>'+w('jc',align)
+  const pp=w('pStyle',styles[a.style]||'Normal')+(a.pageBreakBefore?'<w:pageBreakBefore/>':'')+(list?'<w:numPr>'+w('ilvl',list.depth)+w('numId',list.id)+'</w:numPr>':'')+(a.legalBox?'<w:shd w:val="clear" w:fill="F2F2F2"/>':'')+'<w:tabs><w:tab w:val="left" w:pos="'+tw(a.tabMm)+'"/></w:tabs><w:spacing w:before="'+Math.round((a.before??0)*20)+'" w:after="'+Math.round((a.after??7.2)*20)+'" w:line="'+Math.round(a.line*240)+'" w:lineRule="auto"/><w:ind w:left="'+tw(leftMm(a))+'" w:right="'+tw(a.rightMm)+'" w:firstLine="'+tw(a.firstMm)+'"/>'+w('jc',align)
   let body='';node.forEach(n=>{body+=run(n,a.style)})
   return '<w:p><w:pPr>'+pp+'</w:pPr>'+body+'</w:p>'
  }
@@ -54,7 +54,7 @@ export function exportDocx(doc){
    let out='';node.forEach(item=>{item.forEach((n,_off,i)=>{out+=n.type.name==='paragraph'?para(n,i===0?{id,depth:Math.min(depth,8)}:null):block(n,depth+1)})});return out
   }
   if(node.type.name==='table'){
-   const cols=Array.from({length:node.firstChild.childCount},(_,i)=>node.firstChild.child(i).attrs.colspan||1).reduce((a,b)=>a+b,0),width=tw((pageDimensions(doc.attrs.page.orientation).width-doc.attrs.margins.left-doc.attrs.margins.right)/cols);const grid='<w:tblGrid>'+Array.from({length:cols},()=>'<w:gridCol w:w="'+width+'"/>').join('')+'</w:tblGrid>'
+   const cols=Array.from({length:node.firstChild.childCount},(_,i)=>node.firstChild.child(i).attrs.colspan||1).reduce((a,b)=>a+b,0),width=tw((pageDimensions(doc.attrs.page.orientation,doc.attrs.page.paper).width-doc.attrs.margins.left-doc.attrs.margins.right)/cols);const grid='<w:tblGrid>'+Array.from({length:cols},()=>'<w:gridCol w:w="'+width+'"/>').join('')+'</w:tblGrid>'
    let rows='';node.forEach(row=>{let cells='';row.forEach(cell=>{let body='';cell.forEach(n=>body+=para(n));cells+='<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>'+(cell.attrs.colspan>1?w('gridSpan',cell.attrs.colspan):'')+'</w:tcPr>'+body+'</w:tc>'});rows+='<w:tr>'+(row.firstChild?.type.name==='table_header'?'<w:trPr><w:tblHeader/></w:trPr>':'')+cells+'</w:tr>'})
    const borders=['top','left','bottom','right','insideH','insideV'].map(x=>'<w:'+x+' w:val="single" w:sz="4" w:color="8496A3"/>').join('')
    return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+borders+'</w:tblBorders></w:tblPr>'+grid+rows+'</w:tbl>'
@@ -62,7 +62,7 @@ export function exportDocx(doc){
   throw Error('Elemento não suportado na exportação: '+node.type.name)
  }
  let body='';doc.forEach(n=>body+=block(n))
- const p=doc.attrs.page,m=doc.attrs.margins,dim=pageDimensions(p.orientation)
+ const p=doc.attrs.page,m=doc.attrs.margins,dim=pageDimensions(p.orientation,p.paper)
  rel('styles','styles.xml');rel('settings','settings.xml')
  put('word/styles.xml',fileXml('styles',Object.entries(styles).map(([key,name])=>'<w:style w:type="paragraph" w:styleId="'+name+'"'+(key==='normal'?' w:default="1"':'')+'><w:name w:val="'+name+'"/></w:style>').join('')+'<w:style w:type="character" w:styleId="MinutaCitation"><w:name w:val="MinutaCitation"/></w:style>'))
  put('word/settings.xml',fileXml('settings',w('defaultTabStop',tw(12.5))))
@@ -106,7 +106,7 @@ export async function importDocx(bytes){
  const nums=xml('word/numbering.xml'),abstract=new Map(desc(nums,'abstractNum').map(n=>[attr(n,'abstractNumId'),n])),numMap=new Map(desc(nums,'num').map(n=>[attr(n,'numId'),abstract.get(val(child(n,'abstractNumId')))]))
  const styleMap=new Map(desc(xml('word/styles.xml'),'style').map(n=>[attr(n,'styleId'),n]))
  const page={...DEFAULT_PAGE},margins={...DEFAULT_MARGINS},sect=child(root,'sectPr')
- const size=child(sect,'pgSz');if(size){page.orientation=Number(attr(size,'w'))>Number(attr(size,'h'))?'landscape':'portrait';const dim=pageDimensions(page.orientation);if(Math.abs(mm(attr(size,'w'))-dim.width)>2||Math.abs(mm(attr(size,'h'))-dim.height)>2)warn.add('Tamanho de papel adaptado para A4.')}
+ const size=child(sect,'pgSz');if(size){page.orientation=Number(attr(size,'w'))>Number(attr(size,'h'))?'landscape':'portrait';const letter=pageDimensions(page.orientation,'letter');if(Math.abs(mm(attr(size,'w'))-letter.width)<2&&Math.abs(mm(attr(size,'h'))-letter.height)<2)page.paper='letter';const dim=pageDimensions(page.orientation,page.paper);if(Math.abs(mm(attr(size,'w'))-dim.width)>2||Math.abs(mm(attr(size,'h'))-dim.height)>2)warn.add('Tamanho de papel adaptado para A4.')}
  for(const k of Object.keys(margins)){const raw=attr(child(sect,'pgMar'),k);if(raw){const v=mm(raw);margins[k]=clamp(v,10,50);if(v!==margins[k])warn.add('Margens adaptadas aos limites do editor.')}}
  function targetPart(ref){const r=rels.get(rid(ref));return r&&!r.external&&/^(?:\/word\/)?[A-Za-z0-9_.-]+\.xml$/.test(r.target)?(r.target.startsWith('/')?r.target.slice(1):'word/'+r.target):null}
  for(const [key,tag] of [['header','headerReference'],['footer','footerReference']]){
@@ -146,7 +146,7 @@ export async function importDocx(bytes){
   const ind=get('ind');if(ind){for(const [k,from,max] of [['leftMm','left',50.8],['rightMm','right',40],['firstMm','firstLine',30]])if(attr(ind,from))a[k]=clamp(mm(attr(ind,from)),0,max);if(attr(ind,'hanging'))warn.add('Recuo suspenso não suportado.')}
   const spacing=get('spacing');if(spacing){if(attr(spacing,'before'))a.before=clamp(Number(attr(spacing,'before'))/20,0,36);if(attr(spacing,'after'))a.after=clamp(Number(attr(spacing,'after'))/20,0,36);if(attr(spacing,'line')){a.line=near(LINE_SPACING,Number(attr(spacing,'line'))/240);if(attr(spacing,'lineRule')&&attr(spacing,'lineRule')!=='auto')warn.add('Espaçamento fixo convertido para proporcional.')}}
   const tab=child(get('tabs'),'tab');if(tab&&attr(tab,'pos'))a.tabMm=near(TAB_MM,mm(attr(tab,'pos')))
-  a.pageBreakBefore=on(get('pageBreakBefore'))
+  a.pageBreakBefore=on(get('pageBreakBefore'));a.legalBox=attr(get('shd'),'fill').toUpperCase()==='F2F2F2'
   let groups=[[]];for(const x of Array.from(n.children)){let inline=[]
    if(x.localName==='r')inline=await readRun(x)
    else if(x.localName==='hyperlink'){const r=rels.get(rid(x)),link=r?.external&&safeLink(r.target)?r.target:null;if(!link)warn.add('Hyperlink não HTTP(S) convertido para texto.');for(const run of kids(x,'r'))inline.push(...await readRun(run,link))}
