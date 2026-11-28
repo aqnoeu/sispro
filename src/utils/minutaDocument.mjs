@@ -1,6 +1,8 @@
 
 import { Schema } from 'prosemirror-model'
 import { TextSelection } from 'prosemirror-state'
+import { splitBlockAs } from 'prosemirror-commands'
+import { DEFAULT_PAGE,isPageSettings } from './minutaPages.mjs'
 import { DEFAULT_MARGINS,PARAGRAPH_STYLES,isMargins,isLeft,isRight,isFirst,isSpace,isLine,isTab,isStyle,leftMm,clamp } from './minutaLayout.mjs'
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list'
 export const FONTS=['Arial','Times New Roman','Calibri','Georgia','Verdana','Courier New']
@@ -14,10 +16,10 @@ const safeAlign=value=>ALIGN.includes(value)?value:'left'
 const safeIndent=value=>Number.isInteger(value)&&value>=0&&value<=8?value:0
 const attrs={align:{default:'left',validate:oneOf(ALIGN)},indent:{default:0,validate:validate(v=>Number.isInteger(v)&&v>=0&&v<=8)},
   leftMm:{default:null,validate:validate(isLeft)},rightMm:{default:0,validate:validate(isRight)},firstMm:{default:0,validate:validate(isFirst)},
-  line:{default:1.5,validate:validate(isLine)},before:{default:null,validate:validate(isSpace)},after:{default:null,validate:validate(isSpace)},tabMm:{default:12.5,validate:validate(isTab)},style:{default:'normal',validate:validate(isStyle)}}
+  line:{default:1.5,validate:validate(isLine)},before:{default:null,validate:validate(isSpace)},after:{default:null,validate:validate(isSpace)},tabMm:{default:12.5,validate:validate(isTab)},style:{default:'normal',validate:validate(isStyle)},pageBreakBefore:{default:false,validate:validate(v=>typeof v==='boolean')}}
 export const DEFAULT_PARAGRAPH=Object.freeze(Object.fromEntries(Object.entries(attrs).map(([key,value])=>[key,value.default])))
 function safeParagraph(el){
- const raw={align:safeAlign(el.style.textAlign),indent:safeIndent(Number(el.getAttribute('data-indent')))}
+ const raw={align:safeAlign(el.style.textAlign),indent:safeIndent(Number(el.getAttribute('data-indent'))),pageBreakBefore:el.getAttribute('data-page-break-before')==='true'}
  const keys={leftMm:isLeft,rightMm:isRight,firstMm:isFirst,line:isLine,before:isSpace,after:isSpace,tabMm:isTab,style:isStyle}
  for(const [key,valid] of Object.entries(keys)){
   const value=el.getAttribute('data-format-'+key.toLowerCase())
@@ -32,13 +34,13 @@ function paragraphDOM(node){
  const style=['text-align:'+safeAlign(a.align),'margin-left:'+leftMm(a)+'mm','margin-right:'+a.rightMm+'mm','text-indent:'+a.firstMm+'mm','line-height:'+a.line,'tab-size:'+a.tabMm+'mm']
  if(a.before!==null)style.push('margin-top:'+a.before+'pt')
  if(a.after!==null)style.push('margin-bottom:'+a.after+'pt')
- const data={'data-indent':safeIndent(a.indent),'class':'minuta-paragraph--'+a.style,'style':style.join(';')}
+ const data={'data-indent':safeIndent(a.indent),'class':'minuta-paragraph--'+a.style,'data-page-break-before':String(a.pageBreakBefore),'style':style.join(';')}
  for(const key of ['leftMm','rightMm','firstMm','line','before','after','tabMm','style'])data['data-format-'+key.toLowerCase()]=String(a[key])
  return ['p',data,0]
 }
 export const minutaSchema=new Schema({
   nodes:{
-    doc:{content:'block+',attrs:{margins:{default:DEFAULT_MARGINS,validate:validate(isMargins)}}},
+    doc:{content:'block+',attrs:{margins:{default:DEFAULT_MARGINS,validate:validate(isMargins)},page:{default:DEFAULT_PAGE,validate:validate(isPageSettings)}}},
     paragraph:{group:'block',content:'inline*',attrs,parseDOM:[{tag:'p',getAttrs:safeParagraph},{tag:'div',getAttrs:()=>({align:'left',indent:0})}],toDOM:paragraphDOM},
     text:{group:'inline'},
     hard_break:{inline:true,group:'inline',selectable:false,parseDOM:[{tag:'br'}],toDOM:()=>['br']},
@@ -56,7 +58,7 @@ export const minutaSchema=new Schema({
 })
 export function readMinutaDocument(minuta){
   if(minuta?.documento!=null){
-    if(![1,2].includes(minuta.documento.versao))throw Error('Formato de minuta não suportado. O documento original foi preservado.')
+    if(![1,2,3].includes(minuta.documento.versao))throw Error('Formato de minuta não suportado. O documento original foi preservado.')
     try{const doc=minutaSchema.nodeFromJSON(minuta.documento.conteudo);if(doc.type!==minutaSchema.nodes.doc)throw Error();doc.check();return doc}catch{throw Error('Documento estruturado inválido. O original foi preservado.')}
   }
   return minutaSchema.node('doc',null,String(minuta?.texto??'').split(/\r\n|\r|\n/).map(line=>minutaSchema.node('paragraph',null,line?minutaSchema.text(line):null)))
@@ -67,7 +69,7 @@ export function plainText(doc){
   const children=[];doc.forEach(child=>children.push(plainText(child)))
   return children.join(doc.isTextblock?'':'\n')
 }
-export function documentPayload(doc){doc.check();return {versao:2,conteudo:doc.toJSON()}}
+export function documentPayload(doc){doc.check();return {versao:3,conteudo:doc.toJSON()}}
 function canonical(value){
   if(Array.isArray(value))return value.map(canonical)
   if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]))
@@ -116,7 +118,7 @@ export function setParagraphProperty(key,value){
 export function clearFormatting(state,dispatch){
  const {from,to,empty}=state.selection,tr=state.tr
  if(empty)tr.setStoredMarks([]);else tr.removeMark(from,to)
- state.doc.nodesBetween(from,to,(node,pos)=>{if(node.type===minutaSchema.nodes.paragraph)tr.setNodeMarkup(pos,undefined,DEFAULT_PARAGRAPH)})
+ state.doc.nodesBetween(from,to,(node,pos)=>{if(node.type===minutaSchema.nodes.paragraph)tr.setNodeMarkup(pos,undefined,{...DEFAULT_PARAGRAPH,pageBreakBefore:node.attrs.pageBreakBefore})})
  if(dispatch)dispatch(tr.scrollIntoView())
  return true
 }
@@ -124,5 +126,36 @@ export function insertTab(state,dispatch){
  if(insideList(state))return sinkListItem(minutaSchema.nodes.list_item)(state,dispatch)
  if(!(state.selection instanceof TextSelection))return false
  if(dispatch)dispatch(state.tr.insertText('\t').scrollIntoView())
+ return true
+}
+
+export function setPageSetting(key,value){return (state,dispatch)=>{
+ if(!Object.hasOwn(DEFAULT_PAGE,key))return false
+ const next={...state.doc.attrs.page,[key]:value}
+ if(!isPageSettings(next))return false
+ if(dispatch&&next[key]!==state.doc.attrs.page[key])dispatch(state.tr.setDocAttribute('page',next))
+ return true
+}}
+export const splitMinutaParagraph=splitBlockAs(node=>node.type===minutaSchema.nodes.paragraph?{type:node.type,attrs:{...node.attrs,pageBreakBefore:false}}:null)
+export function insertPageBreak(state,dispatch){
+ const {$from,empty}=state.selection
+ if(!(state.selection instanceof TextSelection)||!empty||$from.depth!==1||$from.parent.type!==minutaSchema.nodes.paragraph)return false
+ const pos=$from.pos,node=$from.parent
+ if($from.parentOffset===0&&$from.index(0)>0){
+  if(node.attrs.pageBreakBefore)return false
+  if(dispatch)dispatch(state.tr.setNodeMarkup($from.before(),undefined,{...node.attrs,pageBreakBefore:true}).scrollIntoView())
+  return true
+ }
+ if(dispatch){
+  const tr=state.tr.split(pos,1,[{type:node.type,attrs:{...node.attrs,pageBreakBefore:true}}])
+  tr.setSelection(TextSelection.create(tr.doc,pos+2)).ensureMarks(state.storedMarks||$from.marks())
+  dispatch(tr.scrollIntoView())
+ }
+ return true
+}
+export function removePageBreak(state,dispatch){
+ const {$from}=state.selection
+ if($from.depth!==1||$from.parent.type!==minutaSchema.nodes.paragraph||!$from.parent.attrs.pageBreakBefore)return false
+ if(dispatch)dispatch(state.tr.setNodeMarkup($from.before(),undefined,{...$from.parent.attrs,pageBreakBefore:false}).scrollIntoView())
  return true
 }

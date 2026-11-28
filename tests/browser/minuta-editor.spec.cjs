@@ -29,7 +29,7 @@ test('Fazer, formato, salvar, reabrir, concluir e visualizar sem cumprir prazo',
  await editor.fill('Redação fictícia');await editor.press('Control+a');await page.getByRole('button',{name:'Negrito',exact:true}).click();
  await page.getByLabel('Fonte',{exact:true}).selectOption('Times New Roman');await page.getByLabel('Tamanho da fonte',{exact:true}).selectOption('14');
  await page.getByRole('button',{name:'Justificar',exact:true}).click();await page.getByRole('button',{name:'Salvar rascunho'}).click();
- await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.minuta.documento.versao).toBe(2);
+ await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.minuta.documento.versao).toBe(3);
  await page.getByRole('button',{name:'Minutas',exact:true}).click();
  await page.locator('article.minutas-card').filter({hasText:'Contestação QA'}).getByRole('button',{name:'Continuar',exact:true}).click();
  await expect(editor.locator('strong')).toHaveText('Redação fictícia');await expect(editor.locator('p')).toHaveCSS('text-align','justify');await expect(editor.locator('span[style*="font-size"]')).toHaveCSS('font-size','18.6667px');
@@ -66,4 +66,34 @@ test('réguas, margens, recuos, tabulação e estilos persistem e limpeza manté
  await expect(editor.locator('p')).toHaveAttribute('data-format-style','heading1');await expect(editor.locator('p')).toHaveCSS('line-height','40px');await expect(editor).toHaveCSS('padding-left','113.386px');await expect(editor.locator('p')).toHaveCSS('text-indent','56.6929px');
  await editor.press('Control+a');await page.getByRole('button',{name:'Limpar formatação'}).click();await expect(editor.locator('p')).toHaveAttribute('data-format-style','normal');await expect(editor).toContainText('Texto novo');
  await page.getByRole('button',{name:'Desfazer',exact:true}).click();await expect(editor.locator('p')).toHaveAttribute('data-format-style','heading1');
+});
+
+test('paginação real de parágrafo longo, quebra manual, cabeçalho, rodapé, orientação e zoom',async({page})=>{
+ const db=await fixture(page);await login(page);await openCard(page,'Contestação QA','Fazer');
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});
+ const long=Array.from({length:360},(_,i)=>'Trecho'+i+' do documento fictício.').join(' ');
+ await editor.fill(long);
+ await expect.poll(()=>page.locator('.minuta-page-frame').count()).toBeGreaterThan(1);
+ const initial=await page.locator('.minuta-page-frame').count();
+ const geometry=await editor.evaluate(el=>{const text=el.querySelector('p').firstChild;const a=document.createRange(),b=document.createRange();a.setStart(text,0);a.setEnd(text,7);b.setStart(text,text.length-8);b.setEnd(text,text.length);return {first:a.getBoundingClientRect().left,last:b.getBoundingClientRect().left,width:el.clientWidth,height:el.clientHeight,scroll:el.scrollWidth}});
+ expect(geometry.last-geometry.first).toBeGreaterThan(geometry.width/2);
+ expect(geometry.scroll).toBeGreaterThan(geometry.width);expect(geometry.height).toBeCloseTo(1123,0);
+ await editor.press('Control+End');await editor.press('Control+Enter');await page.keyboard.type('Fim da petição');
+ await expect.poll(()=>page.locator('.minuta-page-frame').count()).toBeGreaterThanOrEqual(initial+1);
+ await page.getByRole('button',{name:'Página',exact:true}).click();
+ await page.getByLabel('Cabeçalho',{exact:true}).fill('Procuradoria fictícia');await page.getByLabel('Cabeçalho',{exact:true}).press('Enter');
+ await page.getByLabel('Rodapé',{exact:true}).fill('Rodapé de teste');await page.getByLabel('Rodapé',{exact:true}).press('Enter');
+ await page.getByLabel('Numeração automática').check();
+ await expect(page.locator('.minuta-running-header').last()).toHaveText('Procuradoria fictícia');
+ await expect(page.locator('.minuta-page-number').last()).toHaveText(/\d+ \/ \d+/);
+ await page.getByLabel('Orientação da página').selectOption('landscape');
+ await expect.poll(()=>editor.evaluate(el=>el.clientWidth)).toBeGreaterThan(1100);
+ await page.getByLabel('Zoom do documento').selectOption('75');
+ await expect.poll(()=>editor.evaluate(el=>el.getBoundingClientRect().width)).toBeLessThan(900);
+ await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();
+ let saved=db.getData().prazos.a.minuta;expect(saved.texto).toBe(long+'\nFim da petição');expect(saved.documento.conteudo.attrs.page).toEqual({orientation:'landscape',header:'Procuradoria fictícia',footer:'Rodapé de teste',numbering:true});expect(saved.documento.conteudo.content[1].attrs.pageBreakBefore).toBe(true);
+ await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:'Contestação QA'}).getByRole('button',{name:'Continuar'}).click();
+ await expect(editor.locator('p').last()).toHaveAttribute('data-page-break-before','true');await expect(editor.locator('p').first()).toHaveText(long);await expect(page.locator('.minuta-running-footer').last()).toContainText('Rodapé de teste');
+ await editor.press('Control+End');await page.getByRole('button',{name:'Página',exact:true}).click();await page.getByRole('button',{name:'Remover quebra de página'}).click();await expect(editor.locator('p').last()).toHaveAttribute('data-page-break-before','false');
+ await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('button',{name:'Desfazer',exact:true}).click();await expect(editor.locator('p').last()).toHaveAttribute('data-page-break-before','true');
 });

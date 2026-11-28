@@ -8,15 +8,15 @@ const marginNames={top:'Superior',bottom:'Inferior',left:'Esquerda',right:'Direi
 const limits={left:[10,50],right:[10,50],top:[10,50],bottom:[10,50],indent:[0,50],first:[0,30],rightIndent:[0,40]}
 const names={left:'Margem esquerda',right:'Margem direita',top:'Margem superior',bottom:'Margem inferior',indent:'Recuo esquerdo',first:'Recuo de primeira linha',rightIndent:'Recuo direito'}
 const display=value=>Number(value.toFixed(2)).toLocaleString('pt-BR')
-function Marker({kind,value,margins,paragraph,disabled,change,vertical}){
+function Marker({kind,value,margins,paragraph,disabled,change,vertical,dimensions=PAGE}){
  const [preview,setPreview]=useState(null)
  const [min,max]=limits[kind]
- const length=vertical?PAGE.height:PAGE.width
- const position=rulerPosition(kind,preview??value,margins,paragraph)
+ const length=vertical?dimensions.height:dimensions.width
+ const position=rulerPosition(kind,preview??value,margins,paragraph,dimensions)
  const normalized=event=>{
   const rect=event.currentTarget.parentElement.getBoundingClientRect()
   const mm=vertical?(event.clientY-rect.top)/rect.height*length:(event.clientX-rect.left)/rect.width*length
-  return rulerValue(kind,mm,margins,paragraph)
+  return rulerValue(kind,mm,margins,paragraph,dimensions)
  }
  function keyboard(event){
   const direction=['ArrowRight','ArrowUp'].includes(event.key)?1:['ArrowLeft','ArrowDown'].includes(event.key)?-1:0
@@ -27,15 +27,15 @@ function Marker({kind,value,margins,paragraph,disabled,change,vertical}){
  return <button type="button" role="slider" aria-label={names[kind]} aria-valuemin={min/10} aria-valuemax={max/10} aria-valuenow={(preview??value)/10} aria-valuetext={display((preview??value)/10)+' cm'} aria-orientation={vertical?'vertical':'horizontal'} title={names[kind]+': '+display((preview??value)/10)+' cm'} disabled={disabled} className={'minuta-ruler-marker minuta-ruler-marker--'+kind} style={{[vertical?'top':'left']:(100*position/length)+'%'}}
  onKeyDown={keyboard} onPointerDown={event=>{if(event.button!==0)return;event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);setPreview(value)}} onPointerMove={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))setPreview(normalized(event))}} onPointerUp={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))return;const next=normalized(event);event.currentTarget.releasePointerCapture(event.pointerId);setPreview(null);change(kind,next)}} onPointerCancel={()=>setPreview(null)} onLostPointerCapture={()=>setPreview(null)}><span/></button>
 }
-function Scale({vertical=false,margins,paragraph,disabled,change}){
- const length=vertical?PAGE.height:PAGE.width
+function Scale({vertical=false,margins,paragraph,disabled,change,dimensions=PAGE}){
+ const length=vertical?dimensions.height:dimensions.width
  const start=vertical?margins.top:margins.left,end=vertical?margins.bottom:margins.right
  const controls=vertical?['top','bottom']:['left','right','indent','first','rightIndent']
  const values={...margins,indent:leftMm(paragraph),first:paragraph.firstMm,rightIndent:paragraph.rightMm}
  return <div className={'minuta-ruler '+(vertical?'minuta-ruler-v':'minuta-ruler-h')} role="group" aria-label={vertical?'Régua vertical (cm)':'Régua horizontal (cm)'}>
   <div className="minuta-ruler-active" style={vertical?{top:start/length*100+'%',bottom:end/length*100+'%'}:{left:start/length*100+'%',right:end/length*100+'%'}}/>
   {Array.from({length:Math.floor(length/2)+1},(_,i)=>i*2).map(mm=><div aria-hidden="true" className={'minuta-ruler-tick'+(mm%10===0?' major':'')} key={mm} style={{[vertical?'top':'left']:mm/length*100+'%'}}>{mm%10===0&&<small>{mm/10}</small>}</div>)}
-  {controls.map(kind=><Marker key={kind} kind={kind} value={values[kind]} margins={margins} paragraph={paragraph} disabled={disabled} change={change} vertical={vertical}/>)}
+  {controls.map(kind=><Marker key={kind} kind={kind} value={values[kind]} margins={margins} paragraph={paragraph} disabled={disabled} change={change} vertical={vertical} dimensions={dimensions}/>)}
  </div>
 }
 export function MinutaRulers(props){return <><Scale {...props}/><Scale {...props} vertical/></>}
