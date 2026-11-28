@@ -125,3 +125,10 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - 1.4.29: cartões de instituições maiores, abertura pela superfície principal e pelo nome, edição independente e indicadores de vínculos/gabinetes. Teste de regressão de navegação adicionado.
 
 - 1.4.30: diretório institucional com resumo real de instituições, gabinetes e usuários únicos vinculados; painel de conteúdo delimitado; ação Editar instituição com texto; pluralização e estado vazio. Sem alterações no banco ou permissões.
+
+
+## 1.5.0 — Minutas por vencimento (primeira etapa)
+- Nova aba Minutas no ambiente jurídico, agrupada pela data dos prazos reais, com prateleiras horizontais, filtros de elaboração, etiquetas herdadas e acesso aos autos.
+- Editor inicial de texto simples, salvar/continuar/concluir, comentários e responsável identificado. Dados da minuta ficam no próprio registro do prazo, sem duplicação ou migração de banco; conclusão da minuta não altera o status do prazo. Exclusão do prazo segue a política existente e remove o conteúdo vinculado; avaliar arquivamento independente antes do uso definitivo.
+- Permissões herdadas de Processos (leitura) e Prazos (leitura/edição); CEO fora do ambiente jurídico. Sem IA, assinatura, exportação ou protocolo. Contagem de dias corridos apenas informativa; o vencimento cadastrado permanece a referência.
+- Testes unitários incluídos; homologação de navegador autenticado, CI e publicação pendentes.

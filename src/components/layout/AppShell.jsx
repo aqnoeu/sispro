@@ -1,3 +1,4 @@
+import { MinutasPage } from '../../pages/MinutasPage'
 import { canOpenRoute } from '../../utils/mechanicAccess.js'
 import { CeoPanel } from '../../pages/CeoPanel'
 import { AutosPage } from '../../pages/AutosPage'
@@ -64,6 +65,8 @@ function Workspace() {
     if (location.pathname.startsWith('/processos/')) {
       return <ProcessoDetailPage />
     }
+
+    if (location.pathname === '/minutas') return <MinutasPage />
 
     if (location.pathname === '/prazos') {
       return <PrazosPage />

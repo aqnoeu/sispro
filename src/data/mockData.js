@@ -3,6 +3,7 @@ export const navigationItems = [
   { label: 'Jurisprudência', path: '/jurisprudencia', description: 'Precedentes, pareceres e teses da Procuradoria' },
   { label: 'Processos', path: '/processos', description: 'Acompanhamento judicial' },
   { label: 'Prazos', path: '/prazos', description: 'Controle de vencimentos' },
+  { label: 'Minutas', path: '/minutas', description: 'Elaboração por vencimento' },
   { label: 'Ofícios e Agenda', path: '/agenda', description: 'Expedientes e compromissos' },
 ]
 
