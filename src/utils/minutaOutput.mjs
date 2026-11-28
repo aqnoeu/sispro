@@ -39,10 +39,11 @@ export function printMinuta(sheet,zoom,page){
 export async function exportPdf(sheet,zoom,page){
  await document.fonts?.ready
  const g=geometry(sheet,zoom,page),pdf=await PDFDocument.create(),range=document.createRange(),factor=2
- const canvases=g.frames.map(()=>{const c=document.createElement('canvas');c.width=Math.round(g.rect.width/g.scale*factor);c.height=Math.round(g.rect.height/g.scale*factor);const ctx=c.getContext('2d');ctx.scale(factor,factor);ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width/factor,c.height/factor);return {c,ctx}})
+ const operations=g.frames.map(()=>[])
+ const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(g.rect.width/g.scale*factor);c.height=Math.round(g.rect.height/g.scale*factor);const ctx=c.getContext('2d');if(!ctx)throw Error('Memória insuficiente para gerar o PDF.');ctx.scale(factor,factor);ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width/factor,c.height/factor);return {c,ctx}}
  const xy=(r,i)=>({x:(r.left-g.rect.left-i*g.step)/g.scale,y:(r.top-g.rect.top)/g.scale,w:r.width/g.scale,h:r.height/g.scale})
  const pageOf=r=>Math.max(0,Math.min(g.count-1,Math.floor((r.left-g.rect.left+1)/g.step)))
- function box(r,draw){if(!r.width||!r.height)return;const i=pageOf(r);draw(canvases[i].ctx,xy(r,i))}
+ function box(r,draw){if(!r.width||!r.height)return;const i=pageOf(r);const q=xy(r,i);operations[i].push(ctx=>draw(ctx,q))}
  function text(s,r,style){if(!s.trim())return;box(r,(ctx,q)=>{
   const size=parseFloat(style.fontSize)||16;ctx.font=style.fontStyle+' '+style.fontWeight+' '+size+'px '+style.fontFamily;ctx.fillStyle=style.color;ctx.textBaseline='alphabetic'
   const metrics=ctx.measureText(s),baseline=q.y+(q.h-size)/2+(metrics.fontBoundingBoxAscent||size*.8)
@@ -62,6 +63,6 @@ export async function exportPdf(sheet,zoom,page){
  textTree(g.editor)
  for(const el of g.editor.querySelectorAll('sup[data-note-number]'))box(el.getBoundingClientRect(),(ctx,q)=>{ctx.font='10px Arial';ctx.fillStyle='#006b9a';ctx.fillText(el.dataset.noteNumber,q.x,q.y+8)})
  for(const frame of g.frames){for(const el of frame.querySelectorAll('.minuta-running-header,.minuta-running-footer,.minuta-page-notes')){textTree(el);if(el.classList.contains('minuta-page-notes'))box(el.getBoundingClientRect(),(ctx,q)=>{ctx.strokeStyle='#8496a3';ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+q.w,q.y);ctx.stroke()})}}
- for(const {c} of canvases){const bytes=await new Promise((resolve,reject)=>c.toBlob(b=>b?b.arrayBuffer().then(resolve,reject):reject(Error('Falha ao renderizar página.')),'image/png'));const image=await pdf.embedPng(bytes);const p=pdf.addPage([g.dim.width*72/25.4,g.dim.height*72/25.4]);p.drawImage(image,{x:0,y:0,width:p.getWidth(),height:p.getHeight()});c.width=1;c.height=1}
+ for(const ops of operations){const {c,ctx}=makeCanvas();for(const op of ops)op(ctx);const bytes=await new Promise((resolve,reject)=>c.toBlob(b=>b?b.arrayBuffer().then(resolve,reject):reject(Error('Falha ao renderizar página.')),'image/png'));const image=await pdf.embedPng(bytes);const p=pdf.addPage([g.dim.width*72/25.4,g.dim.height*72/25.4]);p.drawImage(image,{x:0,y:0,width:p.getWidth(),height:p.getHeight()});c.width=1;c.height=1}
  return pdf.save()
 }

@@ -36,14 +36,14 @@ export function exportDocx(doc){
   if(!node.isText)return ''
   const marks=Object.fromEntries(node.marks.map(m=>[m.type.name,m.attrs]))
   const font=marks.font?.family||'Arial',size=marks.size?.pt||styleSizes[style]||12
-  const props='<w:rFonts w:ascii="'+esc(font)+'" w:hAnsi="'+esc(font)+'"/>'+w('sz',size*2)+(marks.strong||['title','heading1','heading2'].includes(style)?'<w:b/>':'')+(marks.em||style==='quote'?'<w:i/>':'')+(marks.underline||marks.link?w('u','single'):'')+(marks.link?w('color','006B9A'):'')
+  const props='<w:rFonts w:ascii="'+esc(font)+'" w:hAnsi="'+esc(font)+'"/>'+(marks.strong||['title','heading1','heading2'].includes(style)?'<w:b/>':'')+(marks.em||style==='quote'?'<w:i/>':'')+(marks.link?w('color','006B9A'):'')+w('sz',size*2)+(marks.underline||marks.link?w('u','single'):'')
   const body=node.text.split(/(\t|\n)/).map(s=>s==='\t'?'<w:tab/>':s==='\n'?'<w:br/>':s?'<w:t xml:space="preserve">'+esc(s)+'</w:t>':'').join('')
   const result='<w:r><w:rPr>'+props+'</w:rPr>'+body+'</w:r>'
   return marks.link&&safeLink(marks.link.href)?'<w:hyperlink r:id="'+rel('hyperlink',marks.link.href,true)+'">'+result+'</w:hyperlink>':result
  }
  function para(node,list=null){
   const a=node.attrs,align=a.align==='justify'?'both':a.align
-  const pp=w('pStyle',styles[a.style]||'Normal')+w('jc',align)+'<w:ind w:left="'+tw(leftMm(a))+'" w:right="'+tw(a.rightMm)+'" w:firstLine="'+tw(a.firstMm)+'"/><w:spacing w:before="'+Math.round((a.before??0)*20)+'" w:after="'+Math.round((a.after??7.2)*20)+'" w:line="'+Math.round(a.line*240)+'" w:lineRule="auto"/><w:tabs><w:tab w:val="left" w:pos="'+tw(a.tabMm)+'"/></w:tabs>'+(a.pageBreakBefore?'<w:pageBreakBefore/>':'')+(list?'<w:numPr>'+w('ilvl',list.depth)+w('numId',list.id)+'</w:numPr>':'')
+  const pp=w('pStyle',styles[a.style]||'Normal')+(a.pageBreakBefore?'<w:pageBreakBefore/>':'')+(list?'<w:numPr>'+w('ilvl',list.depth)+w('numId',list.id)+'</w:numPr>':'')+'<w:tabs><w:tab w:val="left" w:pos="'+tw(a.tabMm)+'"/></w:tabs><w:spacing w:before="'+Math.round((a.before??0)*20)+'" w:after="'+Math.round((a.after??7.2)*20)+'" w:line="'+Math.round(a.line*240)+'" w:lineRule="auto"/><w:ind w:left="'+tw(leftMm(a))+'" w:right="'+tw(a.rightMm)+'" w:firstLine="'+tw(a.firstMm)+'"/>'+w('jc',align)
   let body='';node.forEach(n=>{body+=run(n,a.style)})
   return '<w:p><w:pPr>'+pp+'</w:pPr>'+body+'</w:p>'
  }
@@ -54,9 +54,10 @@ export function exportDocx(doc){
    let out='';node.forEach(item=>{item.forEach((n,_off,i)=>{out+=n.type.name==='paragraph'?para(n,i===0?{id,depth:Math.min(depth,8)}:null):block(n,depth+1)})});return out
   }
   if(node.type.name==='table'){
+   const cols=Array.from({length:node.firstChild.childCount},(_,i)=>node.firstChild.child(i).attrs.colspan||1).reduce((a,b)=>a+b,0),width=tw((pageDimensions(doc.attrs.page.orientation).width-doc.attrs.margins.left-doc.attrs.margins.right)/cols);const grid='<w:tblGrid>'+Array.from({length:cols},()=>'<w:gridCol w:w="'+width+'"/>').join('')+'</w:tblGrid>'
    let rows='';node.forEach(row=>{let cells='';row.forEach(cell=>{let body='';cell.forEach(n=>body+=para(n));cells+='<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>'+(cell.attrs.colspan>1?w('gridSpan',cell.attrs.colspan):'')+'</w:tcPr>'+body+'</w:tc>'});rows+='<w:tr>'+(row.firstChild?.type.name==='table_header'?'<w:trPr><w:tblHeader/></w:trPr>':'')+cells+'</w:tr>'})
    const borders=['top','left','bottom','right','insideH','insideV'].map(x=>'<w:'+x+' w:val="single" w:sz="4" w:color="8496A3"/>').join('')
-   return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+borders+'</w:tblBorders></w:tblPr>'+rows+'</w:tbl>'
+   return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+borders+'</w:tblBorders></w:tblPr>'+grid+rows+'</w:tbl>'
   }
   throw Error('Elemento não suportado na exportação: '+node.type.name)
  }
@@ -131,12 +132,13 @@ export async function importDocx(bytes){
     const b=desc(x,'blip')[0],r=rels.get(rid(b,'embed')),path=r&&!r.external&&/^media\/[A-Za-z0-9_.-]+$/.test(r.target)?'word/'+r.target:null
     if(!path||!files[path]){warn.add('Imagem externa ou indisponível não importada.');continue}
     const ext=path.split('.').pop().toLowerCase(),type={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[ext]
-    try{if(!type)throw Error();const data=await encodeLocalImage(new File([files[path]],path,{type}));const alt=(desc(x,'docPr')[0]?.getAttribute('descr')||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,160);out.push(schema.nodes.image.create({...data,alt}))}catch{warn.add('Imagem não compatível ou grande demais não importada.')}
+    try{if(!type)throw Error();let data;const file=new File([files[path]],path,{type});if(type==='image/jpeg'){const raw='data:image/jpeg;base64,'+btoa(Array.from(files[path],b=>String.fromCharCode(b)).join(''));if(safeImage(raw)){const bitmap=await createImageBitmap(file);try{if(bitmap.width<=1600&&bitmap.height<=1600)data={src:raw,width:bitmap.width,height:bitmap.height}}finally{bitmap.close()}}}if(!data)data=await encodeLocalImage(file);const alt=(desc(x,'docPr')[0]?.getAttribute('descr')||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,160);out.push(schema.nodes.image.create({...data,alt}))}catch{warn.add('Imagem não compatível ou grande demais não importada.')}
    }
   }
   return out
  }
  async function paragraph(n){
+  if(desc(n,'pict').length||desc(n,'object').length||desc(n,'math').length||desc(n,'instrText').length)warn.add('Figuras VML, fórmulas e campos complexos não são integralmente importados.')
   const pp=child(n,'pPr'),styleId=val(child(pp,'pStyle')),st=styleMap.get(styleId),sp=child(st,'pPr'),get=name=>child(pp,name)||child(sp,name)
   const a={...DEFAULT_PARAGRAPH},style=Object.keys(styles).find(k=>styles[k].toLowerCase()===styleId.toLowerCase())
   if(style)a.style=style;else if(styleId)warn.add('Estilos personalizados convertidos para Normal.')
@@ -169,7 +171,7 @@ export async function importDocx(bytes){
   if(x.localName==='p'){for(const para of await paragraph(x)){if(para.numId&&para.numId!=='0')pending.push(para);else{flush();blocks.push(para.node)}}}
   else if(x.localName==='tbl'){flush();const rows=[];let width=null
    for(const tr of kids(x,'tr')){const cells=[],header=!!child(child(tr,'trPr'),'tblHeader');let columns=0
-    for(const tc of kids(tr,'tc')){const p=[];for(const n of kids(tc,'p'))p.push(...(await paragraph(n)).map(q=>q.node));const span=Math.max(1,Math.min(8,Number(val(child(child(tc,'tcPr'),'gridSpan')))||1));columns+=span;if(child(child(tc,'tcPr'),'vMerge'))warn.add('Mesclagem vertical de células simplificada.');cells.push((header?schema.nodes.table_header:schema.nodes.table_cell).create({colspan:span,rowspan:1,colwidth:null},p.length?p:[schema.nodes.paragraph.create()]))}
+    for(const tc of kids(tr,'tc')){if(kids(tc,'tbl').length)throw Error('Tabela aninhada não suportada; original preservado.');const p=[];for(const n of kids(tc,'p'))p.push(...(await paragraph(n)).map(q=>q.node));const span=Math.max(1,Math.min(8,Number(val(child(child(tc,'tcPr'),'gridSpan')))||1));columns+=span;if(child(child(tc,'tcPr'),'vMerge'))warn.add('Mesclagem vertical de células simplificada.');cells.push((header?schema.nodes.table_header:schema.nodes.table_cell).create({colspan:span,rowspan:1,colwidth:null},p.length?p:[schema.nodes.paragraph.create()]))}
     if(!cells.length||columns>8||width!==null&&columns!==width)throw Error('Tabela irregular ou com mais de 8 colunas; original preservado.');width=columns;rows.push(schema.nodes.table_row.create(null,cells))
    }
    if(rows.length>20)throw Error('Tabela acima de 20 linhas; original preservado.');if(rows.length)blocks.push(schema.nodes.table.create(null,rows))

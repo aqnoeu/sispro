@@ -29,6 +29,11 @@ jobs:
       - run: npm run build -- --mode web
       - run: npx playwright install --with-deps chromium
       - run: |
+          python3 -m venv /tmp/sispro-docx-qa
+          /tmp/sispro-docx-qa/bin/pip install python-docx==1.2.0 Pillow==11.3.0
+          sudo apt-get install -y poppler-utils
+          echo DOCX_TEST_PYTHON=/tmp/sispro-docx-qa/bin/python >> "$GITHUB_ENV"
+      - run: |
           npx vite preview --host 127.0.0.1 --port 4173 > /tmp/editor-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           npx playwright test tests/browser/minuta-editor.spec.cjs --workers=1 --reporter=line
