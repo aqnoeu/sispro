@@ -19,3 +19,10 @@ test('Minutas exige leitura de processos e prazos e não integra painel CEO',()=
  assert.equal(canOpenRoute({isCloud:true,profileMode:'pgm'},'/minutas'),true)
  assert.equal(canOpenRoute(null,'/minutas'),false)
 })
+
+ test('perfil operacional de Procurador no ambiente de teste não acessa administração',()=>{
+ const u={isCloud:true,profileMode:'pgm',isAdmin:false,role:'Procurador'};
+ for(const m of ['usuarios','setores','gabinetes','unknown'])assert.equal(canAccess(u,m),false);
+ for(const path of ['/usuarios','/setores','/gabinetes'])assert.equal(canOpenRoute(u,path),false);
+ for(const path of ['/','/processos','/prazos','/agenda','/jurisprudencia','/minutas','/configuracoes'])assert.equal(canOpenRoute(u,path),true);
+ });

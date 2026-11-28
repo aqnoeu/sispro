@@ -30,7 +30,7 @@ export function WebDriveSettings(){
  async function action(name){setBusy(true);setError('');setMessage('');try{const r=await request.current({action:name});if(name==='check')setMessage('Comunicação com Google Drive confirmada: '+r.account);else{setStatus(r);setMessage('Conta desconectada.')}}catch(e){setError(e.message)}finally{setBusy(false)}}
  return <section className="panel-card drive-settings drive-web">
   <h3 className="process-icon-text"><Cloud size={21}/> Google Drive</h3>
-  {!allowed?<p>O cadastro web está disponível inicialmente no subperfil PGM da Procuradoria de Teste.</p>:<>
+  {!allowed?<p>O cadastro web está disponível inicialmente no perfil de Procurador da Procuradoria de Teste.</p>:<>
    <p>Configure o cliente OAuth Web e autorize sua conta Google.</p>
    <div className="drive-state"><Info size={18}/>{!status?'Configuração não consultada':status.connected?'Conta autorizada: '+status.account:status.configured?'Credenciais configuradas · conta não conectada':'Não conectado'}</div>
    {status&&!status.connected&&(!status.configured||editing)&&<form className="drive-web-form" onSubmit={configure}>

@@ -1,6 +1,8 @@
 export function accessLevel(user,mechanic) {
   if(!user)return 0
-  if(!user.isCloud||user.profileMode==='ceo'||user.profileMode==='pgm')return 3
+  if(!user.isCloud||user.profileMode==='ceo')return 3
+  // Legacy pgm session key identifies the isolated test workspace, not an administrative role.
+  if(user.profileMode==='pgm')return ['processos','prazos','agenda','jurisprudencia','autos'].includes(mechanic)?3:0
   const n=user.levels?.[mechanic]
   return Number.isInteger(n)&&n>=0&&n<=3?n:0
 }
@@ -17,5 +19,5 @@ export function canOpenRoute(user,path){
  const needed=path==='/jurisprudencia/cadastro'||path==='/prazos/lote'?2:1
  if(path==='/prazos/lote'&&!canAccess(user,'processos',2))return false
  if(m==='autos'&&!canAccess(user,'processos',1))return false
- return canAccess(user,m,needed)&&(!['usuarios','setores','gabinetes'].includes(m)||user.profileMode==='ceo'||!user.isCloud||user.profileMode==='pgm')
+ return canAccess(user,m,needed)&&(!['usuarios','setores','gabinetes'].includes(m)||user.profileMode==='ceo'||!user.isCloud )
 }
