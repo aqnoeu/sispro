@@ -105,6 +105,12 @@ export class CloudClient {
     this.assertSession(s)
     if (!Array.isArray(rows)||rows.length!==1) throw new Error('Conflito de gravação ou acesso negado. Recarregue e tente novamente.')
   }
+  async minutaLibrary(action,entry={}) {
+    const s=this.requireSession()
+    if(!['standard','pgm'].includes(s.mode))throw new Error('Acesso à biblioteca não autorizado.')
+    const result=await this.request('/rest/v1/rpc/sispro_minuta_library',{token:s.token,method:'POST',body:{mode_arg:s.mode,action_arg:action,entry_arg:entry}})
+    this.assertSession(s);return result
+  }
   async savePermissions(changes) {
     const s=this.requireSession()
     if(s.mode!=='ceo') throw new Error('Acesso administrativo não autorizado.')
