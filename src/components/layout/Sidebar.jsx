@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { LayoutDashboard, FolderOpen, CalendarClock, CalendarDays, Scale, Users, Building2, Settings, PanelLeftOpen, PanelLeftClose, Menu, ArrowLeftRight, ChevronDown, UserRound, LogOut } from 'lucide-react'
+import { FilePenLine, LayoutDashboard, FolderOpen, CalendarClock, CalendarDays, Scale, Users, Building2, Settings, PanelLeftOpen, PanelLeftClose, Menu, ArrowLeftRight, ChevronDown, UserRound, LogOut } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/useAuth'
 import siproLogo from '../../assets/sipro.svg'
 import { useAppearance } from './AppearanceContext'
 
-const icons = { '/':LayoutDashboard, '/processos':FolderOpen, '/prazos':CalendarClock, '/agenda':CalendarDays, '/jurisprudencia':Scale, '/usuarios':Users, '/setores':Building2, '/configuracoes':Settings }
+const icons = { '/':LayoutDashboard, '/processos':FolderOpen, '/prazos':CalendarClock, '/minutas':FilePenLine, '/agenda':CalendarDays, '/jurisprudencia':Scale, '/usuarios':Users, '/setores':Building2, '/configuracoes':Settings }
 function NavIcon({ path }) { const Icon=icons[path] || LayoutDashboard; return <Icon aria-hidden="true" size={22} strokeWidth={1.8}/> }
 
 export function Sidebar({ items }) {

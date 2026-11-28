@@ -1,3 +1,4 @@
+import { MinutasPage } from '../pages/MinutasPage'
 import { AutosPage } from '../pages/AutosPage'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/useAuth'
@@ -41,6 +42,7 @@ export function AppRouter() {
           <Route path="usuarios" element={<AdminPreviewPage kind="users" />} />
           <Route path="setores" element={<AdminPreviewPage kind="sectors" />} />
           <Route path="prazos" element={<PrazosPage />} />
+          <Route path="minutas" element={<MinutasPage />} />
           <Route path="prazos/lote" element={<PrazosBatchPage />} />
           <Route path="agenda" element={<AgendaPage />} />
         </Route>
