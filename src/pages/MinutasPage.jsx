@@ -11,6 +11,7 @@ import { Labels, useLabels } from '../components/ui/Labels'
 import { CollectionStatus } from '../components/ui/CollectionStatus'
 import { toDateKey } from '../utils/dates'
 import { MINUTA_FILTERS, groupMinutas, dayInfo, prazoEncerrado } from '../utils/minutas.mjs'
+import { MinutasDeadlineForm } from './MinutasDeadlineForm'
 import '../styles/minutas.css'
 
 export function MinutasPage(){
@@ -22,9 +23,12 @@ export function MinutasPage(){
 
 function MinutasWorkspace({user}){
   const navigate=useNavigate()
-  const [params]=useSearchParams()
+  const [params,setParams]=useSearchParams()
   const focusId=params.get('prazo')||''
   const canWrite=canAccess(user,'prazos',2)
+  const canCreate=canWrite&&canAccess(user,'processos',2)
+  const showCreate=canCreate&&params.get('cadastro')==='1'
+  function toggleCreate(){const next=new URLSearchParams(params);if(showCreate){next.delete('cadastro');next.delete('vencimento')}else next.set('cadastro','1');setParams(next,{replace:true})}
   const scope=row=>canAccessOwnedRow(row,user)
   const prazos=useCollectionData({collectionName:'prazos',clientFilter:scope})
   const processos=useCollectionData({collectionName:'processos',clientFilter:scope})
@@ -43,6 +47,8 @@ function MinutasWorkspace({user}){
   }
   return <div className="page-stack minutas-page">
     <header className="minutas-title"><div><h1>Minutas</h1><p>Elaboração de peças por vencimento</p></div><span><CalendarDays size={17}/> Por vencimento</span></header>
+    {canCreate&&<div className="page-header__actions"><Link className="secondary-button" to="/minutas/lote">Cadastro em Lote</Link><button type="button" className="primary-button" onClick={toggleCreate}>{showCreate?'Fechar cadastro':'Cadastrar prazo'}</button></div>}
+    {showCreate&&<MinutasDeadlineForm key={params.get('vencimento')||''} vencimento={params.get('vencimento')||''}/>}
     <div className="minutas-controls">
       <nav aria-label="Estado da minuta" className="minutas-tabs">{MINUTA_FILTERS.map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} <small>{counts[f]}</small></button>)}</nav>
       <label className="minutas-search"><Search size={18}/><input aria-label="Pesquisar minutas" placeholder="Pesquisar minutas…" value={search} onChange={e=>setSearch(e.target.value)}/></label>

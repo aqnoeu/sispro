@@ -26,3 +26,8 @@ test('Minutas exige leitura de processos e prazos e não integra painel CEO',()=
  for(const path of ['/usuarios','/setores','/gabinetes'])assert.equal(canOpenRoute(u,path),false);
  for(const path of ['/','/processos','/prazos','/agenda','/jurisprudencia','/minutas','/configuracoes'])assert.equal(canOpenRoute(u,path),true);
  });
+
+test('cadastro em lote de Minutas exige escrita de processos e prazos',()=>{
+ for(const [p,z] of [[1,2],[2,1],[0,3]])assert.equal(canOpenRoute({isCloud:true,levels:{processos:p,prazos:z}},'/minutas/lote'),false);
+ assert.equal(canOpenRoute({isCloud:true,levels:{processos:2,prazos:2}},'/minutas/lote'),true);
+});

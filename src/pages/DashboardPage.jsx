@@ -123,7 +123,7 @@ function ProcuradorDashboard({currentUser,latestPrecedent,filteredProcessos,filt
   const dayItems=calendarItems.filter(x=>x.dateKey===selectedDateKey)
   const calendarMonth=useMemo(()=>buildCalendarMonth(visibleMonthDate),[visibleMonthDate])
   const selectedDateLabel=formatDateLabel(selectedDateKey)
-  const quickActions=buildQuickActions(selectedDateKey).filter(a=>{const root=a.href.split('?')[0].slice(1);return canAccess(currentUser,root,2)&&(root!=='prazos'||canAccess(currentUser,'processos',2))})
+  const quickActions=buildQuickActions(selectedDateKey).filter(a=>{const root=a.href.split('?')[0].slice(1);return root==='minutas'?canAccess(currentUser,'prazos',2)&&canAccess(currentUser,'processos',2):canAccess(currentUser,root,2)})
   const pending=calendarItems.filter(x=>x.type==='Prazo')
   const dashboardStats=[
     {label:'Processos cadastrados',value:filteredProcessos.length,trend:'Acompanhamentos registrados'},
@@ -427,7 +427,7 @@ function buildQuickActions(dateKey) {
 
   return [
     { label: 'Evento', href: `/agenda?data=${formattedDate}&tipo=Reuniao#cadastro-agenda` },
-    { label: 'Prazo', href: `/prazos?vencimento=${formattedDate}#cadastro-prazos` },
+    { label: 'Prazo', href: `/minutas?cadastro=1&vencimento=${formattedDate}` },
     { label: 'Processo', href: `/processos?prazo=${formattedDate}#cadastro-processos` },
   ]
 }
