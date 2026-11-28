@@ -8,7 +8,7 @@ import {minutaSchema as s,readMinutaDocument,documentPayload,plainText,minutaRev
 test('legado preservado e JSON reaberto sem perder marcas, parágrafos e texto literal',()=>{
   const legacy={texto:'<script>literal</script>\n\nFinal\n'}
   const doc=readMinutaDocument(legacy)
-  assert.equal(doc.childCount,4);assert.equal(doc.firstChild.textContent,'<script>literal</script>')
+  assert.equal(plainText(doc),legacy.texto);assert.equal(doc.childCount,4);assert.equal(doc.firstChild.textContent,'<script>literal</script>')
   let state=EditorState.create({doc,selection:TextSelection.create(doc,1,7),plugins:[history()]})
   const dispatch=tr=>{state=state.apply(tr)}
   toggleMark(s.marks.strong)(state,dispatch);setFormattingMark(s.marks.font,{family:'Times New Roman'})(state,dispatch);setFormattingMark(s.marks.size,{pt:14})(state,dispatch);alignParagraph('justify')(state,dispatch);changeIndent(1)(state,dispatch)
@@ -26,4 +26,8 @@ test('lista persistida, texto simples e formato desconhecido rejeitado',()=>{
   assert.throws(()=>readMinutaDocument({documento:{versao:2,conteudo:{}}}))
   assert.throws(()=>readMinutaDocument({documento:{versao:1,conteudo:{type:'doc',content:[{type:'paragraph',attrs:{align:'left;position:fixed',indent:0}}]}}}))
   assert.notEqual(minutaRevision({texto:'a'}),minutaRevision({texto:'b'}))
+})
+
+test('ordem das propriedades JSONB não gera conflito falso',()=>{
+ assert.equal(minutaRevision({documento:{versao:1,conteudo:{type:'doc',content:[]}},texto:'a'}),minutaRevision({texto:'a',documento:{conteudo:{content:[],type:'doc'},versao:1}}))
 })

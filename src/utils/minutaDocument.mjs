@@ -37,9 +37,19 @@ export function readMinutaDocument(minuta){
   }
   return minutaSchema.node('doc',null,String(minuta?.texto??'').split(/\r\n|\r|\n/).map(line=>minutaSchema.node('paragraph',null,line?minutaSchema.text(line):null)))
 }
-export function plainText(doc){return doc.textBetween(0,doc.content.size,'\n',node=>node.type===minutaSchema.nodes.hard_break?'\n':'')}
+export function plainText(doc){
+  if(doc.isText)return doc.text
+  if(doc.type===minutaSchema.nodes.hard_break)return '\n'
+  const children=[];doc.forEach(child=>children.push(plainText(child)))
+  return children.join(doc.isTextblock?'':'\n')
+}
 export function documentPayload(doc){doc.check();return {versao:1,conteudo:doc.toJSON()}}
-export function minutaRevision(minuta){return JSON.stringify([minuta?.revisao??null,minuta?.atualizadoEm??null,minuta?.status??null,minuta?.texto??null,minuta?.documento??null])}
+function canonical(value){
+  if(Array.isArray(value))return value.map(canonical)
+  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]))
+  return value
+}
+export function minutaRevision(minuta){return JSON.stringify(canonical([minuta?.revisao??null,minuta?.atualizadoEm??null,minuta?.status??null,minuta?.texto??null,minuta?.documento??null]))}
 export function setFormattingMark(type,attrs){return (state,dispatch)=>{
   const {from,to,empty}=state.selection
   const mark=type.create(attrs)

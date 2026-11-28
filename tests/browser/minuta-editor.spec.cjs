@@ -40,6 +40,8 @@ test('Fazer, formato, salvar, reabrir, concluir e visualizar sem cumprir prazo',
 test('legado, falha de gravação, cancelamento de saída e tentativa novamente',async({page})=>{
  const db=await fixture(page);await login(page);await openCard(page,'Manifestação legada QA','Continuar');const editor=page.getByRole('textbox',{name:'Texto da minuta'});await expect(editor).toHaveText('Texto antigo');await editor.fill('Novo texto');db.fail();await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByRole('alert')).toContainText('Suas alterações continuam');await expect(editor).toHaveText('Novo texto');expect(db.getData().prazos.b.minuta.texto).toBe('Texto antigo');page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Minutas',exact:true}).click();await expect(editor).toBeVisible();db.recover();await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.b.minuta.texto).toBe('Novo texto');
 });
-test('acesso direto de nível 1 somente leitura; nível 0 sem acesso',async({page})=>{
+test('acesso direto de nível 1 somente leitura; registro indisponível bloqueado',async({page})=>{
  await fixture(page,1);await login(page);await page.goto(origin+'/#/minutas/b/editor');const editor=page.getByRole('textbox',{name:'Texto da minuta'});await expect(editor).toHaveAttribute('contenteditable','false');await expect(page.getByRole('button',{name:'Salvar rascunho'})).toHaveCount(0);await page.goto(origin+'/#/minutas/indisponivel/editor');await expect(page.getByRole('alert')).toBeVisible();
 });
+
+test('nível zero não abre editor',async({page})=>{await fixture(page,0);await login(page);await page.goto(origin+'/#/minutas/a/editor');await expect.poll(()=>new URL(page.url()).hash).toBe('#/');await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toHaveCount(0)});
