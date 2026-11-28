@@ -63,6 +63,15 @@ export class CloudClient {
   }
   requireSession() { const s=this.session; if (!s || s.expires <= Date.now()) throw new Error('Sessão expirada. Entre novamente.'); return s }
   assertSession(s) { if (this.requireSession() !== s) throw new Error('Sessão encerrada.') }
+  async searchJurisprudencia(params){
+    const s=this.requireSession()
+    const response=await this.fetcher('/api/jurisprudencia',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},body:JSON.stringify(params),credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)})
+    this.assertSession(s)
+    let payload;try{payload=await response.json()}catch{throw Error('O serviço de jurisprudência do Sispro não retornou JSON (HTTP '+response.status+').')}
+    if(!response.ok)throw Error(payload?.error||'Serviço de jurisprudência indisponível (HTTP '+response.status+').')
+    if(!Array.isArray(payload?.rows))throw Error('Resposta inválida do serviço de jurisprudência.')
+    return payload
+  }
   async signOut() { const s=this.session; this.session=null; this.clearSavedSession(); if (s) await this.request('/auth/v1/logout?scope=local',{token:s.token,method:'POST'}) }
   async switchProfile(mode) {
     const s=this.requireSession()

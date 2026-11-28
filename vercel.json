@@ -1,4 +1,9 @@
 {
   "buildCommand": "npm run build -- --mode web",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "functions": {
+    "api/jurisprudencia.js": {
+      "maxDuration": 30
+    }
+  }
 }

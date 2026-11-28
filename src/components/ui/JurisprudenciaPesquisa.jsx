@@ -1,11 +1,13 @@
 import {useRef,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {Search,ExternalLink,Copy,BookmarkPlus} from 'lucide-react'
-import {CORES,PORTAL,citation,draftRecord,searchTJES} from '../../../electron/tjes.mjs'
+import {CORES,PORTAL,citation,draftRecord} from '../../../electron/tjes.mjs'
+import {useAuth} from '../../contexts/useAuth'
 import {canAccess} from '../../utils/mechanicAccess.js'
 
 export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
   const navigate=useNavigate()
+  const {searchJurisprudencia}=useAuth()
   const [query,setQuery]=useState(''),[core,setCore]=useState('pje2g'),[result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[ack,setAck]=useState(false)
   const lock=useRef(false)
   const allowed=canAccess(user,'jurisprudencia',1),canSave=canAccess(user,'jurisprudencia',2)
@@ -14,9 +16,9 @@ export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
     lock.current=true;setBusy(true);setError('');setNotice('')
     try{
       const params={core,query,page}
-      const data=globalThis.siproJurisprudencia?.search?await globalThis.siproJurisprudencia.search(params):await searchTJES(params)
+      const data=globalThis.siproJurisprudencia?.search?await globalThis.siproJurisprudencia.search(params):user?.isCloud?await searchJurisprudencia(params):(()=>{throw Error('Pesquisa externa indisponível nesta prévia. Use a versão oficial ou o aplicativo Windows.')})()
       setResult({...data,page})
-    }catch(e){setResult(null);setError('Não foi possível consultar o TJES. '+(e?.message||'')+' Use o portal oficial se necessário.')}
+    }catch(e){setResult(null);setError('Não foi possível consultar o TJES. '+(e?.message==='Failed to fetch'?'Falha de conexão com o serviço do Sispro.':e?.message||'Falha de conexão.')+' Use o portal oficial se necessário.')}
     finally{lock.current=false;setBusy(false)}
   }
   function reset(){setResult(null);setNotice('');setError('')}
@@ -30,7 +32,7 @@ export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
         <label className="form-field form-field--full"><span>Termos ou número do processo</span><input type="search" required minLength={3} maxLength={240} value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);reset()}} placeholder='Ex.: fornecimento de medicamentos'/></label>
         <label className="form-field"><span>Base do TJES</span><select value={core} disabled={busy} onChange={e=>{setCore(e.target.value);reset()}}>{Object.entries(CORES).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       </div>
-      <label><input type="checkbox" checked={ack} disabled={busy} onChange={e=>setAck(e.target.checked)}/> Enviar somente estes termos ao TJES. Não incluir dados sigilosos.</label>
+      <label><input type="checkbox" checked={ack} disabled={busy} onChange={e=>setAck(e.target.checked)}/> Enviar somente estes termos ao TJES (via servidor Sispro na versão web). Não incluir dados sigilosos.</label>
       <div className="record-form__actions"><button className="primary-button" disabled={busy||!ack||query.trim().length<3} type="submit"><Search size={16}/> {busy?'Consultando…':'Pesquisar'}</button></div>
     </form>
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
