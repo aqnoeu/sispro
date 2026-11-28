@@ -123,3 +123,5 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - 1.4.28: modal administrativo nativo (top layer), fundo integral, cabeçalho e ações visíveis com rolagem interna, Escape e teste de regressão responsivo. Sem mudanças de dados ou permissões.
 
 - 1.4.29: cartões de instituições maiores, abertura pela superfície principal e pelo nome, edição independente e indicadores de vínculos/gabinetes. Teste de regressão de navegação adicionado.
+
+- 1.4.30: diretório institucional com resumo real de instituições, gabinetes e usuários únicos vinculados; painel de conteúdo delimitado; ação Editar instituição com texto; pluralização e estado vazio. Sem alterações no banco ou permissões.

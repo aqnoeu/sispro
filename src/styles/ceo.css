@@ -36,3 +36,21 @@ dialog.ceo-dialog button:disabled{opacity:.55;cursor:default}
 .ceo-institution-footer{margin:0 20px;padding:6px 0;justify-content:flex-end}
 .ceo-institution-footer .ceo-quiet{min-width:36px;justify-content:center}
 @media(max-width:480px){.ceo-institution-open{padding:16px;gap:16px}.ceo-institution-footer{margin-inline:16px}}
+
+/* Directory overview: useful institutional counts and a defined content surface. */
+.ceo-directory-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ceo-directory-stat{display:flex;align-items:center;gap:14px;min-width:0;padding:18px 20px;border:1px solid var(--ceo-border);border-radius:12px;background:#fff}
+.ceo-directory-stat-icon{display:grid;place-items:center;flex:0 0 44px;height:44px;border-radius:10px;background:#edf5f9;color:var(--ceo-blue)}
+.ceo-directory-stat>span:last-child{display:grid;gap:3px;min-width:0}
+.ceo-directory-stat strong{font-size:1.6rem;line-height:1.15;color:#16324f;font-variant-numeric:tabular-nums}
+.ceo-directory-panel{min-width:0;background:#fff;border:1px solid var(--ceo-border);border-radius:14px;padding:22px 24px 26px;display:grid;gap:18px}
+.ceo-directory-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ceo-directory-heading h2{margin:0 0 5px;color:#16324f;font-size:1.13rem;font-weight:650}
+.ceo-directory-heading p{margin:0;font-size:.86rem;color:var(--ceo-muted)}
+.ceo-directory-toolbar{border-bottom:1px solid #e8edf1;padding-bottom:16px}
+.ceo-directory-panel .ceo-institutions-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:16px}
+.ceo-directory-panel .ceo-institution-card{background:#fcfdfe}
+.ceo-directory-panel .ceo-institution-footer{padding:7px 0;justify-content:flex-end}
+.ceo-directory-panel .ceo-institution-footer .ceo-quiet{gap:7px;padding-inline:10px;font-size:.82rem}
+.ceo-directory-empty{padding:14px 0;margin:0}
+@media(max-width:760px){.ceo-directory-summary{grid-template-columns:1fr;gap:8px}.ceo-directory-stat{padding:12px 14px}.ceo-directory-panel{padding:15px;gap:14px}.ceo-directory-heading{align-items:flex-start}}
