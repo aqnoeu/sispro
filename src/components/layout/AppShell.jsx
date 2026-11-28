@@ -33,7 +33,7 @@ function Workspace() {
   const deferredSearch = useDeferredValue(searchTerm)
   const isAdmin = currentUser?.isAdmin
   const isCeo=currentUser?.profileMode==='ceo'
-  const items = isCeo ? [{path:'/',label:'Início'},{path:'/usuarios',label:'Usuários'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...navigationItems.filter(item => item.path !== '/')] : navigationItems
+  const items = isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...navigationItems.filter(item => item.path !== '/')] : navigationItems
   const isReadOnlyJurisprudenciaRoute = location.pathname === '/jurisprudencia' || /^\/jurisprudencia\/(precedentes|pareceres|teses|referencias)\//.test(location.pathname)
   const isAutosRoute=/^\/processos\/[^/]+\/autos$/.test(location.pathname)&&canOpenRoute(currentUser,location.pathname)&&!isCeo
   const shouldShowTopbar = location.pathname === '/perfil'
@@ -99,7 +99,7 @@ function Workspace() {
         ) : null}
         <PageSearchProvider searchTerm={deferredSearch}>
           <main key={location.pathname + location.hash} className="app-shell__content">
-            {!canOpenRoute(currentUser,location.pathname) ? <Navigate to="/" replace/> : isCeo ? (['/','/usuarios','/setores'].includes(location.pathname) ? <CeoPanel/> : ['/perfil','/configuracoes'].includes(location.pathname) ? <Outlet/> : <Navigate to="/" replace/>) : isAdmin ? <Outlet /> : renderUserContent()}
+            {!canOpenRoute(currentUser,location.pathname) ? <Navigate to="/" replace/> : isCeo ? (['/','/usuarios','/setores','/configuracoes'].includes(location.pathname) ? <CeoPanel/> : ['/perfil'].includes(location.pathname) ? <Outlet/> : <Navigate to="/" replace/>) : isAdmin ? <Outlet /> : renderUserContent()}
           </main>
         </PageSearchProvider>
       </div>

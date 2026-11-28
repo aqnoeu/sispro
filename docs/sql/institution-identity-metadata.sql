@@ -1,0 +1,1 @@
+alter table public.sispro_institutions add column if not exists acronym text check (acronym is null or length(acronym) between 1 and 24), add column if not exists institution_type text check (institution_type is null or institution_type in ('municipal','estadual','outra')), add column if not exists municipality text, add column if not exists state text;
