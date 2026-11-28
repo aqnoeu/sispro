@@ -1,0 +1,15 @@
+name: Diagnóstico isolado TJES Supabase
+on:
+  push:
+    branches: [diagnostic/tjes-supabase-20261128]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Consultar função de teste fixa
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 25 'https://ntvxipvivhhjaebnnvcq.supabase.co/functions/v1/sispro-tjes-diagnostic-20261128?probe=4a9d80b7f01e2c6a' | tee /tmp/result.json
+          python3 -c 'import json; d=json.load(open("/tmp/result.json")); assert d.get("probe")=="sispro-tjes"; print("TJES HTTP:",d.get("upstream_status"),"total:",d.get("total"))'
