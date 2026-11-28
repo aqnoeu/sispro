@@ -28,3 +28,5 @@ test('classificação e regras AMUR preservam texto, elementos, quebras e são i
  assert.match(plainText(formatted),/Citação literal/);assert.ok(formatPetition(formatted,presetRules()).eq(formatted))
  assert.ok(readMinutaDocument({documento:documentPayload(formatted)}).eq(formatted))
 })
+
+test('título preserva chaves de variáveis e tabelas não são reformatadas',()=>{const title=s.nodes.paragraph.create({legalRole:'title'},s.text('Peça {{peca}}'));const cell=s.nodes.table_cell.create(null,s.nodes.paragraph.create(null,s.text('Célula')));const table=s.nodes.table.create(null,s.nodes.table_row.create(null,cell));const doc=s.nodes.doc.create(null,[title,table]);const result=formatPetition(doc,presetRules());assert.equal(result.firstChild.textContent,'PEÇA {{peca}}');assert.ok(result.lastChild.eq(table))})

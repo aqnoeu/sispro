@@ -43,7 +43,7 @@ export function exportDocx(doc){
  }
  function para(node,list=null){
   const a=node.attrs,align=a.align==='justify'?'both':a.align
-  const pp=w('pStyle',styles[a.style]||'Normal')+(a.pageBreakBefore?'<w:pageBreakBefore/>':'')+(list?'<w:numPr>'+w('ilvl',list.depth)+w('numId',list.id)+'</w:numPr>':'')+'<w:tabs><w:tab w:val="left" w:pos="'+tw(a.tabMm)+'"/></w:tabs><w:spacing w:before="'+Math.round((a.before??0)*20)+'" w:after="'+Math.round((a.after??7.2)*20)+'" w:line="'+Math.round(a.line*240)+'" w:lineRule="auto"/><w:ind w:left="'+tw(leftMm(a))+'" w:right="'+tw(a.rightMm)+'" w:firstLine="'+tw(a.firstMm)+'"/>'+w('jc',align)+(a.legalBox?'<w:shd w:val="clear" w:fill="F2F2F2"/>':'')
+  const pp=w('pStyle',styles[a.style]||'Normal')+(a.pageBreakBefore?'<w:pageBreakBefore/>':'')+(list?'<w:numPr>'+w('ilvl',list.depth)+w('numId',list.id)+'</w:numPr>':'')+(a.legalBox?'<w:shd w:val="clear" w:fill="F2F2F2"/>':'')+'<w:tabs><w:tab w:val="left" w:pos="'+tw(a.tabMm)+'"/></w:tabs><w:spacing w:before="'+Math.round((a.before??0)*20)+'" w:after="'+Math.round((a.after??7.2)*20)+'" w:line="'+Math.round(a.line*240)+'" w:lineRule="auto"/><w:ind w:left="'+tw(leftMm(a))+'" w:right="'+tw(a.rightMm)+'" w:firstLine="'+tw(a.firstMm)+'"/>'+w('jc',align)
   let body='';node.forEach(n=>{body+=run(n,a.style)})
   return '<w:p><w:pPr>'+pp+'</w:pPr>'+body+'</w:p>'
  }

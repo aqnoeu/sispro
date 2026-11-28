@@ -83,11 +83,11 @@ export function formatPetition(doc,rules){
     if(body&&enabled('font')||title)marks=s.marks.font.create({family:title?'Arial':value('font')}).addToSet(marks)
     if(body&&enabled('size')||title)marks=s.marks.size.create({pt:title?12:value('size')}).addToSet(marks)
     if(bold||title)marks=s.marks.strong.create().addToSet(marks)
-    kids.push(s.text(title?ch.text.toLocaleUpperCase('pt-BR'):ch.text,marks))
+    kids.push(s.text(title?ch.text.split(/(\{\{[a-zA-Z_][a-zA-Z0-9_]*\}\})/g).map((part,i)=>i%2?part:part.toLocaleUpperCase('pt-BR')).join(''):ch.text,marks))
    })
    return n.type.create(a,Fragment.fromArray(kids),n.marks)
   }
-  n.forEach(ch=>kids.push(convert(ch)))
+  n.forEach(ch=>kids.push(root&&ch.type===s.nodes.paragraph?convert(ch):ch))
   if(root){
    const out=[],blank=()=>s.nodes.paragraph.create({align:enabled('align')?value('align'):'left',firstMm:enabled('first')?value('first'):0,line:enabled('line')?value('line'):1.5,before:enabled('before')?value('before'):null,after:enabled('after')?value('after'):null})
    const empty=n=>n.type===s.nodes.paragraph&&n.content.size===0
