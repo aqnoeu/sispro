@@ -114,7 +114,7 @@ function EditorWorkspace({id,user,loaded}){
   const margins=toolbar?.margins||loaded.document.attrs.margins
   const paragraph=toolbar?.paragraph||DEFAULT_PARAGRAPH
   const page=toolbar?.page||loaded.document.attrs.page
-  const dimensions=pageDimensions(page.orientation)
+  const dimensions=pageDimensions(page.orientation,page.paper)
   useLayoutEffect(()=>{
     const editor=viewRef.current?.dom
     if(!editor)return

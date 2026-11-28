@@ -167,3 +167,19 @@ test('biblioteca pessoal: modelo de minuta, variável ausente, revisão, cancela
  await page.locator('.minuta-library-items article').filter({hasText:'Trecho fictício'}).getByRole('button',{name:'Usar'}).click();await page.getByRole('button',{name:'Confirmar aplicação'}).click();await expect(editor).toContainText('Original protegido');await expect(editor).toContainText('QA fictício');
  await page.getByRole('button',{name:'Fechar biblioteca'}).click();await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.status).toBe('Planejado')
 });
+
+test('Configurações: criar modelo independente, regras herdadas, aplicar padrão sem trocar texto',async({page})=>{
+ await fixture(page);await login(page);await page.goto(origin+'/#/configuracoes')
+ await page.getByRole('button',{name:'Peticionamento',exact:true}).click()
+ await page.getByRole('button',{name:'Novo modelo'}).click();await page.getByLabel('Nome do modelo').fill('Padrão QA')
+ await page.getByLabel('Modelo geral deste nível',{exact:false}).check()
+ await page.getByRole('button',{name:'Regras de formatação',exact:true}).click();await page.getByRole('button',{name:'Carregar padrão PGM AMUR'}).click()
+ await page.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(page.getByText('Padrão QA',{exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'Novo modelo'}).click();await page.getByLabel('Nome do modelo').fill('Modelo independente')
+ await page.getByRole('textbox',{name:'Documento do modelo'}).fill('Texto {{processo}}')
+ await page.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(page.getByText('Modelo independente',{exact:true})).toBeVisible()
+ await openCard(page,'Contestação QA','Fazer');const ed=page.getByRole('textbox',{name:'Texto da minuta'});await ed.fill('Conteúdo jurídico fictício')
+ await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Aplicar padrão geral'}).click();await page.getByRole('button',{name:'Confirmar formatação'}).click()
+ await expect(ed).toHaveText('Conteúdo jurídico fictício');await expect(ed.locator('p')).toHaveCSS('text-align','justify')
+ await page.getByRole('button',{name:'Página',exact:true}).click();await expect(page.getByLabel('Papel da página')).toHaveValue('letter')
+});

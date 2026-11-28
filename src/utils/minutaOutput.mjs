@@ -11,12 +11,12 @@ function geometry(sheet,zoom,page){
  if(count>100)throw Error('Exportação limitada a 100 páginas por documento.')
  if(frames.length!==count)throw Error('A paginação ainda está sendo atualizada. Tente novamente.')
  if(sheet.querySelector('.minuta-page-notes')&&[...sheet.querySelectorAll('.minuta-page-notes')].some(el=>el.scrollHeight>el.clientHeight+1))throw Error('Distribua as notas de rodapé antes de exportar ou imprimir.')
- return {editor,frames,rect,scale,step,count,dim:pageDimensions(page.orientation)}
+ return {editor,frames,rect,scale,step,count,dim:pageDimensions(page.orientation,page.paper)}
 }
 // Print uses the actual fragmented DOM, clipped to each physical sheet. Text remains native.
 export function preparePrint(sheet,zoom,page){
  const g=geometry(sheet,zoom,page),root=document.createElement('div');root.id='minuta-print-root';root.setAttribute('aria-hidden','true')
- const css=document.createElement('style');css.textContent='@page{size:A4 '+page.orientation+';margin:0}';root.append(css)
+ const css=document.createElement('style');css.textContent='@page{size:'+g.dim.width+'mm '+g.dim.height+'mm;margin:0}';root.append(css)
  const vars=['--margin-top','--margin-right','--margin-bottom','--margin-left','--page-width','--page-height','--page-gap','--notes-reserve']
  const style=getComputedStyle(sheet)
  for(const k of vars)root.style.setProperty(k,style.getPropertyValue(k))
@@ -57,6 +57,7 @@ export async function exportPdf(sheet,zoom,page){
    }
   }
  }
+ for(const el of g.editor.querySelectorAll('p[data-legal-box=true]'))for(const r of el.getClientRects())box(r,(ctx,q)=>{ctx.fillStyle='#F2F2F2';ctx.fillRect(q.x,q.y,q.w,q.h)})
  for(const el of g.editor.querySelectorAll('td,th'))for(const r of el.getClientRects())box(r,(ctx,q)=>{if(el.tagName==='TH'){ctx.fillStyle='#edf2f5';ctx.fillRect(q.x,q.y,q.w,q.h)}ctx.strokeStyle='#8496a3';ctx.lineWidth=.7;ctx.strokeRect(q.x,q.y,q.w,q.h)})
  for(const el of g.editor.querySelectorAll('li')){const r=el.getClientRects()[0];if(!r)continue;const list=el.parentElement,number=(Number(list.getAttribute('start'))||1)+Array.from(list.children).indexOf(el),s=list.tagName==='OL'?number+'.':'•';const st=getComputedStyle(el);box(r,(ctx,q)=>{ctx.fillStyle=st.color;ctx.font=st.fontWeight+' '+st.fontSize+' '+st.fontFamily;ctx.fillText(s,q.x-ctx.measureText(s).width-5,q.y+parseFloat(st.fontSize))})}
  for(const el of g.editor.querySelectorAll('img[data-minuta-image]')){await el.decode();box(el.getBoundingClientRect(),(ctx,q)=>ctx.drawImage(el,q.x,q.y,q.w,q.h))}
