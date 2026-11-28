@@ -1,6 +1,6 @@
 
-import { useRef, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, FolderOpen, MessageSquare, Search, UserRound, X } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import { useCollectionData } from '../services/local/useCollectionData'
@@ -22,6 +22,8 @@ export function MinutasPage(){
 
 function MinutasWorkspace({user}){
   const navigate=useNavigate()
+  const [params]=useSearchParams()
+  const focusId=params.get('prazo')||''
   const canWrite=canAccess(user,'prazos',2)
   const scope=row=>canAccessOwnedRow(row,user)
   const prazos=useCollectionData({collectionName:'prazos',clientFilter:scope})
@@ -45,12 +47,13 @@ function MinutasWorkspace({user}){
       <nav aria-label="Estado da minuta" className="minutas-tabs">{MINUTA_FILTERS.map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} <small>{counts[f]}</small></button>)}</nav>
       <label className="minutas-search"><Search size={18}/><input aria-label="Pesquisar minutas" placeholder="Pesquisar minutas…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
     </div>
-    {!ready?<CollectionStatus loading={prazos.loading||processos.loading} error={prazos.error||processos.error} source={prazos.source} empty={false} label="minutas"/>:groups.length===0?<div className="panel-card">Nenhuma minuta para os filtros selecionados.</div>:groups.map(group=><DayShelf key={group.key||'undated'} group={group} today={today} assignments={assignments} user={user} canWrite={canWrite} open={(item,mode)=>mode==='Comentar'?setDialog({id:item.prazo.documentId,mode}):navigate('/minutas/'+encodeURIComponent(item.prazo.documentId)+'/editor')}/>)}
+    {!ready?<CollectionStatus loading={prazos.loading||processos.loading} error={prazos.error||processos.error} source={prazos.source} empty={false} label="minutas"/>:groups.length===0?<div className="panel-card">Nenhuma minuta para os filtros selecionados.</div>:groups.map(group=><DayShelf key={group.key||'undated'} group={group} focusId={focusId} today={today} assignments={assignments} user={user} canWrite={canWrite} open={(item,mode)=>mode==='Comentar'?setDialog({id:item.prazo.documentId,mode}):navigate('/minutas/'+encodeURIComponent(item.prazo.documentId)+'/editor')}/>)}
     {dialog&&<MinutaComments key={dialog.id} prazo={current} user={user} canWrite={canWrite&&ready} onClose={()=>setDialog(null)} onSave={save}/>}
   </div>
 }
-function DayShelf({group,today,assignments,user,canWrite,open}){
-  const shelf=useRef(null)
+function DayShelf({group,focusId,today,assignments,user,canWrite,open}){
+  const shelf=useRef(null),focusedCard=useRef(null)
+  useEffect(()=>{focusedCard.current?.scrollIntoView({block:'center',inline:'center',behavior:'auto'})},[focusId])
   const info=dayInfo(group.key,today)
   const pending=group.items.some(x=>!prazoEncerrado(x.prazo))
   const finished=group.items.filter(x=>x.status==='Feitas').length
@@ -67,7 +70,7 @@ function DayShelf({group,today,assignments,user,canWrite,open}){
         const {prazo,processo,numero,status}=item
         const editable=canWrite&&!prazoEncerrado(prazo)
         const action=status==='A fazer'?'Fazer':status==='Fazendo'?'Continuar':'Visualizar'
-        return <article className="process-card minutas-card" key={prazo.documentId}>
+        return <article className={'process-card minutas-card'+(focusId===prazo.documentId?' minutas-card--focused':'')} ref={focusId===prazo.documentId?focusedCard:null} key={prazo.documentId}>
           <div className="minutas-card-top"><FolderOpen size={19}/>{canOpenRoute(user,'/processos/'+encodeURIComponent(numero)+'/autos')&&<Link to={'/processos/'+encodeURIComponent(numero)+'/autos'}>Autos <ExternalLink size={14}/></Link>}</div>
           <div className="process-card__identity"><strong className="minutas-number">{numero}</strong><h3>{prazo.item||'Minuta'}</h3><p>{prazo.parte||processo.parte||'Parte não informada'}</p><Labels row={processo} assignments={assignments}/></div>
           <div className="minutas-meta"><span><CalendarDays size={15}/>{info.date}{prazoEncerrado(prazo)?' · Prazo encerrado':''}</span><span><UserRound size={16}/><span><small>Responsável pela minuta</small><strong>{prazo.minuta?.responsavel||prazo.responsavel||'Não atribuído'}</strong></span></span></div>
