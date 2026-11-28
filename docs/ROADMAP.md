@@ -119,3 +119,5 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 
 ## Administração institucional — 1.4.27
 - Painel CEO separado em indicadores, equipe interna, instituições e configurações. Gabinetes em cartões, setores como abas, sigla institucional dinâmica; criação de conta e vínculo no contexto institucional. Níveis de acesso ocultos, regras de segurança preservadas. Migração aditiva de identificação institucional aplicada; registros antigos mantidos. Cadastro usa operações existentes; se a conta for criada e o vínculo falhar, permite recuperar pela conta existente. Homologação real de criação e vínculo pendente.
+
+- 1.4.28: modal administrativo nativo (top layer), fundo integral, cabeçalho e ações visíveis com rolagem interna, Escape e teste de regressão responsivo. Sem mudanças de dados ou permissões.

@@ -132,3 +132,13 @@ test('opening autos shows skeleton until Drive list is available, even for an em
  try{const skeleton=page.getByRole('dialog',{name:'Atualizando autos'});await expect(skeleton).toBeVisible();await expect(skeleton.getByText('Carregando autos…')).toBeVisible();await expect(skeleton.locator('.pje-skeleton-tree')).toBeVisible();await expect(skeleton.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow',/./);await expect(page.locator('.case-chronology-scroll')).toHaveCount(0)}finally{release()}
  await expect(page.getByRole('dialog',{name:'Atualizando autos'})).toHaveCount(0);await expect(page.getByRole('complementary',{name:'Árvore do processo'})).toBeVisible()
 })
+
+test('CEO dialogs use the native top layer and fit the viewport',async({page})=>{
+ await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Instituições',exact:true}).click();await page.getByRole('button',{name:'Gerenciar instituição'}).click();
+ for(const [width,height] of [[1536,838],[1366,768],[1024,600],[390,700]]){
+  await page.setViewportSize({width,height});await page.getByRole('button',{name:'Novo usuário',exact:true}).click();
+  const d=page.getByRole('dialog',{name:'Cadastrar usuário'});await expect(d).toBeVisible();await expect(d.getByRole('heading',{name:'Cadastrar usuário'})).toBeInViewport();
+  expect(await d.evaluate(el=>{const r=el.getBoundingClientRect(),h=el.querySelector('h2').getBoundingClientRect();return el.matches(':modal')&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1&&el.contains(document.elementFromPoint(h.left+5,h.top+5))})).toBeTruthy();
+  await page.keyboard.press('Escape');await expect(d).toHaveCount(0)
+ }
+});
