@@ -26,7 +26,7 @@ begin
  for k in 2..4 loop
   perform set_config('request.jwt.claims',json_build_object('sub',u[k],'role','authenticated','session_id',s[k])::text,true);
   n:=jsonb_array_length(public.sispro_minuta_library('standard','list')->'entries');
-  if n<>case k when 2 then 2 when 3 then 1 else 0 end then raise exception 'Scope isolation %',k;end if;
+  if n<>(case k when 2 then 2 when 3 then 1 else 0 end) then raise exception 'Scope isolation %',k;end if;
   denied:=false;begin perform public.sispro_minuta_library('standard','save',j||'{"scope":"institution"}');exception when insufficient_privilege then denied:=true;end;if not denied then raise exception 'Unauthorized sharing';end if;
   denied:=false;begin perform public.sispro_minuta_library('standard','delete',d);exception when insufficient_privilege then denied:=true;end;if not denied then raise exception 'Unauthorized deletion';end if;
  end loop;
