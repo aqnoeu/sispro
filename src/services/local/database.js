@@ -123,8 +123,9 @@ export async function libraryOperation(user,action,entry={}){
  // Offline/demo is a single-device personal library; never simulate institutional sharing.
  const data=read(),rows=data.minutaLibrary||{},uid=String(user.uid||'')
  if(!uid)throw Error('Usuário inválido.')
- const context={name:user.displayName,role:user.role,institution:user.workspace,uid,canWrite:true,canShare:false,canCabinet:false}
+ const context={key:'offline:'+uid,name:user.displayName,role:user.role,institution:user.workspace,uid,canWrite:true,canShare:false,canCabinet:false}
  if(action==='list')return {context,entries:Object.values(rows).filter(x=>x.owner_uid===uid)}
+ if(entry.contextKey!==context.key)throw Error('Contexto alterado. Atualize a biblioteca.')
  if(action==='save'){
   if(entry.scope!=='personal')throw Error('Compartilhamento exige uma conta institucional.')
   const prior=entry.id?rows[entry.id]:null

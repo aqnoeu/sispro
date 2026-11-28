@@ -11,7 +11,7 @@ export function MinutaLibraryTools({user,loaded,getDoc,run,disabled,readOnly}){
  const lock=useRef(false)
  async function task(fn){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn()}catch(e){setError(e.message||'Não foi possível acessar a biblioteca.')}finally{lock.current=false;setBusy(false)}}
  async function refresh(){const result=await callLibrary(user,'list');setCatalog(result)}
- useEffect(()=>{task(refresh)},[user.uid,user.profileMode])
+ useEffect(()=>{setCatalog(null);setForm(null);setPending(null);task(refresh)},[user.uid,user.profileMode])
  const context=catalog?.context,canWrite=(!disabled||readOnly)&&context?.canWrite,canShare=canWrite&&context?.canShare
  function start(entry){setPending(null);setForm(entry?{...entry,text:entry.payload.text||'',ack:false}:{kind:'model',scope:'personal',title:'',text:'',ack:false})}
  function patch(p){setForm(old=>({...old,...p}))}
@@ -20,14 +20,15 @@ export function MinutaLibraryTools({user,loaded,getDoc,run,disabled,readOnly}){
   if(form.scope!=='personal'&&(!canShare||!form.ack))throw Error('Confirme a revisão do conteúdo antes de compartilhar.')
   const payload=entryPayload(form.kind,getDoc(),form.text)
   if(form.kind==='model'&&!plainText(getDoc()).trim())throw Error('O modelo está vazio.')
-  await callLibrary(user,'save',{id:form.id,revision:form.revision,title:form.title.trim(),scope:form.scope,kind:form.kind,payload})
+  await callLibrary(user,'save',{contextKey:context.key,id:form.id,revision:form.revision,title:form.title.trim(),scope:form.scope,kind:form.kind,payload})
   setForm(null);await refresh()
  })}
- function prepare(entry){setForm(null);setValues(libraryValues(loaded,context));setPending({entry,original:getDoc()})}
+ function prepare(entry){setForm(null);setValues(libraryValues(loaded,context));setPending({entry,original:getDoc(),contextKey:context.key})}
  let resolved=null,resolveError=''
  if(pending)try{resolved=resolveEntry(pending.entry,values)}catch(e){resolveError=e.message}
  function apply(){task(async()=>{
   const latest=await callLibrary(user,'list'),entry=latest.entries.find(e=>e.id===pending.entry.id&&e.revision===pending.entry.revision)
+  if(latest.context.key!==pending.contextKey)throw Error('Sua lotação mudou. Atualize a biblioteca.');
   if(!entry)throw Error('O modelo foi alterado ou o acesso revogado. Atualize a biblioteca.')
   if(!getDoc().eq(pending.original))throw Error('A minuta mudou. Selecione novamente o item.')
   const result=resolveEntry(entry,values)
@@ -44,7 +45,7 @@ export function MinutaLibraryTools({user,loaded,getDoc,run,disabled,readOnly}){
  {context&&<small>{context.institution} · {context.role}</small>}
  <label>Pesquisar<input aria-label="Pesquisar modelos" value={query} onChange={e=>setQuery(e.target.value)}/></label>
  {busy&&<small role="status">Consultando biblioteca…</small>}
- {!form&&!pending&&<div className="minuta-library-items">{entries.map(e=><article key={e.id}><div><strong>{e.title}</strong><small>{kinds[e.kind]} · {scopes[e.scope]}</small></div><button type="button" disabled={disabled||readOnly||busy} onClick={()=>prepare(e)}>Usar</button>{canWrite&&e.owner_uid===context.uid&&(e.scope==='personal'||canShare)&&<><button type="button" disabled={busy} onClick={()=>start(e)}>Editar</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm('Excluir este item da biblioteca? Nenhuma minuta será alterada.'))task(async()=>{await callLibrary(user,'delete',{id:e.id,revision:e.revision});await refresh()})}}>Excluir</button></>}</article>)}{!entries.length&&!busy&&<small>Nenhum item disponível.</small>}</div>}
+ {!form&&!pending&&<div className="minuta-library-items">{entries.map(e=><article key={e.id}><div><strong>{e.title}</strong><small>{kinds[e.kind]} · {scopes[e.scope]}</small></div><button type="button" disabled={disabled||readOnly||busy} onClick={()=>prepare(e)}>Usar</button>{canWrite&&e.owner_uid===context.uid&&(e.scope==='personal'||canShare)&&<><button type="button" disabled={busy} onClick={()=>start(e)}>Editar</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm('Excluir este item da biblioteca? Nenhuma minuta será alterada.'))task(async()=>{await callLibrary(user,'delete',{id:e.id,revision:e.revision,contextKey:context.key});await refresh()})}}>Excluir</button></>}</article>)}{!entries.length&&!busy&&<small>Nenhum item disponível.</small>}</div>}
  {form&&<div className="minuta-library-form"><label>Título<input aria-label="Título do item" maxLength={120} value={form.title} onChange={e=>patch({title:e.target.value})}/></label><label>Tipo<select aria-label="Tipo do item" disabled={!!form.id} value={form.kind} onChange={e=>patch({kind:e.target.value})}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Compartilhamento<select aria-label="Compartilhamento do item" disabled={!!form.id} value={form.scope} onChange={e=>patch({scope:e.target.value,ack:false})}><option value="personal">Pessoal</option>{canShare&&<option value="institution">Instituição (todos os gabinetes)</option>}{context?.canCabinet&&<option value="cabinet">Gabinete</option>}</select></label>
  {form.kind==='model'?<p>O conteúdo, margens e configurações da minuta atual serão copiados para o modelo. Revise e retire dados específicos antes de salvar. Editar um modelo substitui sua cópia pelo documento atual.</p>:<label>Conteúdo<textarea aria-label="Conteúdo do item" rows={5} maxLength={form.kind==='header'?80:20000} value={form.text} onChange={e=>patch({text:e.target.value})}/></label>}
  <small>Variáveis: {Object.keys(VARIABLES).map(k=>'{{'+k+'}}').join(' · ')}. Assinatura textual não é assinatura digital.</small>
