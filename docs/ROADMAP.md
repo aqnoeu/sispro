@@ -126,6 +126,8 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 
 - 1.4.30: diretório institucional com resumo real de instituições, gabinetes e usuários únicos vinculados; painel de conteúdo delimitado; ação Editar instituição com texto; pluralização e estado vazio. Sem alterações no banco ou permissões.
 
+- 1.4.31: cabeçalho institucional com ícone, hierarquia tipográfica, gradiente suave e ação de atualização discreta; escopo limitado ao diretório de instituições.
+
 
 ## 1.5.0 — Minutas por vencimento (primeira etapa)
 - Nova aba Minutas no ambiente jurídico, agrupada pela data dos prazos reais, com prateleiras horizontais, filtros de elaboração, etiquetas herdadas e acesso aos autos.

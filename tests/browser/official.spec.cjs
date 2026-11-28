@@ -145,7 +145,7 @@ test('CEO dialogs use the native top layer and fit the viewport',async({page})=>
 
 test('institution card name opens workspace and edit remains independent',async({page})=>{
  await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Instituições',exact:true}).click();
- const card=page.locator('.ceo-institution-card').filter({hasText:'Procuradoria de Teste'});await expect(card).toBeVisible();
+ const card=page.locator('.ceo-institution-card').filter({hasText:'Procuradoria de Teste'});await expect(card).toBeVisible();await expect(page.getByLabel('Cabeçalho de instituições')).toBeVisible();
  const open=card.getByRole('button',{name:'Acessar Procuradoria de Teste'});await expect(open).toBeVisible();
  expect((await open.boundingBox()).height).toBeGreaterThan(100);
  await expect(card.getByRole('button',{name:'Editar Procuradoria de Teste'})).toHaveText('Editar instituição');await expect(page.getByLabel('Resumo das instituições')).toBeVisible();await card.getByRole('button',{name:'Editar Procuradoria de Teste'}).click();await expect(page.getByRole('dialog',{name:'Instituição'})).toBeVisible();await page.keyboard.press('Escape');

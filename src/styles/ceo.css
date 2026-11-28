@@ -54,3 +54,15 @@ dialog.ceo-dialog button:disabled{opacity:.55;cursor:default}
 .ceo-directory-panel .ceo-institution-footer .ceo-quiet{gap:7px;padding-inline:10px;font-size:.82rem}
 .ceo-directory-empty{padding:14px 0;margin:0}
 @media(max-width:760px){.ceo-directory-summary{grid-template-columns:1fr;gap:8px}.ceo-directory-stat{padding:12px 14px}.ceo-directory-panel{padding:15px;gap:14px}.ceo-directory-heading{align-items:flex-start}}
+
+/* A compact institutional header; isolated from other CEO pages. */
+.ceo-directory-hero{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:20px;min-width:0;padding:26px 30px;border:1px solid #d3e4ee;border-radius:14px;background:linear-gradient(110deg,#fff 12%,#f2f8fc 65%,#e5f2f8 100%);overflow:hidden}
+.ceo-directory-hero:before{content:'';position:absolute;inset:0 auto 0 0;width:4px;background:#007bad;border-radius:14px 0 0 14px;z-index:-1}
+.ceo-directory-hero-content{display:flex;align-items:center;gap:20px;min-width:0}
+.ceo-directory-hero-icon{display:grid;place-items:center;flex:0 0 66px;width:66px;height:66px;border-radius:15px;background:#e4f1f8;color:#006b9a}
+.ceo-directory-hero-copy{min-width:0;display:grid;gap:6px}
+.ceo-directory-hero-eyebrow{font-size:.69rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#50798e}
+.ceo-directory-hero-copy h3{margin:0;font-size:clamp(1.65rem,2.35vw,2rem);line-height:1.15;font-weight:700;color:#006b9a}
+.ceo-directory-hero-copy p{margin:0;font-size:.92rem;line-height:1.45;color:#64748b}
+.ceo-directory-hero .ceo-directory-refresh{flex-shrink:0;padding:8px 12px;border:1px solid #d5e4ee;background:#ffffffc9;border-radius:8px;min-height:36px}
+@media(max-width:640px){.ceo-directory-hero{padding:18px 16px;gap:12px;flex-wrap:wrap}.ceo-directory-hero-content{gap:12px}.ceo-directory-hero-icon{flex-basis:48px;width:48px;height:48px;border-radius:10px}.ceo-directory-hero-icon svg{width:24px;height:24px}.ceo-directory-hero .ceo-directory-refresh{margin-left:auto}.ceo-directory-hero-copy p{font-size:.84rem}}

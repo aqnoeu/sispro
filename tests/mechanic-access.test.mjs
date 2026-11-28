@@ -12,3 +12,10 @@ for(const n of [0,1,2,3])test('nível '+n,()=>{
  assert.equal(canAccess(u,'unknown'),false)
 })
 test('CEO e PGM preservados',()=>{for(const profileMode of ['ceo','pgm'])assert.equal(canAccess({isCloud:true,profileMode},'processos',3),true)})
+
+test('Minutas exige leitura de processos e prazos e não integra painel CEO',()=>{
+ for(const processos of [0,1,2,3])for(const prazos of [0,1,2,3])assert.equal(canOpenRoute({isCloud:true,profileMode:'standard',levels:{processos,prazos}},'/minutas'),processos>=1&&prazos>=1)
+ assert.equal(canOpenRoute({isCloud:true,profileMode:'ceo'},'/minutas'),false)
+ assert.equal(canOpenRoute({isCloud:true,profileMode:'pgm'},'/minutas'),true)
+ assert.equal(canOpenRoute(null,'/minutas'),false)
+})
