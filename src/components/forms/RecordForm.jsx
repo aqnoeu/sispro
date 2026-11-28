@@ -81,6 +81,7 @@ export function RecordForm({
               <span>{field.label}</span>
               {field.type === 'select' ? (
                 <select
+                  aria-label={field.label}
                   value={values[field.name]}
                   onChange={(event) => handleChange(field.name, event.target.value)}
                   required={field.required}

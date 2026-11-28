@@ -105,3 +105,21 @@
 .minuta-page-notes{position:absolute;left:var(--margin-left);right:var(--margin-right);bottom:var(--margin-bottom);height:var(--notes-reserve);box-sizing:border-box;border-top:1px solid #8496a3;padding-top:2mm;font:8.5pt/1.2 Arial,sans-serif;color:#222;overflow:auto;overflow-wrap:anywhere;pointer-events:auto}
 .minuta-page-notes>div{margin:0 0 1mm}
 .minuta-page-notes sup{font-size:7pt}
+
+.minuta-file-hint{font-size:.72rem;color:#53647b;white-space:nowrap}
+.minuta-insert-panel[role=dialog]{max-height:65vh;overflow:auto}
+.minuta-insert-panel[role=dialog] p,.minuta-insert-panel[role=dialog] li{font-size:.82rem}
+#minuta-print-root{display:none}
+@media print{
+ html,body{margin:0!important;padding:0!important;height:auto!important;overflow:visible!important;background:white!important}
+ body>#root{display:none!important}
+ #minuta-print-root{display:block!important;color:#161616;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #minuta-print-root .minuta-print-page{display:block;position:relative;width:var(--page-width);height:var(--page-height);overflow:hidden;break-after:page;margin:0;padding:0;min-width:0}
+ #minuta-print-root .minuta-print-page:last-child{break-after:auto}
+ #minuta-print-root .minuta-page-frame{outline:0;box-shadow:none}
+ #minuta-print-root .minuta-print-body{position:absolute;top:0;width:var(--page-width);height:var(--page-height);background:transparent;z-index:2;display:block;overflow:visible;margin:0;padding:0;outline:0;box-shadow:none;border:0}
+ #minuta-print-root .ProseMirror{font:12pt/1.5 Arial,sans-serif;color:#161616;white-space:pre-wrap;overflow-wrap:anywhere}
+ #minuta-print-root .ProseMirror p{margin:0 0 .6em}
+ #minuta-print-root .ProseMirror ol,#minuta-print-root .ProseMirror ul{padding-inline-start:32px;margin:.4em 0}
+ #minuta-print-root .ProseMirror .ProseMirror-trailingBreak{display:none}
+}

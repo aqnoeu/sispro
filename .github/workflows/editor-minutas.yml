@@ -32,3 +32,4 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 > /tmp/editor-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           npx playwright test tests/browser/minuta-editor.spec.cjs --workers=1 --reporter=line
+          OFFICIAL_TEST_ORIGIN=http://127.0.0.1:4173 npx playwright test tests/browser/official.spec.cjs --workers=1 --reporter=line
