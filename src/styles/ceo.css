@@ -19,3 +19,20 @@ dialog.ceo-dialog>form>footer{position:sticky;bottom:0;z-index:2;background:#fff
 dialog.ceo-dialog>p,dialog.ceo-dialog>.ceo-person{margin:10px 18px;width:calc(100% - 36px)}
 dialog.ceo-dialog button:focus-visible{outline:2px solid var(--ceo-blue);outline-offset:2px}
 dialog.ceo-dialog button:disabled{opacity:.55;cursor:default}
+
+/* Institutional directory: generous, keyboard-accessible card surface. */
+.ceo-institutions-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:18px}
+.ceo-institution-card{position:relative;min-height:168px;padding:0;gap:0;border-radius:12px;transition:border-color .15s ease,box-shadow .15s ease}
+.ceo-institution-card:hover{border-color:#b5ceda;box-shadow:0 4px 15px #16324f0d}
+.ceo-institution-open{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:20px;flex:1;width:100%;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;padding:22px 22px 17px;font:inherit;border-radius:12px 12px 0 0}
+.ceo-institution-open .ceo-card-title{align-items:center;gap:14px}
+.ceo-institution-open .ceo-card-title strong{font-size:1.04rem;color:#16324f;font-weight:650}
+.ceo-institution-icon{display:grid!important;place-items:center;flex:0 0 46px!important;width:46px;height:46px;border-radius:10px;background:#edf5f9;color:var(--ceo-blue)}
+.ceo-institution-chevron{flex-shrink:0;color:#748b9a}
+.ceo-institution-open:hover .ceo-card-title strong{color:var(--ceo-blue)}
+.ceo-institution-open:hover .ceo-institution-chevron{color:var(--ceo-blue)}
+.ceo-institution-metrics{display:flex;flex-wrap:wrap;gap:12px 20px;font-size:.83rem;color:var(--ceo-muted)}
+.ceo-institution-metrics>span{display:inline-flex;align-items:center;gap:6px}
+.ceo-institution-footer{margin:0 20px;padding:6px 0;justify-content:flex-end}
+.ceo-institution-footer .ceo-quiet{min-width:36px;justify-content:center}
+@media(max-width:480px){.ceo-institution-open{padding:16px;gap:16px}.ceo-institution-footer{margin-inline:16px}}
