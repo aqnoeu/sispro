@@ -67,3 +67,26 @@ dialog.work-dialog.process-create{position:fixed;inset:0;margin:auto;width:min(9
 .process-import-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .process-import-controls button{display:inline-flex;align-items:center;gap:5px}
 @media(max-height:500px),(max-width:600px){.process-create .work-dialog__body{overflow:auto}}
+
+/* Deadline-first process demand cards. */
+.work-dialog .process-demand-item.deadline-card{padding:12px;display:grid;gap:12px}
+.deadline-card__summary{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.deadline-card__date{display:grid;gap:3px;min-width:122px;padding:10px 12px;border-radius:8px;background:#e7f2f8;color:#175778}
+.deadline-card__date strong{font-size:1.03rem;font-variant-numeric:tabular-nums}
+.deadline-card__date small{font-size:.73rem}
+.deadline-card__date[data-tone=urgent]{background:#fcebe7;color:#a54338}
+.deadline-card__date[data-tone=attention]{background:#fbf1df;color:#8a5b23}
+.deadline-card__identity{flex:1;min-width:130px;display:grid;gap:4px;overflow-wrap:anywhere}
+.deadline-card__identity>small{color:#53647b;font-size:.8rem}
+.deadline-card__labels{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.deadline-card__edit{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.deadline-card__editor{display:grid;gap:12px;border-top:1px solid #dce8ef;padding-top:12px}
+.deadline-card__primary{background:#e7f2f8;border-radius:9px;padding:12px;display:grid;gap:6px}
+.work-dialog .deadline-card__primary input{font-size:1.15rem;font-weight:600;color:#175778;cursor:pointer}
+.deadline-card__hint{font-size:.8rem;color:#53647b}
+.work-dialog .deadline-card__editor .record-form__grid{margin-top:0;gap:10px}
+.deadline-card__advanced{border-top:1px solid #dce8ef;padding-top:8px}
+.deadline-card__advanced summary{cursor:pointer;color:#53647b;font-size:.87rem;padding:8px 0;font-weight:600}
+.deadline-card__advanced[open] summary{margin-bottom:8px}
+.deadline-card__add{display:inline-flex;align-items:center;gap:7px;min-height:40px}
+@media(max-width:600px){.deadline-card__summary{gap:10px}.deadline-card__date{min-width:108px}.deadline-card__edit{margin-left:auto}}
