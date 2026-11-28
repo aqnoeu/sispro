@@ -118,3 +118,33 @@ test('Inserir tabela, símbolo, hyperlink, nota, citação e imagem; salvar e re
  await expect(editor.locator('table tr')).toHaveCount(3);await expect(editor.locator('img[data-minuta-image]')).toHaveAttribute('alt','Imagem fictícia');await expect(editor.locator('a')).toHaveAttribute('href','https://example.org');await expect(page.locator('.minuta-page-notes')).toContainText('Nota de rodapé fictícia');
  await editor.press('Control+Home');await editor.press('Control+Enter');await expect.poll(()=>page.locator('.minuta-page-frame').count()).toBeGreaterThan(1);await expect(page.locator('[data-page="2"] .minuta-page-notes')).toContainText('Nota de rodapé fictícia');
 });
+
+test('DOCX local, confirmação e roundtrip; PDF e impressão física',async({page})=>{
+ const db=await fixture(page);await login(page);await openCard(page,'Contestação QA','Fazer')
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});const long=Array.from({length:220},(_,i)=>'Trecho '+i+' de uma petição fictícia.').join(' ')
+ await editor.fill(long);await editor.press('Control+a');await page.getByRole('button',{name:'Negrito',exact:true}).click();await editor.press('Control+End');await editor.press('Control+Enter');await page.keyboard.type('Encerramento')
+ await page.getByRole('button',{name:'Arquivo',exact:true}).click()
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Exportar DOCX',exact:true}).click()]);const file=await download.path();expect(download.suggestedFilename()).toMatch(/\.docx$/)
+ await page.getByLabel('Selecionar arquivo DOCX').setInputFiles({name:'exportado.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:require('node:fs').readFileSync(file)});await expect(page.getByRole('dialog',{name:'Confirmar importação DOCX'})).toBeVisible();await page.getByRole('button',{name:'Cancelar importação'}).click();await expect(editor).toContainText('Encerramento')
+ await page.getByLabel('Selecionar arquivo DOCX').setInputFiles({name:'exportado.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:require('node:fs').readFileSync(file)});await page.getByRole('button',{name:'Confirmar substituição'}).click();await expect(editor.locator('p').first()).toHaveText(long);await expect(editor.locator('strong').first()).toHaveText(long);await expect(editor.locator('p').last()).toHaveAttribute('data-page-break-before','true')
+ await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.minuta.texto).toBe(long+'\nEncerramento')
+ const [pdf]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Gerar PDF',exact:true}).click()]);const bytes=require('node:fs').readFileSync(await pdf.path());expect(bytes.subarray(0,5).toString()).toBe('%PDF-');const {PDFDocument}=require('pdf-lib');const parsed=await PDFDocument.load(bytes);expect(parsed.getPageCount()).toBeGreaterThan(1);expect(parsed.getPage(0).getWidth()).toBeCloseTo(595.28,1)
+ await page.evaluate(()=>{window.print=()=>{window.__printedPages=document.querySelectorAll('#minuta-print-root .minuta-print-page').length}})
+ await page.getByRole('button',{name:'Imprimir / PDF pesquisável',exact:true}).click();expect(await page.evaluate(()=>window.__printedPages)).toBe(parsed.getPageCount());const printed=await page.pdf({preferCSSPageSize:true,printBackground:true});const printedDoc=await PDFDocument.load(printed);expect(printedDoc.getPageCount()).toBe(parsed.getPageCount());const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sispro-print-'));try{const pdfPath=path.join(dir,'print.pdf');fs.writeFileSync(pdfPath,printed);const txt=cp.execFileSync('pdftotext',[pdfPath,'-'],{encoding:'utf8'});expect(txt).toContain('Encerramento');expect(txt.match(/Encerramento/g)).toHaveLength(1);expect(txt).toContain('Trecho 0');expect(txt).toContain('Trecho 219')}finally{fs.rmSync(dir,{recursive:true,force:true});await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')))}
+});
+
+test('DOCX independente com formatação, imagem, tabela, nota e hyperlink; exportação reaberta por leitor externo',async({page})=>{
+ const db=await fixture(page);await login(page);await openCard(page,'Contestação QA','Fazer')
+ const fs=require('node:fs'),cp=require('node:child_process'),os=require('node:os'),path=require('node:path');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sispro-docx-'));const external=path.join(dir,'externo.docx')
+ try{
+  cp.execFileSync(process.env.DOCX_TEST_PYTHON||'python3',['tests/fixtures/docx_interop.py','create',external])
+  const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.fill('Original protegido')
+  await page.getByRole('button',{name:'Arquivo',exact:true}).click();await page.getByLabel('Selecionar arquivo DOCX').setInputFiles(external)
+  await expect(page.getByRole('dialog',{name:'Confirmar importação DOCX'})).toBeVisible();await expect(editor).toHaveText('Original protegido');await page.getByRole('button',{name:'Confirmar substituição'}).click()
+  await expect(editor.locator('strong').first()).toContainText('Petição de teste');await expect(editor.locator('table tr')).toHaveCount(2);await expect(editor.locator('a')).toHaveAttribute('href','https://example.org');await expect(editor.locator('img[data-minuta-image]')).toHaveCount(1)
+  await expect(page.locator('.minuta-page-notes').first()).toContainText('Nota externa fictícia');await expect(page.locator('.minuta-running-header').first()).toHaveText('Cabeçalho fictício')
+  await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('button',{name:'Desfazer',exact:true}).click();await expect(editor).toHaveText('Original protegido');await page.getByRole('button',{name:'Refazer',exact:true}).click()
+  await page.getByRole('button',{name:'Arquivo',exact:true}).click();const [dl]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Exportar DOCX',exact:true}).click()]);const out=path.join(dir,'sispro.docx');await dl.saveAs(out);cp.execFileSync(process.env.DOCX_TEST_PYTHON||'python3',['tests/fixtures/docx_interop.py','verify',out])
+  await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.minuta.texto).toContain('Nota externa fictícia')
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
