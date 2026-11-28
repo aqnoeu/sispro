@@ -18,7 +18,7 @@ import {
 import { hasLocalDatabase } from '../services/local/client'
 import { useCollectionData } from '../services/local/useCollectionData'
 import { buildUserAccessContext, canAccessOwnedRow } from '../utils/accessScope'
-import { compareByDateDesc, formatDateLabel, formatDayMonth, toDateKey } from '../utils/dates'
+import { compareByDateDesc, toDateKey } from '../utils/dates'
 import { dateKey, dayInfo, prazoEncerrado } from '../utils/minutas.mjs'
 import { mergeProcessDeadlines, pendingDates } from '../utils/communications.mjs'
 import '../styles/communications.css'
@@ -340,9 +340,10 @@ export function ProcessosPage() {
       await Promise.all(
         normalizedPrazos
           .filter((item) => !item.documentId)
-          .map((item) => tx.create({
+          .map((item) => {item.documentId=tx.create({
             collectionName: 'prazos',
             values: {
+              id:item.id,
               processo: selectedProcess.numero,
               numeroProcesso: selectedProcess.numero,
               orgao: selectedProcessDraft.orgao,
@@ -358,7 +359,7 @@ export function ProcessosPage() {
               observacoes: item.observacoes,
             },
             additionalValues: accessContext,
-          })),
+          })}),
       )
 
       const nextPrimaryPrazo = pendingDates(normalizedPrazos)[0]?.split('-').reverse().join('/') || ''
