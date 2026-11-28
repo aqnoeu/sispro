@@ -134,7 +134,7 @@ export function PrazosBatchPage() {
         description="O lote agora cria processos automaticamente quando o CNJ não existe e adiciona nova demanda quando o processo já está cadastrado."
         action={
           <div className="page-header__actions">
-            <Link className="secondary-button" to="/prazos">
+            <Link className="secondary-button" to="/minutas">
               Voltar para prazos
             </Link>
           </div>

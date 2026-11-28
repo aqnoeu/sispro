@@ -15,7 +15,6 @@ import { JurisprudenciaPage } from '../pages/JurisprudenciaPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { PerfilPage } from '../pages/PerfilPage'
 import { PrazosBatchPage } from '../pages/PrazosBatchPage'
-import { PrazosPage } from '../pages/PrazosPage'
 import { ProcessosPage } from '../pages/ProcessosPage'
 
 export function AppRouter() {
@@ -29,6 +28,8 @@ export function AppRouter() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<ProtectedRoute />}>
         <Route path="minutas/:prazoId/editor" element={<MinutaEditorPage />} />
+        <Route path="prazos" element={<LegacyDeadlineRedirect />} />
+        <Route path="prazos/lote" element={<Navigate to="/minutas/lote" replace />} />
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="perfil" element={<PerfilPage />} />
@@ -43,9 +44,8 @@ export function AppRouter() {
           <Route path="processos/:numero" element={<ProcessoDetailPage />} />
           <Route path="usuarios" element={<AdminPreviewPage kind="users" />} />
           <Route path="setores" element={<AdminPreviewPage kind="sectors" />} />
-          <Route path="prazos" element={<PrazosPage />} />
           <Route path="minutas" element={<MinutasPage />} />
-          <Route path="prazos/lote" element={<PrazosBatchPage />} />
+          <Route path="minutas/lote" element={<PrazosBatchPage />} />
           <Route path="agenda" element={<AgendaPage />} />
         </Route>
       </Route>
@@ -55,3 +55,10 @@ export function AppRouter() {
 }
 
 function ProtectedRoute() { const { currentUser } = useAuth(); return currentUser ? <Outlet /> : <Navigate to="/login" replace /> }
+
+function LegacyDeadlineRedirect() {
+  const {search,hash}=useLocation()
+  const params=new URLSearchParams(search)
+  if(hash==='#cadastro-prazos'||params.has('vencimento'))params.set('cadastro','1')
+  return <Navigate to={{pathname:'/minutas',search:params.toString()}} replace/>
+}

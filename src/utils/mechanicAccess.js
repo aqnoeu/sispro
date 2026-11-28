@@ -13,6 +13,7 @@ export function routeMechanic(path){
   return ['processos','prazos','agenda','jurisprudencia','usuarios','setores','gabinetes'].includes(root)?root:null
 }
 export function canOpenRoute(user,path){
+ if(path==='/minutas/lote')return user?.profileMode!=='ceo'&&canAccess(user,'processos',2)&&canAccess(user,'prazos',2)
  if(path==='/minutas'||path.startsWith('/minutas/'))return user?.profileMode!=='ceo'&&canAccess(user,'processos')&&canAccess(user,'prazos')
  const m=routeMechanic(path)
  if(!m)return true

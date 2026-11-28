@@ -18,7 +18,6 @@ import { JurisprudenciaDetailPage } from '../../pages/JurisprudenciaDetailPage'
 import { JurisprudenciaPage } from '../../pages/JurisprudenciaPage'
 import { PerfilPage } from '../../pages/PerfilPage'
 import { PrazosBatchPage } from '../../pages/PrazosBatchPage'
-import { PrazosPage } from '../../pages/PrazosPage'
 import { ProcessoDetailPage } from '../../pages/ProcessoDetailPage'
 import { ProcessosPage } from '../../pages/ProcessosPage'
 
@@ -68,11 +67,7 @@ function Workspace() {
 
     if (location.pathname === '/minutas') return <MinutasPage />
 
-    if (location.pathname === '/prazos') {
-      return <PrazosPage />
-    }
-
-    if (location.pathname === '/prazos/lote') {
+    if (location.pathname === '/minutas/lote') {
       return <PrazosBatchPage />
     }
 
