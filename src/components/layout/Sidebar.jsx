@@ -20,7 +20,7 @@ export function Sidebar({ items }) {
   const accountRef=useRef(null),accountButton=useRef(null)
   useEffect(()=>{setAccountOpen(false)},[location.pathname,currentUser?.profileMode])
   useEffect(()=>{if(!accountOpen)return;const outside=e=>{if(!accountRef.current?.contains(e.target))setAccountOpen(false)};const escape=e=>{if(e.key==='Escape'){setAccountOpen(false);accountButton.current?.focus()}};document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)}},[accountOpen])
-  const switchLabel=currentUser?.profileMode==='pgm'?'Trocar para CEO':'Trocar para PGM'
+  const switchLabel=currentUser?.profileMode==='pgm'?'Trocar para CEO':'Trocar para Procurador'
 
   function handleNavigate(path) {
     navigate(path)

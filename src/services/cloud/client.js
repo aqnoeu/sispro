@@ -18,7 +18,7 @@ export class CloudClient {
     if(typeof saved.token!=='string'||!saved.token||typeof saved.uid!=='string'||!Number.isFinite(saved.expires)||saved.expires<=Date.now()){this.clearSavedSession();return null}
     try{const authUser=await this.request('/auth/v1/user',{token:saved.token});if(authUser?.id!==saved.uid||authUser.is_anonymous)throw unauthorized('Sessão não autorizada.');const user=await this.authorizeSession({token:saved.token,uid:authUser.id,expires:saved.expires},authUser);if(saved.mode==='pgm'&&user.canTestPgm)return await this.switchProfile('pgm');return user}catch(e){this.session=null;if(e.status===401||e.status===403){this.clearSavedSession();return null}throw e}
   }
-  pgmUser(user){return {...user,role:'PGM',workspace:'Procuradoria de teste · PGM',sectorId:'pgm-test',sectorName:'Procuradoria de teste',sectorSigla:'PGM',profileMode:'pgm',accessLevel:4,isTestPgm:true}}
+  pgmUser(user){return {...user,role:'Procurador',isAdmin:false,workspace:'Procuradoria de teste · Procurador',sectorId:'pgm-test',sectorName:'Procuradoria de teste',sectorSigla:'PGM',profileMode:'pgm',accessLevel:3,isTestPgm:true}}
   get configured() { return /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(this.url) && /^sb_publishable_[A-Za-z0-9_-]+$/.test(this.key) }
   async request(path, { token, method = 'GET', body, prefer, timeout = 20000 } = {}) {
     if (!this.configured) throw new Error('Servidor ainda não configurado.')

@@ -41,14 +41,14 @@ function paragraphDOM(node){
 }
 export const minutaSchema=new Schema({
   nodes:{
-    ...insertionNodes,
     doc:{content:'block+',attrs:{margins:{default:DEFAULT_MARGINS,validate:validate(isMargins)},page:{default:DEFAULT_PAGE,validate:validate(isPageSettings)}}},
     paragraph:{group:'block',content:'inline*',attrs,parseDOM:[{tag:'p',getAttrs:safeParagraph},{tag:'div',getAttrs:()=>({align:'left',indent:0})}],toDOM:paragraphDOM},
     text:{group:'inline'},
     hard_break:{inline:true,group:'inline',selectable:false,parseDOM:[{tag:'br'}],toDOM:()=>['br']},
     bullet_list:{group:'block',content:'list_item+',parseDOM:[{tag:'ul'}],toDOM:()=>['ul',0]},
     ordered_list:{group:'block',content:'list_item+',attrs:{order:{default:1,validate:validate(v=>Number.isInteger(v)&&v>=1&&v<=1000000)}},parseDOM:[{tag:'ol',getAttrs:el=>({order:Math.min(1000000,Math.max(1,parseInt(el.getAttribute('start'),10)||1))})}],toDOM:node=>['ol',node.attrs.order===1?{}:{start:node.attrs.order},0]},
-    list_item:{content:'paragraph block*',defining:true,parseDOM:[{tag:'li'}],toDOM:()=>['li',0]}
+    list_item:{content:'paragraph block*',defining:true,parseDOM:[{tag:'li'}],toDOM:()=>['li',0]},
+    ...insertionNodes
   },
   marks:{
     link:linkMark,
