@@ -18,7 +18,8 @@ import {
 import { hasLocalDatabase } from '../services/local/client'
 import { useCollectionData } from '../services/local/useCollectionData'
 import { buildUserAccessContext, canAccessOwnedRow } from '../utils/accessScope'
-import { compareByDateDesc, formatDateLabel, formatDayMonth } from '../utils/dates'
+import { compareByDateDesc, formatDateLabel, formatDayMonth, toDateKey } from '../utils/dates'
+import { dateKey, dayInfo, prazoEncerrado } from '../utils/minutas.mjs'
 import {
   buildProcessoStats,
   filterProcessos,
@@ -87,6 +88,7 @@ export function ProcessosPage() {
   const [selectedProcessNumero, setSelectedProcessNumero] = useState('')
   const [editingSelectedProcess, setEditingSelectedProcess] = useState(false)
   const [editTab, setEditTab] = useState('geral')
+  const [openPrazoId, setOpenPrazoId] = useState(null)
   const [selectedProcessDraft, setSelectedProcessDraft] = useState({ orgao: '', prazos: [] })
   const [processFeedback, setProcessFeedback] = useState({ type: '', message: '' })
   const [selectedProcessFeedback, setSelectedProcessFeedback] = useState({ type: '', message: '' })
@@ -197,6 +199,7 @@ export function ProcessosPage() {
     }
 
     setEditTab('geral')
+    setOpenPrazoId(null)
     setEditingSelectedProcess(true)
     setSelectedProcessDraft({
       observacoes: selectedProcess.observacoes ?? '',
@@ -230,7 +233,7 @@ export function ProcessosPage() {
     setSelectedProcessDraft((current) => ({
       ...current,
       prazos: current.prazos.map((item, itemIndex) => (
-        itemIndex === index ? { ...item, [field]: value } : item
+        itemIndex === index ? { ...item, [field]: value, ...(field === 'vencimento' ? { vencimentoChanged: true } : {}) } : item
       )),
     }))
     setSelectedProcessFeedback({ type: '', message: '' })
@@ -238,15 +241,18 @@ export function ProcessosPage() {
 
   function handleAddSelectedProcessPrazo() {
     if(!canSync)return
+    const id = `prazo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    setOpenPrazoId(id)
     setSelectedProcessDraft((current) => ({
       ...current,
       prazos: [
         ...current.prazos,
         {
-          id: `prazo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          id,
+          isNew: true,
           documentId: '',
           item: '',
-          vencimento: selectedProcess?.prazo ?? '',
+          vencimento: '',
           status: 'Planejado',
           andamentoIntimacao: 'Nova intimação',
           parte: selectedProcess?.parte ?? '',
@@ -261,7 +267,7 @@ export function ProcessosPage() {
   }
 
   function handleRemoveSelectedProcessPrazo(index) {
-    if(!canSync||!canAccess(currentUser,'prazos',3))return
+    if(!canSync||(!selectedProcessDraft.prazos[index]?.isNew&&!canAccess(currentUser,'prazos',3)))return
     setSelectedProcessDraft((current) => ({
       ...current,
       prazos: current.prazos.filter((_, itemIndex) => itemIndex !== index),
@@ -288,12 +294,13 @@ export function ProcessosPage() {
     }
 
     const invalidPrazo = selectedProcessDraft.prazos.find(
-      (item) => !String(item.item ?? '').trim(),
+      (item) => (item.isNew || item.vencimentoChanged) && !dateKey(item.vencimento),
     )
 
     if (invalidPrazo) {
       setEditTab('demandas')
-      setSelectedProcessFeedback({ type: 'error', message: 'Todas as demandas precisam ter descrição. O vencimento é opcional.' })
+      setOpenPrazoId(invalidPrazo.id)
+      setSelectedProcessFeedback({ type: 'error', message: 'Selecione uma data de vencimento válida para o prazo.' })
       return
     }
 
@@ -305,7 +312,7 @@ export function ProcessosPage() {
       const accessContext = buildUserAccessContext(currentUser)
       const normalizedPrazos = selectedProcessDraft.prazos.map((item) => ({
         ...item,
-        item: String(item.item ?? '').trim(),
+        item: String(item.item ?? '').trim() || 'Prazo processual',
         vencimento: String(item.vencimento ?? '').trim(),
         status: String(item.status ?? '').trim() || 'Planejado',
         parte: String(item.parte ?? '').trim() || selectedProcess.parte,
@@ -580,74 +587,24 @@ export function ProcessosPage() {
                   <h4 className="process-icon-text"><CalendarClock size={18} aria-hidden="true"/> Demandas e prazos</h4>
                   <span>{editingSelectedProcess ? selectedProcessDraft.prazos.length : selectedProcessDemandas.length} registro(s)</span>
                 </div>
+                {editingSelectedProcess && <div className="record-form__actions">
+                  <button type="button" className="secondary-button deadline-card__add" onClick={handleAddSelectedProcessPrazo} disabled={savingSelectedProcess || !localEnabled}><Plus size={17} aria-hidden="true"/> Adicionar prazo</button>
+                </div>}
                 <div className="process-demand-list">
                   {(editingSelectedProcess ? selectedProcessDraft.prazos : selectedProcessDemandas).length ? (
                     (editingSelectedProcess ? selectedProcessDraft.prazos : selectedProcessDemandas).map((item, index) => (
-                      <div key={item.id ?? item.documentId ?? `prazo-${index}`} className="process-demand-item">
-                        <div className="process-demand-item__top">
-                          <strong>{item.item ?? 'Prazo processual'}</strong>
-                          <WorkflowLabel row={item}/><StatusChip value={item.status ?? 'Planejado'} />
-                        </div>
-                        <div className="process-demand-item__meta">
-                          <span>Vencimento: {formatDateLabel(item.vencimento)}</span>
-                          <span>Parte: {item.parte ?? selectedProcess.parte}</span>
-                          <span>Responsável: {item.responsavel ?? 'Não informado'}</span>
-                        </div>
-                        {editingSelectedProcess ? (
-                          <>
-                            <div className="record-form__grid">
-                              <TextField label="Descrição" value={item.item ?? ''} onChange={(value) => updateSelectedProcessPrazo(index, 'item', value)} required />
-                              <TextField label="Vencimento" value={item.vencimento ?? ''} onChange={(value) => updateSelectedProcessPrazo(index, 'vencimento', value)} placeholder="Sem prazo" />
-                              <TextField label="Parte" value={item.parte ?? ''} onChange={(value) => updateSelectedProcessPrazo(index, 'parte', value)} />
-                              <TextField label="Responsável" value={item.responsavel ?? ''} onChange={(value) => updateSelectedProcessPrazo(index, 'responsavel', value)} />
-                              <SelectField label="Andamento da intimação" value={workflow(item)} options={WORKFLOW} onChange={value=>updateSelectedProcessPrazo(index, "andamentoIntimacao", value)} />
-                              <SelectField label="Status do prazo" value={item.status ?? 'Planejado'} options={PRAZO_STATUS_OPTIONS} onChange={(value) => updateSelectedProcessPrazo(index, 'status', value)} />
-                              <TextField label="Origem" value={item.origem ?? ''} onChange={(value) => updateSelectedProcessPrazo(index, 'origem', value)} />
-                              <TextField label="Nome do documento" value={item.nomeDocumento ?? item.anexo ?? ''} onChange={(value) => updateSelectedProcessPrazo(index, 'nomeDocumento', value)} />
-                              <TextField label="Link da petição" value={item.linkPeticao ?? item.anexoUrl ?? ''} onChange={(value) => updateSelectedProcessPrazo(index, 'linkPeticao', value)} placeholder="https://..." />
-                              <label className="form-field form-field--full">
-                                <span>Observações</span>
-                                <textarea
-                                  rows={3}
-                                  value={item.observacoes ?? ''}
-                                  onChange={(event) => updateSelectedProcessPrazo(index, 'observacoes', event.target.value)}
-                                />
-                              </label>
-                            </div>
-                            <div className="record-form__actions">
-                              <button
-                                type="button"
-                                className="secondary-button secondary-button--danger"
-                                onClick={() => handleRemoveSelectedProcessPrazo(index)}
-                                disabled={savingSelectedProcess || !localEnabled}
-                              >
-                                <Trash2 size={16} aria-hidden="true"/> Excluir prazo
-                              </button>
-                            </div>
-                          </>
-                        ) : item.anexoUrl ? (
-                          <a className="table-link" href={item.anexoUrl} target="_blank" rel="noreferrer">
-                            <ArrowUpRight size={14} aria-hidden="true"/> {item.anexo || 'Abrir petição'}
-                          </a>
-                        ) : null}
-                      </div>
+                      <DeadlineCard key={item.id ?? item.documentId ?? `prazo-${index}`} item={item}
+                        editing={editingSelectedProcess} expanded={editingSelectedProcess && openPrazoId === item.id}
+                        onToggle={()=>setOpenPrazoId(openPrazoId === item.id ? null : item.id)}
+                        onChange={(field,value)=>updateSelectedProcessPrazo(index,field,value)}
+                        onRemove={()=>handleRemoveSelectedProcessPrazo(index)}
+                        canRemove={canSync && (item.isNew || canAccess(currentUser,'prazos',3))}
+                        busy={savingSelectedProcess || !localEnabled}/>
                     ))
                   ) : (
                     <div className="empty-state">Nenhuma demanda vinculada a este processo.</div>
                   )}
                 </div>
-                {editingSelectedProcess ? (
-                  <div className="record-form__actions">
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={handleAddSelectedProcessPrazo}
-                      disabled={savingSelectedProcess || !localEnabled}
-                    >
-                      <Plus size={17} aria-hidden="true"/> Adicionar novo prazo
-                    </button>
-                  </div>
-                ) : null}
               </section>
 
           )}
@@ -712,4 +669,53 @@ function SelectField({ label, value, options, onChange }) {
       </select>
     </label>
   )
+}
+
+function DeadlineCard({item,editing,expanded,onToggle,onChange,onRemove,canRemove,busy}) {
+  const key=dateKey(item.vencimento)
+  const info=dayInfo(key,toDateKey(new Date().toLocaleDateString('pt-BR')))
+  const closed=prazoEncerrado(item)
+  return <article className="process-demand-item deadline-card">
+    <div className="deadline-card__summary">
+      <div className="deadline-card__date" data-tone={closed?'neutral':info.tone}>
+        <strong>{info.date}</strong><small>{closed?'Prazo encerrado':info.hint}{key&&!closed&&info.days!==0?' (corridos)':''}</small>
+      </div>
+      <div className="deadline-card__identity">
+        <strong>{item.item || 'Prazo processual'}</strong>
+        <small>{item.responsavel || 'Responsável não informado'}</small>
+        <div className="deadline-card__labels"><WorkflowLabel row={item}/><StatusChip value={item.status ?? 'Planejado'}/></div>
+      </div>
+      {editing && <button type="button" className="secondary-button deadline-card__edit" aria-expanded={expanded} onClick={onToggle} disabled={busy}><Pencil size={16} aria-hidden="true"/>{expanded?'Recolher':'Editar prazo'}</button>}
+      {!editing && (item.anexoUrl || item.linkPeticao) && <a className="table-link" href={item.anexoUrl || item.linkPeticao} target="_blank" rel="noreferrer"><ArrowUpRight size={14} aria-hidden="true"/> {item.anexo || item.nomeDocumento || 'Abrir petição'}</a>}
+    </div>
+    {expanded && <div className="deadline-card__editor">
+      <div className="deadline-card__primary">
+        <label className="form-field">
+          <span>Data de vencimento *</span>
+          <input type="date" lang="pt-BR" value={key} required disabled={busy}
+            onClick={event=>{try{event.currentTarget.showPicker?.()}catch{/* Native picker remains available. */}}}
+            onChange={event=>onChange('vencimento',event.target.value.split('-').reverse().join('/'))}/>
+        </label>
+        <small className="deadline-card__hint">{key?info.weekday+' · '+info.hint+(info.days!==0?' (dias corridos)':''):'Selecione a data no calendário. Nenhum vencimento será presumido.'}</small>
+        {!key && item.vencimento && <small className="deadline-card__hint">Valor anterior: {item.vencimento}</small>}
+      </div>
+      <div className="record-form__grid">
+        <TextField label="O que precisa ser feito? (opcional)" value={item.item ?? ''} onChange={value=>onChange('item',value)} placeholder="Ex.: Contestação, recurso, manifestação"/>
+        <TextField label="Responsável" value={item.responsavel ?? ''} onChange={value=>onChange('responsavel',value)}/>
+      </div>
+      <details className="deadline-card__advanced">
+        <summary>Informações complementares</summary>
+        <div className="record-form__grid">
+          <TextField label="Parte" value={item.parte ?? ''} onChange={value=>onChange('parte',value)}/>
+          <SelectField label="Andamento da intimação" value={workflow(item)} options={WORKFLOW} onChange={value=>onChange('andamentoIntimacao',value)}/>
+          <SelectField label="Status do prazo" value={item.status ?? 'Planejado'} options={PRAZO_STATUS_OPTIONS} onChange={value=>onChange('status',value)}/>
+          <TextField label="Origem" value={item.origem ?? ''} onChange={value=>onChange('origem',value)}/>
+          <TextField label="Nome do documento" value={item.nomeDocumento ?? item.anexo ?? ''} onChange={value=>onChange('nomeDocumento',value)}/>
+          <TextField label="Link da petição" value={item.linkPeticao ?? item.anexoUrl ?? ''} onChange={value=>onChange('linkPeticao',value)} placeholder="https://..."/>
+          <label className="form-field form-field--full"><span>Observações</span><textarea rows={3} value={item.observacoes ?? ''} onChange={event=>onChange('observacoes',event.target.value)}/></label>
+        </div>
+      </details>
+      {canRemove && <div className="record-form__actions"><button type="button" className="secondary-button secondary-button--danger" disabled={busy} onClick={onRemove}><Trash2 size={16} aria-hidden="true"/>{item.isNew?'Remover novo prazo':'Excluir prazo'}</button></div>}
+    </div>}
+  </article>
 }
