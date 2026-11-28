@@ -17,8 +17,8 @@ export const isTab=v=>TAB_MM.includes(v)
 export const isStyle=v=>PARAGRAPH_STYLES.includes(v)
 export const leftMm=a=>a.leftMm??a.indent*6.35
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-export function rulerValue(kind,position,margins,paragraph){
- const width=PAGE.width,height=PAGE.height
+export function rulerValue(kind,position,margins,paragraph,page=PAGE){
+ const width=page.width,height=page.height
  const round=v=>Math.round(v*2)/2
  switch(kind){
   case 'left':return round(clamp(position,10,50))
@@ -31,14 +31,14 @@ export function rulerValue(kind,position,margins,paragraph){
   default:throw Error('Controle de régua inválido.')
  }
 }
-export function rulerPosition(kind,value,margins,paragraph){
+export function rulerPosition(kind,value,margins,paragraph,page=PAGE){
  switch(kind){
   case 'left':case 'top':return value
-  case 'right':return PAGE.width-value
-  case 'bottom':return PAGE.height-value
+  case 'right':return page.width-value
+  case 'bottom':return page.height-value
   case 'indent':return margins.left+value
   case 'first':return margins.left+leftMm(paragraph)+value
-  case 'rightIndent':return PAGE.width-margins.right-value
+  case 'rightIndent':return page.width-margins.right-value
   default:throw Error('Controle de régua inválido.')
  }
 }
