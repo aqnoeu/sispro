@@ -37,7 +37,7 @@ import {rulerValue,rulerPosition,DEFAULT_MARGINS} from '../src/utils/minutaLayou
 test('versão 1 mantém formatação e migra para 2 somente ao salvar',()=>{
  const old={documento:{versao:1,conteudo:{type:'doc',content:[{type:'paragraph',attrs:{align:'right',indent:2},content:[{type:'text',text:'Antigo',marks:[{type:'strong'}]}]}]}}}
  const doc=readMinutaDocument(old);assert.deepEqual(doc.attrs.margins,DEFAULT_MARGINS);assert.equal(doc.firstChild.attrs.indent,2);assert.equal(doc.firstChild.attrs.line,1.5);assert.equal(doc.firstChild.firstChild.marks[0].type.name,'strong')
- assert.equal(documentPayload(doc).versao,3);assert.equal(old.documento.versao,1)
+ assert.equal(documentPayload(doc).versao,4);assert.equal(old.documento.versao,1)
 })
 test('formatação avançada persiste, desfaz e valida limites',()=>{
  let state=EditorState.create({doc:readMinutaDocument({texto:'Texto'}),plugins:[history()]});const dispatch=tr=>{state=state.apply(tr)}
@@ -65,7 +65,7 @@ test('v2 legado, configurações v3 e quebra manual sem perda de conteúdo',()=>
  assert.ok(insertPageBreak(state,dispatch));assert.equal(state.doc.childCount,2);assert.equal(plainText(state.doc),'ABC\nDEF');assert.equal(state.doc.child(1).attrs.pageBreakBefore,true);assert.equal(state.doc.child(1).firstChild.marks[0].type.name,'strong')
  assert.ok(removePageBreak(state,dispatch));assert.equal(state.doc.child(1).attrs.pageBreakBefore,false)
  assert.ok(setPageSetting('orientation','landscape')(state,dispatch));assert.ok(setPageSetting('header','Cabeçalho')(state,dispatch));assert.ok(setPageSetting('footer','Rodapé')(state,dispatch));assert.ok(setPageSetting('numbering',true)(state,dispatch));assert.equal(setPageSetting('header','a'.repeat(81))(state,dispatch),false)
- const payload=documentPayload(state.doc);assert.equal(payload.versao,3);assert.ok(readMinutaDocument({documento:payload}).eq(state.doc));assert.equal(old.documento.versao,2)
+ const payload=documentPayload(state.doc);assert.equal(payload.versao,4);assert.ok(readMinutaDocument({documento:payload}).eq(state.doc));assert.equal(old.documento.versao,2)
  const bad=structuredClone(payload);bad.conteudo.attrs.page.orientation='x';assert.throws(()=>readMinutaDocument({documento:bad}))
 })
 test('Enter não replica quebra; limpeza mantém quebra; undo restaura quebra',()=>{

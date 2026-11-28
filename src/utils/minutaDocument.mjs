@@ -1,5 +1,6 @@
 
 import { Schema } from 'prosemirror-model'
+import {insertionNodes,linkMark,insertionLimits} from './minutaInsert.mjs'
 import { TextSelection } from 'prosemirror-state'
 import { splitBlockAs } from 'prosemirror-commands'
 import { DEFAULT_PAGE,isPageSettings } from './minutaPages.mjs'
@@ -40,6 +41,7 @@ function paragraphDOM(node){
 }
 export const minutaSchema=new Schema({
   nodes:{
+    ...insertionNodes,
     doc:{content:'block+',attrs:{margins:{default:DEFAULT_MARGINS,validate:validate(isMargins)},page:{default:DEFAULT_PAGE,validate:validate(isPageSettings)}}},
     paragraph:{group:'block',content:'inline*',attrs,parseDOM:[{tag:'p',getAttrs:safeParagraph},{tag:'div',getAttrs:()=>({align:'left',indent:0})}],toDOM:paragraphDOM},
     text:{group:'inline'},
@@ -49,6 +51,7 @@ export const minutaSchema=new Schema({
     list_item:{content:'paragraph block*',defining:true,parseDOM:[{tag:'li'}],toDOM:()=>['li',0]}
   },
   marks:{
+    link:linkMark,
     strong:{parseDOM:[{tag:'strong'},{tag:'b',getAttrs:el=>el.style.fontWeight==='normal'?false:null},{style:'font-weight',getAttrs:v=>/^(bold|[6-9]00)$/.test(v)?null:false}],toDOM:()=>['strong',0]},
     em:{parseDOM:[{tag:'em'},{tag:'i'},{style:'font-style=italic'}],toDOM:()=>['em',0]},
     underline:{parseDOM:[{tag:'u'},{style:'text-decoration',getAttrs:v=>v.includes('underline')?null:false}],toDOM:()=>['u',0]},
@@ -58,18 +61,22 @@ export const minutaSchema=new Schema({
 })
 export function readMinutaDocument(minuta){
   if(minuta?.documento!=null){
-    if(![1,2,3].includes(minuta.documento.versao))throw Error('Formato de minuta não suportado. O documento original foi preservado.')
-    try{const doc=minutaSchema.nodeFromJSON(minuta.documento.conteudo);if(doc.type!==minutaSchema.nodes.doc)throw Error();doc.check();return doc}catch{throw Error('Documento estruturado inválido. O original foi preservado.')}
+    if(![1,2,3,4].includes(minuta.documento.versao))throw Error('Formato de minuta não suportado. O documento original foi preservado.')
+    try{const doc=minutaSchema.nodeFromJSON(minuta.documento.conteudo);if(doc.type!==minutaSchema.nodes.doc)throw Error();doc.check();insertionLimits(doc);return doc}catch{throw Error('Documento estruturado inválido. O original foi preservado.')}
   }
   return minutaSchema.node('doc',null,String(minuta?.texto??'').split(/\r\n|\r|\n/).map(line=>minutaSchema.node('paragraph',null,line?minutaSchema.text(line):null)))
 }
 export function plainText(doc){
   if(doc.isText)return doc.text
   if(doc.type===minutaSchema.nodes.hard_break)return '\n'
+  if(doc.type.name==='image')return '[Imagem'+(doc.attrs.alt?': '+doc.attrs.alt:'')+']'
+  if(doc.type.name==='citation')return doc.attrs.text
+  if(doc.type.name==='footnote')return '[Nota: '+doc.attrs.text+']'
+  if(doc.type.name==='table_row'){const cells=[];doc.forEach(cell=>cells.push(plainText(cell)));return cells.join('\t')}
   const children=[];doc.forEach(child=>children.push(plainText(child)))
   return children.join(doc.isTextblock?'':'\n')
 }
-export function documentPayload(doc){doc.check();return {versao:3,conteudo:doc.toJSON()}}
+export function documentPayload(doc){doc.check();insertionLimits(doc);return {versao:4,conteudo:doc.toJSON()}}
 function canonical(value){
   if(Array.isArray(value))return value.map(canonical)
   if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]))
@@ -117,7 +124,7 @@ export function setParagraphProperty(key,value){
 }
 export function clearFormatting(state,dispatch){
  const {from,to,empty}=state.selection,tr=state.tr
- if(empty)tr.setStoredMarks([]);else tr.removeMark(from,to)
+ if(empty)tr.setStoredMarks([]);else for(const mark of Object.values(minutaSchema.marks))if(mark!==minutaSchema.marks.link)tr.removeMark(from,to,mark)
  state.doc.nodesBetween(from,to,(node,pos)=>{if(node.type===minutaSchema.nodes.paragraph)tr.setNodeMarkup(pos,undefined,{...DEFAULT_PARAGRAPH,pageBreakBefore:node.attrs.pageBreakBefore})})
  if(dispatch)dispatch(tr.scrollIntoView())
  return true
