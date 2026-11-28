@@ -1,4 +1,6 @@
 
+import {JurisprudenciaPesquisa} from '../ui/JurisprudenciaPesquisa'
+import {canAccess} from '../../utils/mechanicAccess.js'
 import {useEffect,useState,useRef} from 'react'
 import {BookOpen,Plus,RefreshCw,Braces} from 'lucide-react'
 import {callLibrary} from '../../services/local/minutaLibraryStore'
@@ -8,6 +10,7 @@ import {plainText} from '../../utils/minutaDocument.mjs'
 const kinds={model:'Modelo de petição',snippet:'Trecho jurídico',header:'Cabeçalho',signature:'Assinatura textual'}
 const scopes={personal:'Pessoal',cabinet:'Gabinete',institution:'Instituição'}
 export function MinutaLibraryTools({user,loaded,getDoc,run,disabled,readOnly}){
+ const [jurisOpen,setJurisOpen]=useState(false)
  const [catalog,setCatalog]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[panel,setPanel]=useState(false),[query,setQuery]=useState(''),[form,setForm]=useState(null),[pending,setPending]=useState(null),[values,setValues]=useState({}),[variable,setVariable]=useState('processo'),[role,setRole]=useState('body'),[manual,setManual]=useState(null)
  const lock=useRef(false)
  async function task(fn){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn()}catch(e){setError(e.message||'Não foi possível acessar a biblioteca.')}finally{lock.current=false;setBusy(false)}}
@@ -44,6 +47,7 @@ export function MinutaLibraryTools({user,loaded,getDoc,run,disabled,readOnly}){
  return <div className="minuta-toolbar minuta-insert-toolbar" role="toolbar" aria-label="Biblioteca jurídica">
  <div className="minuta-tool-group"><button type="button" className="minuta-insert-command" onClick={()=>{setPanel(!panel);if(!panel)task(refresh)}} aria-expanded={panel}><BookOpen size={17}/> Biblioteca</button><button type="button" className="minuta-insert-command" disabled={!canWrite||busy} onClick={()=>{setPanel(true);start(null)}}><Plus size={17}/> Novo item</button><select aria-label="Variável jurídica" value={variable} onChange={e=>setVariable(e.target.value)}>{Object.entries(VARIABLES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><button className="minuta-insert-command" type="button" disabled={disabled||readOnly} onMouseDown={e=>e.preventDefault()} onClick={()=>run(insertLibraryText('{{'+variable+'}}'))}><Braces size={17}/> Inserir variável</button></div>
  <div className="minuta-tool-group"><select aria-label="Classificar parágrafo" value={role} onChange={e=>setRole(e.target.value)}>{Object.entries(ROLES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><button type="button" className="minuta-insert-command" disabled={disabled||readOnly} onMouseDown={e=>e.preventDefault()} onClick={()=>run(classifyParagraph(role))}>Classificar</button><button type="button" className="minuta-insert-command" disabled={disabled||readOnly||busy} onClick={reviewRules}>Aplicar padrão geral</button></div>
+ {canAccess(user,"jurisprudencia",1)&&<div><button type="button" className="minuta-insert-command" aria-expanded={jurisOpen} onClick={()=>setJurisOpen(v=>!v)}>Pesquisar jurisprudência</button>{jurisOpen&&<JurisprudenciaPesquisa key={user?.uid+":"+user?.sectorId} user={user} disabled={disabled||readOnly} onInsert={text=>!disabled&&!readOnly&&run(insertLibraryText(text))}/>}</div>}
  {manual&&<section className="minuta-layout-panel minuta-insert-panel" role="dialog" aria-label="Confirmar formatação"><strong>Aplicar regras gerais à minuta?</strong><p>O texto jurídico não será reescrito. Títulos classificados podem passar para caixa alta e linhas vazias podem ser adicionadas. É possível desfazer.</p><p>{Object.values(manual.rules).filter(r=>r.enabled).length} regras habilitadas.</p>{manual.guidance.map((g,i)=><p key={i}>{g.text}</p>)}<button className="primary-button minuta-insert-apply" type="button" disabled={busy||disabled||readOnly} onClick={applyManual}>Confirmar formatação</button><button type="button" onClick={()=>setManual(null)}>Cancelar formatação</button></section>}
  {error&&<span role="alert">{error}</span>}
  {panel&&<section className="minuta-layout-panel minuta-insert-panel minuta-library-panel" role="group" aria-label="Catálogo de modelos"><header><strong>Biblioteca jurídica</strong><button type="button" aria-label="Atualizar biblioteca" disabled={busy} onClick={()=>task(refresh)}><RefreshCw size={16}/></button><button type="button" aria-label="Fechar biblioteca" onClick={()=>{setPanel(false);setForm(null);setPending(null)}}>×</button></header>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { canAccess } from '../utils/mechanicAccess.js'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { doc, onSnapshot } from '../services/local/database'
 import { PageHeader } from '../components/ui/PageHeader'
 import { useAuth } from '../contexts/useAuth'
@@ -46,10 +47,12 @@ export function JurisprudenciaCadastroPage() {
   const mode = searchParams.get('modo') === 'editar' ? 'editar' : 'novo'
   const editingTipo = searchParams.get('tipo') || 'precedente'
   const editingId = searchParams.get('id') || ''
+  const imported = useLocation().state?.tjesDraft
+  const draft = mode === 'novo' && editingTipo === 'precedente' && imported?.fonteExterna === 'TJES' ? imported : null
   const [tipo, setTipo] = useState(editingTipo)
-  const [textoBruto, setTextoBruto] = useState('')
-  const [link, setLink] = useState('')
-  const [values, setValues] = useState(initialProcessedValues)
+  const [textoBruto, setTextoBruto] = useState(draft?.textoBruto || '')
+  const [link, setLink] = useState(draft?.link || '')
+  const [values, setValues] = useState(()=>({...initialProcessedValues,...draft}))
   const [currentRecord, setCurrentRecord] = useState(null)
   const [loadingRecord, setLoadingRecord] = useState(mode === 'editar' && hasLocalDatabase())
   const [processing, setProcessing] = useState(false)
@@ -200,6 +203,7 @@ export function JurisprudenciaCadastroPage() {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if(!canAccess(currentUser,'jurisprudencia',2))return
     setSubmitting(true)
     setFeedback({ type: '', message: '' })
 
@@ -261,6 +265,7 @@ export function JurisprudenciaCadastroPage() {
           </div>
         </div>
 
+        {draft&&<p>Importado do portal público TJES. Revise os campos e o conteúdo antes de salvar no acervo autorizado. O link abre o portal, não uma decisão individual.</p>}
         <form className="record-form" onSubmit={handleSubmit}>
           <div className="jurisprudencia-type-selector">
             {tipos.map((item) => (

@@ -211,6 +211,7 @@ export function JurisprudenciaDetailPage() {
           </div>
         </dl>
 
+        {record.fonteExterna==="TJES"&&<section><p>Fonte: TJES · {record.baseExterna} · {record.orgaoJulgador||"Órgão não informado"}</p>{record.textoBruto&&<details><summary>Texto importado</summary><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{record.textoBruto}</p></details>}</section>}
         {showOriginalVersion && record.originalVersion ? (
           <section className="jurisprudencia-original-version">
             <span className="jurisprudencia-card__eyebrow">Versão original</span>

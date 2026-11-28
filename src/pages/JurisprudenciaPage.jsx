@@ -1,4 +1,5 @@
 import { canAccess } from '../utils/mechanicAccess.js'
+import { JurisprudenciaPesquisa } from '../components/ui/JurisprudenciaPesquisa'
 import { Fragment, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CollectionStatus } from '../components/ui/CollectionStatus'
@@ -34,6 +35,7 @@ export function JurisprudenciaPage() {
  const canWrite=canAccess(currentUser,'jurisprudencia',2)
   const isAdmin = currentUser?.isAdmin
   const [activeTab, setActiveTab] = useState('precedente')
+  const [mode,setMode]=useState('pesquisa')
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedOriginalId, setExpandedOriginalId] = useState('')
   const [deletingId, setDeletingId] = useState('')
@@ -126,6 +128,11 @@ export function JurisprudenciaPage() {
         )}
       />
 
+      <section className="jurisprudencia-tabs" aria-label="Área de jurisprudência">
+        <button type="button" className={`jurisprudencia-tab${mode==="pesquisa"?" jurisprudencia-tab--active":""}`} onClick={()=>setMode("pesquisa")}>Pesquisar tribunais</button>
+        <button type="button" className={`jurisprudencia-tab${mode==="acervo"?" jurisprudencia-tab--active":""}`} onClick={()=>setMode("acervo")}>Acervo jurídico</button>
+      </section>
+      {mode==="pesquisa"?<JurisprudenciaPesquisa key={currentUser?.uid+":"+currentUser?.sectorId} user={currentUser}/>:<>
       <CollectionStatus
         loading={loading}
         error={error}
@@ -261,6 +268,7 @@ export function JurisprudenciaPage() {
           )
         }) : <div className="empty-state">{searchTerms.length ? 'Nenhum registro corresponde à busca informada.' : 'Nenhum registro cadastrado nesta aba.'}</div>}
       </section>
+      </>}
     </div>
   )
 }
