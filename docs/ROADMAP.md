@@ -148,6 +148,11 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - Gravação condicional no prazo existente, verifica escopo, permissões atuais, status e revisão da minuta antes de gravar; conflitos e falhas mantêm edição em memória. Aviso de alterações não salvas no retorno, navegação e recarga; nenhuma persistência paralela de conteúdo no navegador. Concluir não significa protocolar. O vínculo com o prazo e a limitação de exclusão continuam.
 - Testes unitários e navegador com backend simulado incluídos. CI, publicação e homologação autenticada real a confirmar. Etapa 2 somente após aprovação; etapas 2–6: formatação avançada; paginação/estrutura; inserções; exportação/compatibilidade; especialização jurídica.
 
+## Comunicações processuais e protocolos — 1.6.1
+- Cartões de processos com todos os vencimentos pendentes discretos, inclusive vencidos sem protocolo; sem contadores ou cores fortes. Autos: envelope com histórico, filtros, comunicação e resposta vinculáveis a documentos do próprio processo; navegação no visualizador existente.
+- Registro manual com data efetiva, ID opcional, peça opcional e seleção de um ou vários prazos; gravação condicional atômica, preservação do vencimento original e da minuta, metadados de auditoria. Não transmite petições. Prazo concluído sem protocolo continua pendente neste painel; suspensos ficam no histórico. Registros legados sem documento próprio precisam ser regularizados em Demandas e prazos antes de registrar protocolo.
+- Testes de regressão adicionados; CI, deploy e homologação autenticada ainda precisam ser confirmados. Sem migração ou exclusão de dados.
+
 
 ## Editor de Peticionamento — 1.7.0 (etapa 2 de 6)
 - Etapa 1 homologada pelo responsável. Réguas horizontal (21 cm) e vertical (29,7 cm de referência), marcadores de margens e recuos manipuláveis por ponteiro e teclado; configurações numéricas de margens e parágrafo; intervalo de tabulação, estilos Normal, Título, Título 1/2 e Citação, espaçamento entre linhas/parágrafos e limpeza de formatação. Limpeza mantém texto, lista e margens. A tabulação é um intervalo uniforme configurável por parágrafo; paradas de tabulação individuais/alinhadas são uma extensão futura.

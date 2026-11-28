@@ -15,6 +15,7 @@ import {
 } from '../services/local/localCrud'
 import { useCollectionData } from '../services/local/useCollectionData'
 import { compareByDateDesc, formatDateLabel, formatDayMonth } from '../utils/dates'
+import { mergeProcessDeadlines, pendingDates } from '../utils/communications.mjs'
 import {
   buildTagAssignmentValue,
   enrichProcessoTags,
@@ -78,52 +79,13 @@ export function ProcessoDetailPage({embedded=false}={}) {
     () => enrichProcessoTags({ tags: buildTagAssignmentValue(draft.tags) }, tagsCollection.rows),
     [draft.tags, tagsCollection.rows],
   )
-  const processDemandas = useMemo(() => {
-    const prazoRows = prazosCollection.rows
-      .filter((item) => item.processo === numero || item.numeroProcesso === numero)
-      .map((item) => ({
-        id: item.id ?? item.documentId,
-        documentId: item.documentId ?? item.id ?? '',
-        item: item.item ?? 'Prazo processual',
-        parte: item.parte ?? processo?.parte ?? 'Parte não informada',
-        vencimento: item.vencimento ?? '',
-        status: item.status ?? 'Planejado',
-        origem: item.origem ?? 'Cadastro de prazo',
-        responsavel: item.responsavel ?? currentUser?.displayName ?? '',
-        observacoes: item.observacoes ?? '',
-        nomeDocumento: item.anexo ?? item.nomeDocumento ?? '',
-        linkPeticao: item.anexoUrl ?? item.linkPeticao ?? '',
-      }))
-    const embeddedRows = Array.isArray(processo?.prazos)
-      ? processo.prazos.map((item) => ({
-          id: item.id ?? `prazo-${Math.random().toString(36).slice(2, 8)}`,
-          documentId: '',
-          item: item.item ?? 'Prazo processual',
-          parte: item.parte ?? processo?.parte ?? 'Parte não informada',
-          vencimento: item.vencimento ?? '',
-          status: item.status ?? 'Planejado',
-          origem: item.origem ?? 'Processo',
-          responsavel: item.responsavel ?? currentUser?.displayName ?? '',
-          observacoes: item.observacoes ?? '',
-          nomeDocumento: item.nomeDocumento ?? item.anexo ?? '',
-          linkPeticao: item.linkPeticao ?? item.anexoUrl ?? '',
-        }))
-      : []
-    const mergedRows = [...prazoRows]
-
-    embeddedRows.forEach((embeddedItem) => {
-      const exists = prazoRows.some((prazoItem) =>
-        prazoItem.item === embeddedItem.item &&
-        prazoItem.vencimento === embeddedItem.vencimento &&
-        prazoItem.status === embeddedItem.status,
-      )
-      if (!exists) {
-        mergedRows.push(embeddedItem)
-      }
-    })
-
-    return mergedRows.sort((left, right) => compareByDateDesc(left.vencimento, right.vencimento))
-  }, [currentUser?.displayName, numero, processo?.parte, processo?.prazos, prazosCollection.rows])
+  const processDemandas = useMemo(() => mergeProcessDeadlines(processo,prazosCollection.rows).map(item=>({
+    ...item,id:item.id??item.documentId??item.deadlineKey,documentId:item.documentId||'',
+    item:item.item??'Prazo processual',parte:item.parte??processo?.parte??'',
+    vencimento:item.vencimento??'',status:item.status??'Planejado',
+    origem:item.origem??'Cadastro de prazo',responsavel:item.responsavel??currentUser?.displayName??'',
+    observacoes:item.observacoes??'',nomeDocumento:item.anexo??item.nomeDocumento??'',linkPeticao:item.anexoUrl??item.linkPeticao??'',
+  })).sort((left,right)=>compareByDateDesc(left.vencimento,right.vencimento)),[currentUser?.displayName,processo,prazosCollection.rows])
 
   useEffect(() => {
     setDraft(EMPTY_DRAFT)
@@ -199,7 +161,7 @@ export function ProcessoDetailPage({embedded=false}={}) {
           orgao: draft.orgao,
           fase: draft.fase,
           prioridade: draft.prioridade,
-          prazo: draft.prazo,
+          prazo: normalizedPrazos.length ? pendingDates(normalizedPrazos)[0]?.split('-').reverse().join('/') || '' : draft.prazo,
           dataUltimoProtocolo: draft.dataUltimoProtocolo,
           andamentoAtual: draft.andamentoAtual,
           observacoes: draft.observacoes,
@@ -209,6 +171,11 @@ export function ProcessoDetailPage({embedded=false}={}) {
           historico: nextHistorico,
           prazos: normalizedPrazos.map((item) => ({
             id: item.id,
+            documentId:item.documentId||undefined,
+            comunicacaoDocumento:item.comunicacaoDocumento,
+            respostaDocumento:item.respostaDocumento,
+            protocoloManual:item.protocoloManual,
+            andamentoIntimacao:item.andamentoIntimacao,
             item: item.item,
             parte: item.parte,
             vencimento: item.vencimento,

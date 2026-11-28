@@ -1,9 +1,10 @@
-import {dateKey,prazoEncerrado} from './minutas.mjs'
+import {dateKey} from './minutas.mjs'
 
 export const belongsToProcess=(row,numero)=>(row.processo??row.numeroProcesso)===numero
 const signature=row=>JSON.stringify([String(row.item??'Prazo processual').trim()||'Prazo processual',dateKey(row.vencimento)||String(row.vencimento??'').trim()])
 // Pair legacy embedded mirrors one-to-one; never collapse two separate stored deadlines.
 export function mergeProcessDeadlines(process,rows){
+  if(!process?.numero)return []
   const stored=rows.filter(r=>belongsToProcess(r,process?.numero))
   const embedded=Array.isArray(process?.prazos)?process.prazos:[]
   const used=new Set()
@@ -18,12 +19,14 @@ export function mergeProcessDeadlines(process,rows){
   }
   return result
 }
+export function hasProtocol(row){return !!row.protocoloManual||String(row.status??'').toLowerCase()==='protocolado'||row.andamentoIntimacao==='Protocolado'}
+export function communicationPending(row){return !hasProtocol(row)&&String(row.status??'').toLowerCase()!=='suspenso'}
 export function pendingDates(rows){
-  return rows.filter(r=>!prazoEncerrado(r)).map(r=>dateKey(r.vencimento)).filter(Boolean).sort()
+  return rows.filter(communicationPending).map(r=>dateKey(r.vencimento)).filter(Boolean).sort()
 }
 export function communicationStatus(row,today){
-  if(row.protocoloManual||String(row.status??'').toLowerCase()==='protocolado'||row.andamentoIntimacao==='Protocolado')return 'Protocolado'
-  if(prazoEncerrado(row))return row.status||'Encerrado'
+  if(hasProtocol(row))return 'Protocolado'
+  if(!communicationPending(row))return row.status||'Suspenso'
   const date=dateKey(row.vencimento)
   return date&&date<today?'Vencido sem protocolo':date?'Em aberto':'Sem vencimento'
 }
@@ -42,7 +45,7 @@ export function resolveDocument(link,docs){
   return matches.length===1?matches[0]:null
 }
 export function protocolPatch(row,{date,document,reference,user,operationId,now}){
-  if(prazoEncerrado(row))throw Error('Um dos prazos selecionados já foi encerrado.')
+  if(!communicationPending(row))throw Error('Um dos prazos selecionados já foi protocolado ou está suspenso.')
   if(!dateKey(date)||dateKey(date)!==date||date>localToday(new Date(now)))throw Error('Informe a data real do protocolo, sem data futura.')
   return {status:'Protocolado',andamentoIntimacao:'Protocolado',protocoloManual:{id:operationId,data:date,registradoEm:now,registradoPor:String(user?.uid||''),nomeUsuario:String(user?.displayName||''),referencia:String(reference||'').trim(),documento:document||null}}
 }
