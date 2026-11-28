@@ -151,3 +151,12 @@ test('institution card name opens workspace and edit remains independent',async(
  await expect(card.getByRole('button',{name:'Editar Procuradoria de Teste'})).toHaveText('Editar instituição');await expect(page.getByLabel('Resumo das instituições')).toBeVisible();await card.getByRole('button',{name:'Editar Procuradoria de Teste'}).click();await expect(page.getByRole('dialog',{name:'Instituição'})).toBeVisible();await page.keyboard.press('Escape');
  await open.getByText('Procuradoria de Teste',{exact:true}).click();await expect(page.getByRole('heading',{name:'Procuradoria de Teste',exact:true})).toBeVisible();
 });
+
+test('institution masthead integrates metrics and exposes single creation action',async({page})=>{
+ await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Instituições',exact:true}).click();
+ const banner=page.getByLabel('Cabeçalho de instituições');await expect(banner).toBeVisible();await expect(banner.getByLabel('Resumo das instituições')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Nova instituição',exact:true})).toHaveCount(1);
+ await expect(banner.locator('img.ceo-directory-illustration')).toBeVisible();
+ await expect.poll(()=>banner.locator('img.ceo-directory-illustration').evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+ await banner.getByRole('button',{name:'Nova instituição',exact:true}).click();await expect(page.getByRole('dialog',{name:'Instituição'})).toBeVisible();await page.keyboard.press('Escape');
+});

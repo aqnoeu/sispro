@@ -134,3 +134,5 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - Editor inicial de texto simples, salvar/continuar/concluir, comentários e responsável identificado. Dados da minuta ficam no próprio registro do prazo, sem duplicação ou migração de banco; conclusão da minuta não altera o status do prazo. Exclusão do prazo segue a política existente e remove o conteúdo vinculado; avaliar arquivamento independente antes do uso definitivo.
 - Permissões herdadas de Processos (leitura) e Prazos (leitura/edição); CEO fora do ambiente jurídico. Sem IA, assinatura, exportação ou protocolo. Contagem de dias corridos apenas informativa; o vencimento cadastrado permanece a referência.
 - Testes unitários incluídos; homologação de navegador autenticado, CI e publicação pendentes.
+
+- 1.5.1: cabeçalho ilustrado original em SVG para o diretório de Instituições, indicadores integrados e ações centralizadas no cabeçalho. Mantidas as mudanças de Minutas 1.5.0; sem alterações no banco.
