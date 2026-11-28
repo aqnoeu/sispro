@@ -33,6 +33,8 @@ function driveProcess(pid){authorizedProcess(pid);const row=JSON.parse(fs.readFi
 driveHandler('listFiles',(d,pid)=>d.listFiles(driveProcess(pid)));
 driveHandler('uploadFile',(d,v)=>{const p=driveProcess(v.pid);const doc=files().list(v.pid).find(x=>x.id===v.id);if(!doc)throw Error('PDF local não encontrado');return d.uploadFile(p,doc.name,files().read(v.pid,v.id));});
 driveHandler('readFile',(d,v)=>d.readFile(driveProcess(v.pid),v.id));
+let jurisPending=false;
+ipcMain.handle('sipro:jurisprudencia:search',async(event,value)=>{if(!trusted(event))throw Error('Origem não autorizada');if(jurisPending)throw Error('Aguarde a consulta em andamento.');jurisPending=true;try{const {searchTJES}=await import('./tjes.mjs');return await searchTJES(value)}finally{jurisPending=false}});
 function createWindow() { win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'Sistema Procuradorias', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } }); win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(console.error); return { action: 'deny' }; }); win.webContents.on('will-navigate', (event, url) => { if (url.split('#')[0] !== entryURL) event.preventDefault(); }); win.loadFile(entry); }
 if (!app.requestSingleInstanceLock()) app.quit(); else {
  app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
