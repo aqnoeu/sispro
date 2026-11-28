@@ -102,3 +102,18 @@ export async function updateExistingDoc(ref, patchFor) {
   notify()
   return clone(data[name][id])
 }
+
+// Multiple existing rows, one revision-checked workspace write. All validation precedes mutation.
+export async function updateExistingDocs(refs, patchesFor) {
+  const state=cloud?await cloud.read():null,data=state?state.data:read()
+  const rows=refs.map(ref=>{
+    const name=safeKey(ref.name),id=safeKey(ref.id)
+    if(!Object.hasOwn(data[name]||{},id))throw Error('Registro não localizado ou acesso revogado.')
+    return clone(data[name][id])
+  })
+  const patches=patchesFor(rows,data,state?.levels)
+  if(!Array.isArray(patches)||patches.length!==refs.length)throw Error('Operação inválida.')
+  refs.forEach((ref,i)=>{if(patches[i])apply(data,ref,patches[i],true)})
+  if(state)await cloud.write(state,data);else write(data)
+  notify()
+}
