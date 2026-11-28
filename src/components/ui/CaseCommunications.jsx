@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Mail,FileText,FileCheck,Link2,X,Check,ChevronDown} from 'lucide-react'
-import {dateKey,prazoEncerrado} from '../../utils/minutas.mjs'
-import {communicationStatus,localToday,resolveDocument} from '../../utils/communications.mjs'
+import {dateKey} from '../../utils/minutas.mjs'
+import {communicationStatus,communicationPending,localToday,resolveDocument} from '../../utils/communications.mjs'
 import {saveCommunication} from '../../services/local/communications.js'
 import '../../styles/communications.css'
 
@@ -15,7 +15,7 @@ export function CaseCommunications({process,rows,docs,user,canWrite,onClose,onDo
   const today=localToday()
   const documents=useMemo(()=>docs.filter(d=>!d.cover),[docs])
   const ordered=[...rows].sort((a,b)=>(dateKey(a.vencimento)||'9999').localeCompare(dateKey(b.vencimento)||'9999'))
-  const open=ordered.filter(r=>!prazoEncerrado(r)),closed=ordered.filter(prazoEncerrado)
+  const open=ordered.filter(communicationPending),closed=ordered.filter(r=>!communicationPending(r))
   const visible=tab==='open'?open:tab==='closed'?closed:ordered
   const available=open.filter(r=>r.documentId)
   useEffect(()=>{const dialog=ref.current;dialog?.showModal();return()=>{if(dialog?.open)dialog.close()}},[])
@@ -66,7 +66,7 @@ export function CaseCommunications({process,rows,docs,user,canWrite,onClose,onDo
           {isExpanded&&<div className="comm-item-details">
             <div className="comm-document"><FileText size={17}/><div><strong>Comunicação recebida</strong><small>{received?docTitle(received):receivedLink?receivedLink.name+' · arquivo indisponível':'Documento não vinculado'}</small></div>{received&&<button type="button" className="comm-text-button" onClick={()=>openDoc(received)}>Ver</button>}{canLink&&<button type="button" className="comm-text-button" onClick={()=>begin('communication',row)}><Link2 size={14}/> {receivedLink?'Alterar':'Vincular'}</button>}</div>
             {status==='Protocolado'&&<><div className="comm-document"><FileCheck size={17}/><div><strong>Peça de resposta</strong><small>{response?docTitle(response):responseLink?responseLink.name+' · arquivo indisponível':'Documento não vinculado'}</small></div>{response&&<button type="button" className="comm-text-button" onClick={()=>openDoc(response)}>Ver</button>}{canLink&&<button type="button" className="comm-text-button" onClick={()=>begin('response',row)}><Link2 size={14}/> {responseLink?'Alterar':'Vincular'}</button>}</div>{protocol&&<p className="comm-protocol"><Check size={15}/> Protocolo informado em {dateLabel(protocol.data)}{protocol.referencia?' · ID '+protocol.referencia:''}{protocol.nomeUsuario?' · registrado por '+protocol.nomeUsuario:''}{dateKey(row.vencimento)&&protocol.data>dateKey(row.vencimento)?' · após o vencimento':''}</p>}</>}
-            {!prazoEncerrado(row)&&canLink&&<button type="button" className="secondary-button comm-register" onClick={()=>begin('protocol',row)}><FileCheck size={16}/> Informar protocolo manual</button>}
+            {communicationPending(row)&&canLink&&<button type="button" className="secondary-button comm-register" onClick={()=>begin('protocol',row)}><FileCheck size={16}/> Informar protocolo manual</button>}
             {!row.documentId&&<small>Registro legado. Regularize o cadastro na aba Demandas e prazos antes de vincular documentos ou registrar protocolo.</small>}
           </div>}
         </article>
