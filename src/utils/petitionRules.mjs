@@ -89,7 +89,7 @@ export function formatPetition(doc,rules){
   }
   n.forEach(ch=>kids.push(convert(ch)))
   if(root){
-   const out=[],blank=()=>s.nodes.paragraph.create({line:enabled('line')?value('line'):1.15,before:0,after:0})
+   const out=[],blank=()=>s.nodes.paragraph.create({align:enabled('align')?value('align'):'left',firstMm:enabled('first')?value('first'):0,line:enabled('line')?value('line'):1.5,before:enabled('before')?value('before'):null,after:enabled('after')?value('after'):null})
    const empty=n=>n.type===s.nodes.paragraph&&n.content.size===0
    for(let i=0;i<kids.length;i++){
     const n=kids[i];if(empty(n)){out.push(n);continue}
