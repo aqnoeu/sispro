@@ -117,3 +117,24 @@ export async function updateExistingDocs(refs, patchesFor) {
   if(state)await cloud.write(state,data);else write(data)
   notify()
 }
+
+export async function libraryOperation(user,action,entry={}){
+ if(cloud)return cloud.minutaLibrary(action,entry)
+ // Offline/demo is a single-device personal library; never simulate institutional sharing.
+ const data=read(),rows=data.minutaLibrary||{},uid=String(user.uid||'')
+ if(!uid)throw Error('Usuário inválido.')
+ const context={key:'offline:'+uid,name:user.displayName,role:user.role,institution:user.workspace,uid,canWrite:true,canShare:false,canCabinet:false}
+ if(action==='list')return {context,entries:Object.values(rows).filter(x=>x.owner_uid===uid)}
+ if(entry.contextKey!==context.key)throw Error('Contexto alterado. Atualize a biblioteca.')
+ if(action==='save'){
+  if(entry.scope!=='personal')throw Error('Compartilhamento exige uma conta institucional.')
+  const prior=entry.id?rows[entry.id]:null
+  if(entry.id&&(!prior||prior.owner_uid!==uid||prior.revision!==entry.revision||prior.kind!==entry.kind))throw Error('Acesso revogado ou conflito.')
+  if(!prior&&Object.values(rows).filter(x=>x.owner_uid===uid).length>=100)throw Error('Limite de 100 itens.')
+  if(JSON.stringify(entry.payload).length>800000)throw Error('Modelo acima do limite.')
+  const id=prior?.id||crypto.randomUUID(),result={id,owner_uid:uid,scope:'personal',kind:entry.kind,title:entry.title,payload:entry.payload,revision:crypto.randomUUID(),updated_at:new Date().toISOString()}
+  apply(data,{name:'minutaLibrary',id},result,false);write(data);notify();return result
+ }
+ if(action==='delete'){const prior=rows[entry.id];if(!prior||prior.owner_uid!==uid||prior.revision!==entry.revision)throw Error('Acesso revogado ou conflito.');apply(data,{name:'minutaLibrary',id:entry.id},{},false,true);write(data);notify();return {deleted:true}}
+ throw Error('Operação inválida.')
+}

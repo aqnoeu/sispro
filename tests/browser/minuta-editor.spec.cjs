@@ -4,7 +4,7 @@ const origin=process.env.EDITOR_TEST_ORIGIN||'http://127.0.0.1:4173';
 const uid='00000000-0000-4000-8000-000000000001';
 const numero='0000001-00.2026.8.08.0011';
 async function fixture(page,level=2){
- let fail=false,revision=1,data={processos:{p:{numero,parte:'Parte fictícia',ownerUid:uid}},prazos:{a:{processo:numero,item:'Contestação QA',vencimento:'2026-12-10',status:'Planejado',ownerUid:uid},b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}};
+ let library=[],fail=false,revision=1,data={processos:{p:{numero,parte:'Parte fictícia',ownerUid:uid}},prazos:{a:{processo:numero,item:'Contestação QA',vencimento:'2026-12-10',status:'Planejado',ownerUid:uid},b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}};
  const levels={processos:level,prazos:level};
  await page.route('https://ntvxipvivhhjaebnnvcq.supabase.co/**',async route=>{
   const p=new URL(route.request().url()).pathname,method=route.request().method();
@@ -15,6 +15,7 @@ async function fixture(page,level=2){
   if(p==='/auth/v1/user')return respond({id:uid,email:'qa@example.invalid'});
   if(p.endsWith('/sispro_profiles'))return respond([{user_id:uid,display_name:'QA fictício',role:'user',active:true}]);
   if(p.endsWith('/sispro_read_workspace'))return respond({data,revision,levels});
+  if(p.endsWith('/sispro_minuta_library')){const {action_arg,entry_arg}=route.request().postDataJSON();if(action_arg==='list')return respond({entries:library,context:{key:'fixture:'+uid,name:'QA fictício',role:'Procurador',institution:'Procuradoria fictícia',uid,canWrite:level>=2,canShare:level>=3,canCabinet:level>=3}});if(level<2)return respond({},403);if(action_arg==='save'){if(entry_arg.scope!=='personal'&&level<3)return respond({},403);const item={...entry_arg,id:entry_arg.id||'model-'+(library.length+1),owner_uid:uid,revision:String(Date.now())};library=[...library.filter(x=>x.id!==item.id),item];return respond(item)}if(action_arg==='delete'){library=library.filter(x=>x.id!==entry_arg.id);return respond({deleted:true})}}
   if(p.endsWith('/sispro_write_workspace')){const body=route.request().postDataJSON();if(fail)return respond({code:'failure'},500);if(body.expected_revision!==revision)return respond({},409);data={...data,...body.changes};revision++;return respond(revision)}
   return respond([]);
  });
@@ -147,4 +148,22 @@ test('DOCX independente com formatação, imagem, tabela, nota e hyperlink; expo
   await page.getByRole('button',{name:'Arquivo',exact:true}).click();const [dl]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Exportar DOCX',exact:true}).click()]);const out=path.join(dir,'sispro.docx');await dl.saveAs(out);cp.execFileSync(process.env.DOCX_TEST_PYTHON||'python3',['tests/fixtures/docx_interop.py','verify',out])
   await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.minuta.texto).toContain('Nota externa fictícia')
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('biblioteca pessoal: modelo de minuta, variável ausente, revisão, cancelamento e desfazer; trecho sem sobrescrever',async({page})=>{
+ const db=await fixture(page);await login(page);await openCard(page,'Contestação QA','Fazer');
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.fill('Processo {{processo}} — {{orgao}}');
+ await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Novo item'}).click();
+ await page.getByLabel('Título do item').fill('Modelo fictício');await expect(page.getByLabel('Compartilhamento do item').locator('option')).toHaveCount(1);
+ await page.getByRole('button',{name:'Salvar item'}).click();await expect(page.getByText('Modelo fictício',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Fechar biblioteca'}).click();await editor.fill('Original protegido');await page.getByRole('button',{name:'Biblioteca',exact:true}).click();
+ await page.locator('.minuta-library-items article').filter({hasText:'Modelo fictício'}).getByRole('button',{name:'Usar'}).click();
+ await expect(page.getByRole('button',{name:'Confirmar substituição'})).toBeDisabled();await page.getByLabel('Valor Órgão judicial').fill('Vara fictícia');
+ await page.getByRole('button',{name:'Cancelar aplicação'}).click();await expect(editor).toHaveText('Original protegido');
+ await page.locator('.minuta-library-items article').filter({hasText:'Modelo fictício'}).getByRole('button',{name:'Usar'}).click();await page.getByLabel('Valor Órgão judicial').fill('Vara fictícia');
+ await page.getByRole('button',{name:'Confirmar substituição'}).click();await expect(editor).toHaveText('Processo '+numero+' — Vara fictícia');await page.getByRole('button',{name:'Fechar biblioteca'}).click();
+ await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('button',{name:'Desfazer',exact:true}).click();await expect(editor).toHaveText('Original protegido');
+ await editor.press('End');await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Novo item'}).click();await page.getByLabel('Título do item').fill('Trecho fictício');await page.getByLabel('Tipo do item').selectOption('snippet');await page.getByLabel('Conteúdo do item').fill(' — {{usuario}}');await page.getByRole('button',{name:'Salvar item'}).click();
+ await page.locator('.minuta-library-items article').filter({hasText:'Trecho fictício'}).getByRole('button',{name:'Usar'}).click();await page.getByRole('button',{name:'Confirmar aplicação'}).click();await expect(editor).toContainText('Original protegido');await expect(editor).toContainText('QA fictício');
+ await page.getByRole('button',{name:'Fechar biblioteca'}).click();await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.status).toBe('Planejado')
 });

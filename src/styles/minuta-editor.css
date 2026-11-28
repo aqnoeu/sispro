@@ -123,3 +123,15 @@
  #minuta-print-root .ProseMirror ol,#minuta-print-root .ProseMirror ul{padding-inline-start:32px;margin:.4em 0}
  #minuta-print-root .ProseMirror .ProseMirror-trailingBreak{display:none}
 }
+
+.minuta-library-panel{max-height:65vh;overflow:auto;width:min(460px,calc(100vw - 20px))}
+.minuta-library-items,.minuta-library-form{display:grid;gap:8px}
+.minuta-library-items article{display:flex;align-items:center;gap:5px;border-bottom:1px solid #dce8ef;padding:7px 0}
+.minuta-library-items article>div{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}
+.minuta-library-items button,.minuta-library-form button{width:auto;padding:6px;font-size:.8rem}
+.minuta-library-form label{display:grid;gap:4px;font-size:.8rem;white-space:normal}
+.minuta-library-form p{font-size:.8rem;margin:0}
+.minuta-library-form select{max-width:none;width:100%}
+.minuta-library-form .minuta-library-check{display:flex;align-items:flex-start}
+.minuta-library-check input{width:auto}
+.minuta-library-preview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;background:#f5f9fc;padding:8px;font-size:.78rem}
