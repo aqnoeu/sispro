@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Navigate,useNavigate,useParams} from 'react-router-dom'
 import {ArrowLeft,AlignLeft,AlignCenter,AlignRight,AlignJustify,Bold,Italic,Underline,List,ListOrdered,IndentDecrease,IndentIncrease,Undo2,Redo2,Save,CheckCircle2} from 'lucide-react'
 import {EditorState,Selection} from 'prosemirror-state'
+import {unresolvedVariables} from '../utils/minutaLibrary.mjs'
 import {MinutaLibraryTools} from '../components/editor/MinutaLibraryTools'
 import {MinutaFileTools} from '../components/editor/MinutaFileTools'
 import {tableEditing} from 'prosemirror-tables'
@@ -92,6 +93,7 @@ function EditorWorkspace({id,user,loaded}){
   async function persist(complete){
     const view=viewRef.current
     if(!view||busyRef.current||!canWriteRef.current)return
+    if(complete&&unresolvedVariables(view.state.doc).length){setError('Resolva as variáveis pendentes antes de concluir a minuta.');return}
     if(complete&&noteOverflowRef.current){setError('Distribua as notas de rodapé entre páginas antes de concluir. O rascunho pode ser salvo.');return}
     if(complete&&!plainText(view.state.doc).trim()){setError('Escreva a minuta antes de concluir.');return}
     busyRef.current=true;locked.current=true;setBusy(true);setError('')

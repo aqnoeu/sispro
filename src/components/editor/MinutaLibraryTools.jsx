@@ -12,7 +12,7 @@ export function MinutaLibraryTools({user,loaded,getDoc,run,disabled,readOnly}){
  async function task(fn){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn()}catch(e){setError(e.message||'Não foi possível acessar a biblioteca.')}finally{lock.current=false;setBusy(false)}}
  async function refresh(){const result=await callLibrary(user,'list');setCatalog(result)}
  useEffect(()=>{task(refresh)},[user.uid,user.profileMode])
- const context=catalog?.context,canWrite=!disabled&&!readOnly&&context?.canWrite,canShare=canWrite&&context?.canShare
+ const context=catalog?.context,canWrite=(!disabled||readOnly)&&context?.canWrite,canShare=canWrite&&context?.canShare
  function start(entry){setPending(null);setForm(entry?{...entry,text:entry.payload.text||'',ack:false}:{kind:'model',scope:'personal',title:'',text:'',ack:false})}
  function patch(p){setForm(old=>({...old,...p}))}
  async function save(){await task(async()=>{

@@ -53,3 +53,5 @@ export function applyLibraryHeader(text){return(state,dispatch)=>{
  if(dispatch)dispatch(closeHistory(state.tr.setDocAttribute('page',{...state.doc.attrs.page,header:text})))
  return true
 }}
+
+export function unresolvedVariables(doc){const missing=new Set();for(const s of [plainText(doc),doc.attrs.page.header,doc.attrs.page.footer])for(const m of s.matchAll(pattern))missing.add(m[1]);return [...missing]}
