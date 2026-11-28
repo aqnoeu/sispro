@@ -9,6 +9,7 @@ import { ProcessCreateDialog } from '../components/ui/ProcessCreateDialog'
 import { ProcessDialog } from '../components/ui/ProcessDialog'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CollectionStatus } from '../components/ui/CollectionStatus'
+import { PageHeader } from '../components/ui/PageHeader'
 import { useAuth } from '../contexts/useAuth'
 import { processos as fallbackProcessos, prazos as fallbackPrazos } from '../data/mockData'
 import {
@@ -404,20 +405,14 @@ export function ProcessosPage() {
 
   return (
     <div className="page-stack">
-      <section className="processos-hero">
-        <div className="processos-hero__content">
-          <span className="processos-hero__eyebrow">Processos judiciais</span>
-          <h3>Monitoramento processual e prioridades</h3>
-          <p>
-            Esta página exibe os processos vinculados ao ambiente do usuário autenticado, com foco em
-            acompanhamento estratégico e priorização operacional.
-          </p>
-        </div>
-
-        <div className="processos-hero__actions">
+      <PageHeader
+        eyebrow="Processos judiciais"
+        title="Monitoramento processual e prioridades"
+        description="Esta página exibe os processos vinculados ao ambiente do usuário autenticado, com foco em acompanhamento estratégico e priorização operacional."
+        action={
           <button
             type="button"
-            className="primary-button processos-hero__primary" disabled={!canWrite}
+            className="primary-button" disabled={!canWrite}
             onClick={() => {
               setProcessFeedback({ type: '', message: '' })
               setShowCadastroModal(true)
@@ -425,8 +420,8 @@ export function ProcessosPage() {
           >
             <Plus size={18} aria-hidden="true"/> Cadastrar Processo
           </button>
-        </div>
-      </section>
+        }
+      />
 
       {processosCollection.loading || processosCollection.error ? (
         <CollectionStatus
