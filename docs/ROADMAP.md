@@ -140,3 +140,10 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - 1.5.2: preenchimento da fachada central da ilustração institucional harmonizado com o azul-claro do fundo e dos edifícios laterais; contornos e layout preservados.
 
 - 1.5.3: cadastro manual de prazos dentro do processo centrado no vencimento, calendário nativo, descrição opcional, cartões compactos e informações complementares recolhidas. Novos prazos exigem data válida; registros antigos sem data mantidos. Sem migração de dados. Homologação de navegador autenticado e publicação pendentes.
+
+
+## Editor de Peticionamento — 1.6.0 (etapa 1 de 6)
+- Rota exclusiva de edição protegida, sem navegação comum, identidade institucional, dados do prazo/processo e retorno às Minutas; superfície contínua com dimensões de referência A4 (não é paginação real).
+- Motor ProseMirror (MIT), documento JSON versionado e esquema restrito a texto, parágrafos, listas e marcas de formatação. Fontes/tamanhos permitidos, alinhamento, recuo básico, negrito, itálico, sublinhado e histórico de edição. Texto legado convertido apenas na abertura, sem alteração até salvar; texto simples mantido para compatibilidade.
+- Gravação condicional no prazo existente, verifica escopo, permissões atuais, status e revisão da minuta antes de gravar; conflitos e falhas mantêm edição em memória. Aviso de alterações não salvas no retorno, navegação e recarga; nenhuma persistência paralela de conteúdo no navegador. Concluir não significa protocolar. O vínculo com o prazo e a limitação de exclusão continuam.
+- Testes unitários e navegador com backend simulado incluídos. CI, publicação e homologação autenticada real a confirmar. Etapa 2 somente após aprovação; etapas 2–6: formatação avançada; paginação/estrutura; inserções; exportação/compatibilidade; especialização jurídica.

@@ -1,6 +1,6 @@
 
 import { useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, FolderOpen, MessageSquare, Search, UserRound, X } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import { useCollectionData } from '../services/local/useCollectionData'
@@ -21,6 +21,7 @@ export function MinutasPage(){
 }
 
 function MinutasWorkspace({user}){
+  const navigate=useNavigate()
   const canWrite=canAccess(user,'prazos',2)
   const scope=row=>canAccessOwnedRow(row,user)
   const prazos=useCollectionData({collectionName:'prazos',clientFilter:scope})
@@ -44,8 +45,8 @@ function MinutasWorkspace({user}){
       <nav aria-label="Estado da minuta" className="minutas-tabs">{MINUTA_FILTERS.map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} <small>{counts[f]}</small></button>)}</nav>
       <label className="minutas-search"><Search size={18}/><input aria-label="Pesquisar minutas" placeholder="Pesquisar minutas…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
     </div>
-    {!ready?<CollectionStatus loading={prazos.loading||processos.loading} error={prazos.error||processos.error} source={prazos.source} empty={false} label="minutas"/>:groups.length===0?<div className="panel-card">Nenhuma minuta para os filtros selecionados.</div>:groups.map(group=><DayShelf key={group.key||'undated'} group={group} today={today} assignments={assignments} user={user} canWrite={canWrite} open={(item,mode)=>setDialog({id:item.prazo.documentId,mode})}/>)}
-    {dialog&&<MinutaDialog key={dialog.id+dialog.mode} prazo={current} mode={dialog.mode} user={user} canWrite={canWrite&&ready} onClose={()=>setDialog(null)} onSave={save}/>}
+    {!ready?<CollectionStatus loading={prazos.loading||processos.loading} error={prazos.error||processos.error} source={prazos.source} empty={false} label="minutas"/>:groups.length===0?<div className="panel-card">Nenhuma minuta para os filtros selecionados.</div>:groups.map(group=><DayShelf key={group.key||'undated'} group={group} today={today} assignments={assignments} user={user} canWrite={canWrite} open={(item,mode)=>mode==='Comentar'?setDialog({id:item.prazo.documentId,mode}):navigate('/minutas/'+encodeURIComponent(item.prazo.documentId)+'/editor')}/>)}
+    {dialog&&<MinutaComments key={dialog.id} prazo={current} user={user} canWrite={canWrite&&ready} onClose={()=>setDialog(null)} onSave={save}/>}
   </div>
 }
 function DayShelf({group,today,assignments,user,canWrite,open}){
@@ -76,30 +77,23 @@ function DayShelf({group,today,assignments,user,canWrite,open}){
     </div>
   </section>
 }
-function MinutaDialog({prazo,mode,user,canWrite,onClose,onSave}){
-  const [text,setText]=useState(prazo?.minuta?.texto||'')
+function MinutaComments({prazo,user,canWrite,onClose,onSave}){
   const [comment,setComment]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const readOnly=!canWrite||!prazo||prazoEncerrado(prazo)||mode==='Visualizar'
-  async function submit(complete){
-    if(readOnly||busy)return
-    if(mode==='Comentar'&&!comment.trim())return
-    if(complete&&!text.trim())return
+  const readOnly=!canWrite||!prazo||prazoEncerrado(prazo)
+  async function submit(){
+    if(readOnly||busy||!comment.trim())return
     setBusy(true);setError('')
     try{
-      const now=new Date().toISOString()
-      if(mode==='Comentar')await onSave({minutaComentarios:[...(Array.isArray(prazo.minutaComentarios)?prazo.minutaComentarios:[]),{id:crypto.randomUUID(),texto:comment.trim(),autor:user.displayName||'Usuário',data:now}]})
-      else await onSave({minuta:{texto:text,status:complete?'concluida':'rascunho',responsavel:prazo.minuta?.responsavel||user.displayName||'Usuário',responsavelUid:prazo.minuta?.responsavelUid||user.uid||'',atualizadoEm:now}})
+      await onSave({minutaComentarios:[...(Array.isArray(prazo.minutaComentarios)?prazo.minutaComentarios:[]),{id:crypto.randomUUID(),texto:comment.trim(),autor:user.displayName||'Usuário',data:new Date().toISOString()}]})
       onClose()
     }catch(e){setError(e.message||'Não foi possível salvar.')}finally{setBusy(false)}
   }
   return <div className="minutas-overlay"><section role="dialog" aria-modal="true" aria-labelledby="minutas-dialog-title" className="minutas-dialog">
-    <header><div><h2 id="minutas-dialog-title">{mode==='Comentar'?'Comentários':mode+' minuta'}</h2><small>{prazo?.processo||prazo?.numeroProcesso||'Prazo indisponível'} · {prazo?.item||''}</small></div><button type="button" className="secondary-button" aria-label="Fechar" disabled={busy} onClick={onClose}><X size={19}/></button></header>
-    <div className="minutas-dialog-body">
-      {mode==='Comentar'?<><div className="minutas-comments">{(prazo?.minutaComentarios||[]).map(c=><article key={c.id}><strong>{c.autor}</strong><small>{new Date(c.data).toLocaleString('pt-BR')}</small><p>{c.texto}</p></article>)}</div>{!readOnly&&<textarea autoFocus aria-label="Novo comentário" value={comment} onChange={e=>setComment(e.target.value)} placeholder="Orientações para a minuta…" rows={4}/>}</>:<textarea autoFocus aria-label="Texto da minuta" className="minutas-editor" readOnly={readOnly} value={text} onChange={e=>setText(e.target.value)} placeholder="Comece a redigir…"/>}
+    <header><div><h2 id="minutas-dialog-title">Comentários</h2><small>{prazo?.processo||prazo?.numeroProcesso||'Prazo indisponível'} · {prazo?.item||''}</small></div><button type="button" className="secondary-button" aria-label="Fechar" disabled={busy} onClick={onClose}><X size={19}/></button></header>
+    <div className="minutas-dialog-body"><div className="minutas-comments">{(Array.isArray(prazo?.minutaComentarios)?prazo.minutaComentarios:[]).map(c=><article key={c.id}><strong>{c.autor}</strong><small>{new Date(c.data).toLocaleString('pt-BR')}</small><p>{c.texto}</p></article>)}</div>{!readOnly&&<textarea autoFocus aria-label="Novo comentário" value={comment} onChange={e=>setComment(e.target.value)} placeholder="Orientações para a minuta…" rows={4}/>}
       {error&&<p role="alert">{error}</p>}
-    </div>
-    <footer><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Fechar</button>{!readOnly&&(mode==='Comentar'?<button type="button" className="primary-button" disabled={busy||!comment.trim()} onClick={()=>submit(false)}>Salvar comentário</button>:<><button type="button" className="secondary-button" disabled={busy} onClick={()=>submit(false)}>Salvar rascunho</button><button type="button" className="primary-button" disabled={busy||!text.trim()} onClick={()=>submit(true)}>Concluir minuta</button></>)}</footer>
+    </div><footer><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Fechar</button>{!readOnly&&<button type="button" className="primary-button" disabled={busy||!comment.trim()} onClick={submit}>Salvar comentário</button>}</footer>
   </section></div>
 }
