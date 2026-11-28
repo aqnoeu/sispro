@@ -1,0 +1,34 @@
+
+name: Editor de minutas — testes
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'package.json'
+      - '.github/workflows/editor-minutas.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VITE_SUPABASE_URL: https://ntvxipvivhhjaebnnvcq.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.56.1
+      - run: npm test
+      - run: npm run build -- --mode web
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx vite preview --host 127.0.0.1 --port 4173 > /tmp/editor-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          npx playwright test tests/browser/minuta-editor.spec.cjs --workers=1 --reporter=line

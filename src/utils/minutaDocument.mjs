@@ -1,0 +1,69 @@
+
+import { Schema } from 'prosemirror-model'
+import { TextSelection } from 'prosemirror-state'
+import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list'
+export const FONTS=['Arial','Times New Roman','Calibri','Georgia','Verdana','Courier New']
+export const SIZES=[8,9,10,11,12,13,14,16,18,20,22,24,28,32,36,48,72]
+export const ALIGN=['left','center','right','justify']
+const validate=(predicate)=>(value)=>{if(!predicate(value))throw new RangeError('Formatação de minuta inválida.')}
+const oneOf=values=>validate(value=>values.includes(value))
+const safeFont=value=>FONTS.includes(value)?value:'Arial'
+const safeSize=value=>SIZES.includes(value)?value:12
+const safeAlign=value=>ALIGN.includes(value)?value:'left'
+const safeIndent=value=>Number.isInteger(value)&&value>=0&&value<=8?value:0
+const attrs={align:{default:'left',validate:oneOf(ALIGN)},indent:{default:0,validate:validate(v=>Number.isInteger(v)&&v>=0&&v<=8)}}
+export const minutaSchema=new Schema({
+  nodes:{
+    doc:{content:'block+'},
+    paragraph:{group:'block',content:'inline*',attrs,parseDOM:[{tag:'p',getAttrs:el=>({align:safeAlign(el.style.textAlign),indent:safeIndent(Number(el.getAttribute('data-indent')))})},{tag:'div',getAttrs:()=>({align:'left',indent:0})}],toDOM:node=>['p',{'data-indent':safeIndent(node.attrs.indent),style:'text-align:'+safeAlign(node.attrs.align)+';margin-left:'+(safeIndent(node.attrs.indent)*24)+'px'},0]},
+    text:{group:'inline'},
+    hard_break:{inline:true,group:'inline',selectable:false,parseDOM:[{tag:'br'}],toDOM:()=>['br']},
+    bullet_list:{group:'block',content:'list_item+',parseDOM:[{tag:'ul'}],toDOM:()=>['ul',0]},
+    ordered_list:{group:'block',content:'list_item+',attrs:{order:{default:1,validate:validate(v=>Number.isInteger(v)&&v>=1&&v<=1000000)}},parseDOM:[{tag:'ol',getAttrs:el=>({order:Math.min(1000000,Math.max(1,parseInt(el.getAttribute('start'),10)||1))})}],toDOM:node=>['ol',node.attrs.order===1?{}:{start:node.attrs.order},0]},
+    list_item:{content:'paragraph block*',defining:true,parseDOM:[{tag:'li'}],toDOM:()=>['li',0]}
+  },
+  marks:{
+    strong:{parseDOM:[{tag:'strong'},{tag:'b',getAttrs:el=>el.style.fontWeight==='normal'?false:null},{style:'font-weight',getAttrs:v=>/^(bold|[6-9]00)$/.test(v)?null:false}],toDOM:()=>['strong',0]},
+    em:{parseDOM:[{tag:'em'},{tag:'i'},{style:'font-style=italic'}],toDOM:()=>['em',0]},
+    underline:{parseDOM:[{tag:'u'},{style:'text-decoration',getAttrs:v=>v.includes('underline')?null:false}],toDOM:()=>['u',0]},
+    font:{attrs:{family:{validate:oneOf(FONTS)}},parseDOM:[{style:'font-family',getAttrs:v=>{const family=v.split(',')[0].trim().replace(/['"]/g,'');return FONTS.includes(family)?{family}:false}}],toDOM:mark=>['span',{style:'font-family:'+safeFont(mark.attrs.family)},0]},
+    size:{attrs:{pt:{validate:oneOf(SIZES)}},parseDOM:[{style:'font-size',getAttrs:v=>{const m=/^(\d+)pt$/.exec(v);return m&&SIZES.includes(Number(m[1]))?{pt:Number(m[1])}:false}}],toDOM:mark=>['span',{style:'font-size:'+safeSize(mark.attrs.pt)+'pt'},0]}
+  }
+})
+export function readMinutaDocument(minuta){
+  if(minuta?.documento!=null){
+    if(minuta.documento.versao!==1)throw Error('Formato de minuta não suportado. O documento original foi preservado.')
+    try{const doc=minutaSchema.nodeFromJSON(minuta.documento.conteudo);if(doc.type!==minutaSchema.nodes.doc)throw Error();doc.check();return doc}catch{throw Error('Documento estruturado inválido. O original foi preservado.')}
+  }
+  return minutaSchema.node('doc',null,String(minuta?.texto??'').split(/\r\n|\r|\n/).map(line=>minutaSchema.node('paragraph',null,line?minutaSchema.text(line):null)))
+}
+export function plainText(doc){return doc.textBetween(0,doc.content.size,'\n',node=>node.type===minutaSchema.nodes.hard_break?'\n':'')}
+export function documentPayload(doc){doc.check();return {versao:1,conteudo:doc.toJSON()}}
+export function minutaRevision(minuta){return JSON.stringify([minuta?.revisao??null,minuta?.atualizadoEm??null,minuta?.status??null,minuta?.texto??null,minuta?.documento??null])}
+export function setFormattingMark(type,attrs){return (state,dispatch)=>{
+  const {from,to,empty}=state.selection
+  const mark=type.create(attrs)
+  if(dispatch){const tr=state.tr;if(empty){tr.removeStoredMark(type).addStoredMark(mark)}else{tr.removeMark(from,to,type).addMark(from,to,mark)}dispatch(tr.scrollIntoView())}
+  return true
+}}
+export function currentMark(state,type){const {from,to,empty,$from}=state.selection; if(empty)return type.isInSet(state.storedMarks||$from.marks());let found=null;state.doc.nodesBetween(from,to,node=>{if(!found&&node.isText)found=type.isInSet(node.marks)});return found}
+export function paragraphFormat(transform){return (state,dispatch)=>{
+  const {from,to}=state.selection,tr=state.tr
+  let found=false
+  state.doc.nodesBetween(from,to,(node,pos)=>{if(node.type===minutaSchema.nodes.paragraph){found=true;const next=transform(node.attrs);if(next)tr.setNodeMarkup(pos,undefined,next)}})
+  if(found&&dispatch&&tr.docChanged)dispatch(tr.scrollIntoView())
+  return found
+}}
+export function alignParagraph(align){return paragraphFormat(a=>({...a,align:safeAlign(align)}))}
+export function insideList(state){for(let i=state.selection.$from.depth;i>0;i--){const n=state.selection.$from.node(i);if(n.type===minutaSchema.nodes.bullet_list||n.type===minutaSchema.nodes.ordered_list)return n.type}return null}
+export function changeIndent(delta){return (state,dispatch)=>{
+  if(insideList(state)){const cmd=delta>0?sinkListItem:liftListItem;return cmd(minutaSchema.nodes.list_item)(state,dispatch)}
+  return paragraphFormat(a=>({...a,indent:Math.max(0,Math.min(8,a.indent+delta))}))(state,dispatch)
+}}
+export function toggleList(type){return (state,dispatch)=>{
+  const list=insideList(state)
+  if(list===type)return liftListItem(minutaSchema.nodes.list_item)(state,dispatch)
+  if(list){const {$from}=state.selection;for(let i=$from.depth;i>0;i--)if($from.node(i).type===list){if(dispatch)dispatch(state.tr.setNodeMarkup($from.before(i),type,type===minutaSchema.nodes.ordered_list?{order:1}:null).scrollIntoView());return true}}
+  return wrapInList(type)(state,dispatch)
+}}
+export function hardBreak(state,dispatch){if(!(state.selection instanceof TextSelection))return false;if(dispatch)dispatch(state.tr.replaceSelectionWith(minutaSchema.nodes.hard_break.create()).scrollIntoView());return true}

@@ -81,3 +81,24 @@ export async function setDoc(ref, data, options = {}) { await commit([[ref, data
 export async function addDoc(ref, data) { const target = doc(ref); await setDoc(target, data); return target }
 export async function deleteDoc(ref) { await commit([[ref, {}, false, true]]) }
 export function writeBatch() { const ops = []; return { set(ref, data, options = {}) { ops.push([ref, data, !!options.merge]); return this }, delete(ref) { ops.push([ref, {}, false, true]); return this }, async commit() { await commit(ops) } } }
+
+// Conditional existing-row operation: a single workspace read and revision-checked write.
+// Never recreates a deleted record. The callback checks ownership and document revision.
+export async function inspectExistingDoc(ref, inspect) {
+  const name=safeKey(ref.name),id=safeKey(ref.id)
+  const state=cloud?await cloud.read():null, data=state?state.data:read()
+  const row=Object.hasOwn(data[name]||{},id)?data[name][id]:null
+  if(!row)throw new Error('Registro não localizado ou acesso revogado.')
+  return inspect(clone(row),data,state?.levels)
+}
+export async function updateExistingDoc(ref, patchFor) {
+  const name=safeKey(ref.name),id=safeKey(ref.id)
+  const state=cloud?await cloud.read():null,data=state?state.data:read()
+  const row=Object.hasOwn(data[name]||{},id)?data[name][id]:null
+  if(!row)throw new Error('Registro não localizado ou acesso revogado.')
+  const patch=patchFor(clone(row),data,state?.levels)
+  apply(data,ref,patch,true)
+  if(state)await cloud.write(state,data);else write(data)
+  notify()
+  return clone(data[name][id])
+}

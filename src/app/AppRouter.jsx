@@ -1,3 +1,4 @@
+import { MinutaEditorPage } from '../pages/MinutaEditorPage'
 import { MinutasPage } from '../pages/MinutasPage'
 import { AutosPage } from '../pages/AutosPage'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
@@ -27,6 +28,7 @@ export function AppRouter() {
 
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<ProtectedRoute />}>
+        <Route path="minutas/:prazoId/editor" element={<MinutaEditorPage />} />
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="perfil" element={<PerfilPage />} />
