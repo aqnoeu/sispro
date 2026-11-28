@@ -31,3 +31,27 @@ test('lista persistida, texto simples e formato desconhecido rejeitado',()=>{
 test('ordem das propriedades JSONB não gera conflito falso',()=>{
  assert.equal(minutaRevision({documento:{versao:1,conteudo:{type:'doc',content:[]}},texto:'a'}),minutaRevision({texto:'a',documento:{conteudo:{content:[],type:'doc'},versao:1}}))
 })
+
+import {setMargin,setParagraphProperty,clearFormatting,insertTab} from '../src/utils/minutaDocument.mjs'
+import {rulerValue,rulerPosition,DEFAULT_MARGINS} from '../src/utils/minutaLayout.mjs'
+test('versão 1 mantém formatação e migra para 2 somente ao salvar',()=>{
+ const old={documento:{versao:1,conteudo:{type:'doc',content:[{type:'paragraph',attrs:{align:'right',indent:2},content:[{type:'text',text:'Antigo',marks:[{type:'strong'}]}]}]}}}
+ const doc=readMinutaDocument(old);assert.deepEqual(doc.attrs.margins,DEFAULT_MARGINS);assert.equal(doc.firstChild.attrs.indent,2);assert.equal(doc.firstChild.attrs.line,1.5);assert.equal(doc.firstChild.firstChild.marks[0].type.name,'strong')
+ assert.equal(documentPayload(doc).versao,2);assert.equal(old.documento.versao,1)
+})
+test('formatação avançada persiste, desfaz e valida limites',()=>{
+ let state=EditorState.create({doc:readMinutaDocument({texto:'Texto'}),plugins:[history()]});const dispatch=tr=>{state=state.apply(tr)}
+ assert.ok(setMargin('left',30)(state,dispatch));assert.equal(state.doc.attrs.margins.left,30);assert.ok(undo(state,dispatch));assert.equal(state.doc.attrs.margins.left,25);assert.ok(redo(state,dispatch))
+ for(const [key,val] of Object.entries({leftMm:12,rightMm:5,firstMm:15,line:2,before:6,after:12,tabMm:20,style:'heading1'}))assert.ok(setParagraphProperty(key,val)(state,dispatch))
+ assert.ok(insertTab(state,dispatch));assert.ok(plainText(state.doc).includes('\t'))
+ const copy=readMinutaDocument({documento:documentPayload(state.doc)});assert.ok(copy.eq(state.doc))
+ assert.equal(setMargin('top',100)(state,dispatch),false);assert.equal(setParagraphProperty('line','bad')(state,dispatch),false)
+ assert.ok(clearFormatting(state,dispatch));assert.equal(state.doc.firstChild.attrs.style,'normal');assert.equal(state.doc.attrs.margins.left,30);assert.ok(plainText(state.doc).includes('Texto'))
+ const bad=documentPayload(copy);bad.conteudo.content[0].attrs.tabMm='x';assert.throws(()=>readMinutaDocument({documento:bad}))
+})
+test('coordenadas de régua em milímetros, limites e recuo relativo',()=>{
+ const a={indent:2,leftMm:null,firstMm:0,rightMm:0};const m=DEFAULT_MARGINS
+ assert.equal(rulerValue('left',-2,m,a),10);assert.equal(rulerValue('right',170,m,a),40)
+ assert.equal(rulerValue('bottom',267,m,a),30);assert.equal(rulerValue('first',52.7,m,a),15)
+ assert.equal(rulerPosition('indent',12.7,m,a),37.7)
+})

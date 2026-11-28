@@ -29,7 +29,7 @@ test('Fazer, formato, salvar, reabrir, concluir e visualizar sem cumprir prazo',
  await editor.fill('Redação fictícia');await editor.press('Control+a');await page.getByRole('button',{name:'Negrito',exact:true}).click();
  await page.getByLabel('Fonte',{exact:true}).selectOption('Times New Roman');await page.getByLabel('Tamanho da fonte',{exact:true}).selectOption('14');
  await page.getByRole('button',{name:'Justificar',exact:true}).click();await page.getByRole('button',{name:'Salvar rascunho'}).click();
- await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.minuta.documento.versao).toBe(1);
+ await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(db.getData().prazos.a.minuta.documento.versao).toBe(2);
  await page.getByRole('button',{name:'Minutas',exact:true}).click();
  await page.locator('article.minutas-card').filter({hasText:'Contestação QA'}).getByRole('button',{name:'Continuar',exact:true}).click();
  await expect(editor.locator('strong')).toHaveText('Redação fictícia');await expect(editor.locator('p')).toHaveCSS('text-align','justify');await expect(editor.locator('span[style*="font-size"]')).toHaveCSS('font-size','18.6667px');
@@ -45,3 +45,25 @@ test('acesso direto de nível 1 somente leitura; registro indisponível bloquead
 });
 
 test('nível zero não abre editor',async({page})=>{await fixture(page,0);await login(page);await page.goto(origin+'/#/minutas/a/editor');await expect.poll(()=>new URL(page.url()).hash).toBe('#/');await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toHaveCount(0)});
+
+test('réguas, margens, recuos, tabulação e estilos persistem e limpeza mantém texto',async({page})=>{
+ const db=await fixture(page);await login(page);await openCard(page,'Manifestação legada QA','Continuar');
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.fill('Texto novo');await editor.press('End');await editor.press('Tab');await editor.press('End');await page.keyboard.type('final');
+ await page.getByLabel('Estilo de texto',{exact:true}).selectOption('heading1');await page.getByLabel('Espaçamento entre linhas',{exact:true}).selectOption('2');
+ await page.getByRole('button',{name:'Configurações de parágrafo'}).click();
+ await page.getByLabel('Primeira linha (cm)',{exact:true}).fill('1.5');await page.getByLabel('Primeira linha (cm)',{exact:true}).press('Enter');
+ await page.getByLabel('Espaçamento depois',{exact:true}).selectOption('12');
+ await page.getByLabel('Intervalo de tabulação',{exact:true}).selectOption('20');
+ await page.getByRole('button',{name:'Fechar configurações de formatação'}).click();
+ await page.getByRole('button',{name:'Configurar margens'}).click();
+ await page.getByLabel('Margem esquerda (cm)',{exact:true}).fill('3');await page.getByLabel('Margem esquerda (cm)',{exact:true}).press('Enter');
+ await page.getByRole('button',{name:'Fechar configurações de formatação'}).click();
+ const top=page.getByRole('slider',{name:'Margem superior',exact:true});await top.focus();await top.press('ArrowUp');await expect(top).toHaveAttribute('aria-valuenow','2.55');
+ const left=page.getByRole('slider',{name:'Recuo esquerdo',exact:true});await left.scrollIntoViewIfNeeded();const b=await left.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+19,b.y+b.height/2,{steps:5});await page.mouse.up();
+ await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();
+ const doc=db.getData().prazos.b.minuta.documento.conteudo;expect(doc.attrs.margins.left).toBe(30);expect(doc.attrs.margins.top).toBe(25.5);expect(doc.content[0].attrs.leftMm).toBeGreaterThan(0);expect(doc.content[0].attrs.firstMm).toBe(15);expect(doc.content[0].attrs.line).toBe(2);expect(doc.content[0].attrs.after).toBe(12);expect(doc.content[0].attrs.tabMm).toBe(20);expect(doc.content[0].attrs.style).toBe('heading1');expect(db.getData().prazos.b.minuta.texto).toContain('\t');
+ await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:'Manifestação legada QA'}).getByRole('button',{name:'Continuar'}).click();
+ await expect(editor.locator('p')).toHaveAttribute('data-format-style','heading1');await expect(editor.locator('p')).toHaveCSS('line-height','40px');await expect(editor).toHaveCSS('padding-left','113.386px');await expect(editor.locator('p')).toHaveCSS('text-indent','56.6929px');
+ await editor.press('Control+a');await page.getByRole('button',{name:'Limpar formatação'}).click();await expect(editor.locator('p')).toHaveAttribute('data-format-style','normal');await expect(editor).toContainText('Texto novo');
+ await page.getByRole('button',{name:'Desfazer',exact:true}).click();await expect(editor.locator('p')).toHaveAttribute('data-format-style','heading1');
+});

@@ -1,6 +1,7 @@
 
 import { Schema } from 'prosemirror-model'
 import { TextSelection } from 'prosemirror-state'
+import { DEFAULT_MARGINS,PARAGRAPH_STYLES,isMargins,isLeft,isRight,isFirst,isSpace,isLine,isTab,isStyle,leftMm,clamp } from './minutaLayout.mjs'
 import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list'
 export const FONTS=['Arial','Times New Roman','Calibri','Georgia','Verdana','Courier New']
 export const SIZES=[8,9,10,11,12,13,14,16,18,20,22,24,28,32,36,48,72]
@@ -11,11 +12,34 @@ const safeFont=value=>FONTS.includes(value)?value:'Arial'
 const safeSize=value=>SIZES.includes(value)?value:12
 const safeAlign=value=>ALIGN.includes(value)?value:'left'
 const safeIndent=value=>Number.isInteger(value)&&value>=0&&value<=8?value:0
-const attrs={align:{default:'left',validate:oneOf(ALIGN)},indent:{default:0,validate:validate(v=>Number.isInteger(v)&&v>=0&&v<=8)}}
+const attrs={align:{default:'left',validate:oneOf(ALIGN)},indent:{default:0,validate:validate(v=>Number.isInteger(v)&&v>=0&&v<=8)},
+  leftMm:{default:null,validate:validate(isLeft)},rightMm:{default:0,validate:validate(isRight)},firstMm:{default:0,validate:validate(isFirst)},
+  line:{default:1.5,validate:validate(isLine)},before:{default:null,validate:validate(isSpace)},after:{default:null,validate:validate(isSpace)},tabMm:{default:12.5,validate:validate(isTab)},style:{default:'normal',validate:validate(isStyle)}}
+export const DEFAULT_PARAGRAPH=Object.freeze(Object.fromEntries(Object.entries(attrs).map(([key,value])=>[key,value.default])))
+function safeParagraph(el){
+ const raw={align:safeAlign(el.style.textAlign),indent:safeIndent(Number(el.getAttribute('data-indent')))}
+ const keys={leftMm:isLeft,rightMm:isRight,firstMm:isFirst,line:isLine,before:isSpace,after:isSpace,tabMm:isTab,style:isStyle}
+ for(const [key,valid] of Object.entries(keys)){
+  const value=el.getAttribute('data-format-'+key.toLowerCase())
+  if(value===null)continue
+  const parsed=key==='style'?value:value==='null'?null:Number(value)
+  if(valid(parsed))raw[key]=parsed
+ }
+ return raw
+}
+function paragraphDOM(node){
+ const a=node.attrs
+ const style=['text-align:'+safeAlign(a.align),'margin-left:'+leftMm(a)+'mm','margin-right:'+a.rightMm+'mm','text-indent:'+a.firstMm+'mm','line-height:'+a.line,'tab-size:'+a.tabMm+'mm']
+ if(a.before!==null)style.push('margin-top:'+a.before+'pt')
+ if(a.after!==null)style.push('margin-bottom:'+a.after+'pt')
+ const data={'data-indent':safeIndent(a.indent),'class':'minuta-paragraph--'+a.style,'style':style.join(';')}
+ for(const key of ['leftMm','rightMm','firstMm','line','before','after','tabMm','style'])data['data-format-'+key.toLowerCase()]=String(a[key])
+ return ['p',data,0]
+}
 export const minutaSchema=new Schema({
   nodes:{
-    doc:{content:'block+'},
-    paragraph:{group:'block',content:'inline*',attrs,parseDOM:[{tag:'p',getAttrs:el=>({align:safeAlign(el.style.textAlign),indent:safeIndent(Number(el.getAttribute('data-indent')))})},{tag:'div',getAttrs:()=>({align:'left',indent:0})}],toDOM:node=>['p',{'data-indent':safeIndent(node.attrs.indent),style:'text-align:'+safeAlign(node.attrs.align)+';margin-left:'+(safeIndent(node.attrs.indent)*24)+'px'},0]},
+    doc:{content:'block+',attrs:{margins:{default:DEFAULT_MARGINS,validate:validate(isMargins)}}},
+    paragraph:{group:'block',content:'inline*',attrs,parseDOM:[{tag:'p',getAttrs:safeParagraph},{tag:'div',getAttrs:()=>({align:'left',indent:0})}],toDOM:paragraphDOM},
     text:{group:'inline'},
     hard_break:{inline:true,group:'inline',selectable:false,parseDOM:[{tag:'br'}],toDOM:()=>['br']},
     bullet_list:{group:'block',content:'list_item+',parseDOM:[{tag:'ul'}],toDOM:()=>['ul',0]},
@@ -32,7 +56,7 @@ export const minutaSchema=new Schema({
 })
 export function readMinutaDocument(minuta){
   if(minuta?.documento!=null){
-    if(minuta.documento.versao!==1)throw Error('Formato de minuta não suportado. O documento original foi preservado.')
+    if(![1,2].includes(minuta.documento.versao))throw Error('Formato de minuta não suportado. O documento original foi preservado.')
     try{const doc=minutaSchema.nodeFromJSON(minuta.documento.conteudo);if(doc.type!==minutaSchema.nodes.doc)throw Error();doc.check();return doc}catch{throw Error('Documento estruturado inválido. O original foi preservado.')}
   }
   return minutaSchema.node('doc',null,String(minuta?.texto??'').split(/\r\n|\r|\n/).map(line=>minutaSchema.node('paragraph',null,line?minutaSchema.text(line):null)))
@@ -43,7 +67,7 @@ export function plainText(doc){
   const children=[];doc.forEach(child=>children.push(plainText(child)))
   return children.join(doc.isTextblock?'':'\n')
 }
-export function documentPayload(doc){doc.check();return {versao:1,conteudo:doc.toJSON()}}
+export function documentPayload(doc){doc.check();return {versao:2,conteudo:doc.toJSON()}}
 function canonical(value){
   if(Array.isArray(value))return value.map(canonical)
   if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])]))
@@ -68,7 +92,7 @@ export function alignParagraph(align){return paragraphFormat(a=>({...a,align:saf
 export function insideList(state){for(let i=state.selection.$from.depth;i>0;i--){const n=state.selection.$from.node(i);if(n.type===minutaSchema.nodes.bullet_list||n.type===minutaSchema.nodes.ordered_list)return n.type}return null}
 export function changeIndent(delta){return (state,dispatch)=>{
   if(insideList(state)){const cmd=delta>0?sinkListItem:liftListItem;return cmd(minutaSchema.nodes.list_item)(state,dispatch)}
-  return paragraphFormat(a=>({...a,indent:Math.max(0,Math.min(8,a.indent+delta))}))(state,dispatch)
+  return paragraphFormat(a=>a.leftMm===null?({...a,indent:Math.max(0,Math.min(8,a.indent+delta))}):({...a,leftMm:clamp(a.leftMm+delta*6.35,0,50.8)}))(state,dispatch)
 }}
 export function toggleList(type){return (state,dispatch)=>{
   const list=insideList(state)
@@ -77,3 +101,28 @@ export function toggleList(type){return (state,dispatch)=>{
   return wrapInList(type)(state,dispatch)
 }}
 export function hardBreak(state,dispatch){if(!(state.selection instanceof TextSelection))return false;if(dispatch)dispatch(state.tr.replaceSelectionWith(minutaSchema.nodes.hard_break.create()).scrollIntoView());return true}
+
+export function setMargin(side,value){return (state,dispatch)=>{
+ if(!Object.hasOwn(DEFAULT_MARGINS,side))return false
+ const next={...state.doc.attrs.margins,[side]:value}
+ if(!isMargins(next))return false
+ if(dispatch&&next[side]!==state.doc.attrs.margins[side])dispatch(state.tr.setDocAttribute('margins',next))
+ return true
+}}
+export function setParagraphProperty(key,value){
+ const valid={leftMm:isLeft,rightMm:isRight,firstMm:isFirst,line:isLine,before:isSpace,after:isSpace,tabMm:isTab,style:isStyle}[key]
+ return (state,dispatch)=>!!valid&&valid(value)&&paragraphFormat(a=>({...a,[key]:value}))(state,dispatch)
+}
+export function clearFormatting(state,dispatch){
+ const {from,to,empty}=state.selection,tr=state.tr
+ if(empty)tr.setStoredMarks([]);else tr.removeMark(from,to)
+ state.doc.nodesBetween(from,to,(node,pos)=>{if(node.type===minutaSchema.nodes.paragraph)tr.setNodeMarkup(pos,undefined,DEFAULT_PARAGRAPH)})
+ if(dispatch)dispatch(tr.scrollIntoView())
+ return true
+}
+export function insertTab(state,dispatch){
+ if(insideList(state))return sinkListItem(minutaSchema.nodes.list_item)(state,dispatch)
+ if(!(state.selection instanceof TextSelection))return false
+ if(dispatch)dispatch(state.tr.insertText('\t').scrollIntoView())
+ return true
+}

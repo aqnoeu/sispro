@@ -7,7 +7,9 @@ import {EditorView} from 'prosemirror-view'
 import {baseKeymap,toggleMark,chainCommands} from 'prosemirror-commands'
 import {keymap} from 'prosemirror-keymap'
 import {history,undo,redo} from 'prosemirror-history'
-import {splitListItem} from 'prosemirror-schema-list'
+import {splitListItem,liftListItem} from 'prosemirror-schema-list'
+import {MinutaRulers,ParagraphTools} from '../components/editor/MinutaLayoutTools'
+import {DEFAULT_PARAGRAPH,setMargin,setParagraphProperty,clearFormatting,insertTab} from '../utils/minutaDocument.mjs'
 import {useAuth} from '../contexts/useAuth'
 import {canAccess,canOpenRoute} from '../utils/mechanicAccess.js'
 import {formatDateLabel} from '../utils/dates'
@@ -36,6 +38,7 @@ function toolbarState(state){
   const marks=schema.marks
   return {font:currentMark(state,marks.font)?.attrs.family||'Arial',size:currentMark(state,marks.size)?.attrs.pt||12,
     bold:!!currentMark(state,marks.strong),italic:!!currentMark(state,marks.em),underline:!!currentMark(state,marks.underline),
+    paragraph:state.selection.$from.parent.type===schema.nodes.paragraph?state.selection.$from.parent.attrs:DEFAULT_PARAGRAPH,margins:state.doc.attrs.margins,
     align:state.selection.$from.parent.attrs.align||'left',list:insideList(state)?.name||'',undo:undo(state),redo:redo(state),
     outdent:changeIndent(-1)(state),indent:changeIndent(1)(state)}
 }
@@ -47,7 +50,7 @@ function EditorWorkspace({id,user,loaded}){
   const locked=useRef(disabled);locked.current=disabled
   const canWriteRef=useRef(!readOnly);canWriteRef.current=!readOnly
   useEffect(()=>{
-    const state=EditorState.create({doc:loaded.document,plugins:[history(),keymap({'Mod-z':undo,'Mod-y':redo,'Shift-Mod-z':redo,'Mod-b':toggleMark(schema.marks.strong),'Mod-i':toggleMark(schema.marks.em),'Mod-u':toggleMark(schema.marks.underline),'Enter':chainCommands(splitListItem(schema.nodes.list_item),baseKeymap.Enter),'Shift-Enter':hardBreak}),keymap(baseKeymap)]})
+    const state=EditorState.create({doc:loaded.document,plugins:[history(),keymap({'Mod-z':undo,'Mod-y':redo,'Shift-Mod-z':redo,'Mod-b':toggleMark(schema.marks.strong),'Mod-i':toggleMark(schema.marks.em),'Mod-u':toggleMark(schema.marks.underline),'Enter':chainCommands(splitListItem(schema.nodes.list_item),baseKeymap.Enter),'Shift-Enter':hardBreak,'Tab':insertTab,'Shift-Tab':liftListItem(schema.nodes.list_item)}),keymap(baseKeymap)]})
     const view=new EditorView(mount.current,{state,editable:()=>!locked.current,attributes:{role:'textbox','aria-label':'Texto da minuta','aria-multiline':'true',spellcheck:'true',lang:'pt-BR'},dispatchTransaction(tr){
       if(tr.docChanged&&locked.current)return
       const next=view.state.apply(tr);view.updateState(next)
@@ -93,6 +96,9 @@ function EditorWorkspace({id,user,loaded}){
   })
   const status=busy?'Salvando…':error?'Não salvo':dirty?'Alterações não salvas':saved?.status==='concluida'?'Minuta concluída':saved?'Rascunho salvo':'Minuta nova'
   const tool=(Icon,label,command,active,available=true)=><button type="button" title={label} aria-label={label} aria-pressed={active==null?undefined:active} disabled={disabled||!toolbar||!available} onMouseDown={e=>e.preventDefault()} onClick={()=>run(command)}><Icon size={18} strokeWidth={1.8}/></button>
+  const margins=toolbar?.margins||loaded.document.attrs.margins
+  const paragraph=toolbar?.paragraph||DEFAULT_PARAGRAPH
+  const change=(kind,value)=>run(['left','right','top','bottom'].includes(kind)?setMargin(kind,value):setParagraphProperty({indent:'leftMm',first:'firstMm',rightIndent:'rightMm'}[kind],value))
   return <main className="minuta-editor-screen">
     <header className="minuta-editor-brand"><img src={import.meta.env.BASE_URL+'logo-branca.svg'} alt=""/><strong>Sistema Procuradorias</strong><span>Editor de minutas</span></header>
     <section className="minuta-editor-top">
@@ -107,8 +113,9 @@ function EditorWorkspace({id,user,loaded}){
       <div className="minuta-tool-group">{tool(Bold,'Negrito',toggleMark(schema.marks.strong),toolbar?.bold)}{tool(Italic,'Itálico',toggleMark(schema.marks.em),toolbar?.italic)}{tool(Underline,'Sublinhado',toggleMark(schema.marks.underline),toolbar?.underline)}</div>
       <div className="minuta-tool-group">{tool(AlignLeft,'Alinhar à esquerda',alignParagraph('left'),toolbar?.align==='left')}{tool(AlignCenter,'Centralizar',alignParagraph('center'),toolbar?.align==='center')}{tool(AlignRight,'Alinhar à direita',alignParagraph('right'),toolbar?.align==='right')}{tool(AlignJustify,'Justificar',alignParagraph('justify'),toolbar?.align==='justify')}</div>
       <div className="minuta-tool-group">{tool(List,'Lista com marcadores',toggleList(schema.nodes.bullet_list),toolbar?.list==='bullet_list')}{tool(ListOrdered,'Lista numerada',toggleList(schema.nodes.ordered_list),toolbar?.list==='ordered_list')}{tool(IndentDecrease,'Diminuir recuo',changeIndent(-1),null,toolbar?.outdent)}{tool(IndentIncrease,'Aumentar recuo',changeIndent(1),null,toolbar?.indent)}</div>
+      <ParagraphTools disabled={disabled||!toolbar} paragraph={paragraph} margins={margins} run={run} />
     </div></section>
-    <div className="minuta-editor-scroll"><div className="minuta-paper" ref={mount}/></div>
+    <div className="minuta-editor-scroll"><div className="minuta-sheet-layout" style={{'--margin-top':margins.top+'mm','--margin-right':margins.right+'mm','--margin-bottom':margins.bottom+'mm','--margin-left':margins.left+'mm'}}><MinutaRulers margins={margins} paragraph={paragraph} disabled={disabled||!toolbar} change={change}/><div className="minuta-paper" ref={mount}/></div></div>
     <footer className="minuta-editor-footer"><span>{words} {words===1?'palavra':'palavras'}</span><span>Área A4 de referência · Sem paginação</span><span>Português (Brasil)</span></footer>
   </main>
 }
