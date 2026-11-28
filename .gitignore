@@ -7,3 +7,5 @@ release/
 *.pem
 *.key
 sipro-data.json*
+/src/data/stj-generated/
+/src/data/stj-generated-tmp/

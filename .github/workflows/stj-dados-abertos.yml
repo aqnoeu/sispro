@@ -1,0 +1,24 @@
+name: STJ — dados abertos e compilação
+on:
+  push:
+    branches: [feature/stj-dados-abertos]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build -- --mode web
+      - name: Validar índice no bundle
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const groups=['primeira-secao','primeira-turma','segunda-turma']; for(const group of groups){const rows=JSON.parse(fs.readFileSync('src/data/stj-generated/'+group+'.json'));assert(rows.length>0); console.log(group,rows.length)}"
+          du -sh dist

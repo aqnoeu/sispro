@@ -48,7 +48,7 @@ export function JurisprudenciaCadastroPage() {
   const editingTipo = searchParams.get('tipo') || 'precedente'
   const editingId = searchParams.get('id') || ''
   const imported = useLocation().state?.tjesDraft
-  const draft = mode === 'novo' && editingTipo === 'precedente' && imported?.fonteExterna === 'TJES' ? imported : null
+  const draft = mode === 'novo' && editingTipo === 'precedente' && ['TJES','STJ'].includes(imported?.fonteExterna) ? imported : null
   const [tipo, setTipo] = useState(editingTipo)
   const [textoBruto, setTextoBruto] = useState(draft?.textoBruto || '')
   const [link, setLink] = useState(draft?.link || '')
@@ -265,7 +265,7 @@ export function JurisprudenciaCadastroPage() {
           </div>
         </div>
 
-        {draft&&<p>Importado do portal público TJES. Revise os campos e o conteúdo antes de salvar no acervo autorizado. O link abre o portal, não uma decisão individual.</p>}
+        {draft&&<p>Importado da fonte oficial {draft.fonteExterna}. Revise os campos e o conteúdo antes de salvar no acervo autorizado. O link indica a fonte, não necessariamente uma decisão individual.</p>}
         <form className="record-form" onSubmit={handleSubmit}>
           <div className="jurisprudencia-type-selector">
             {tipos.map((item) => (

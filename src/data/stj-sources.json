@@ -1,0 +1,36 @@
+{
+  "dates": [
+    "20260831",
+    "20260930",
+    "20261031"
+  ],
+  "groups": {
+    "primeira-secao": {
+      "label": "Primeira Seção",
+      "package": "a96a175b-a54b-4bfd-82b8-fcd7cc0200bc",
+      "resources": [
+        "d3d08411-aeab-4e77-80c2-07b070a9a4f2",
+        "dea9d4ed-b6f5-4141-9abf-ec3497e2800d",
+        "dd578007-1001-4547-ad40-c72421cd662e"
+      ]
+    },
+    "primeira-turma": {
+      "label": "Primeira Turma",
+      "package": "a927747a-2fc9-46f7-be25-c3f12e7d560c",
+      "resources": [
+        "f3eeebe9-48ef-4879-a0bf-c2ee71386695",
+        "cd9c3296-bf5e-425a-ab05-318187ebbea7",
+        "3182ebb7-9b27-4cfb-9e44-a10a85308ee0"
+      ]
+    },
+    "segunda-turma": {
+      "label": "Segunda Turma",
+      "package": "f886403b-7b2f-4d54-b6f6-2e5b16e245ee",
+      "resources": [
+        "443ea709-06b3-4036-821a-b7250562b4ad",
+        "738c5323-7ded-43ad-a52f-1b010bb21301",
+        "18e2cd6d-2661-4bae-9049-3a6c10616835"
+      ]
+    }
+  }
+}

@@ -1,5 +1,8 @@
 # Roteiro — Sistema Procuradorias
 
+## Candidata 1.14.0 — STJ
+- Pesquisa integrada exclusivamente dos espelhos STJ (dados abertos CC BY). Recorte inicial: extrações 31/08, 30/09 e 31/10/2026, Primeira Seção e Primeira/Segunda Turmas. Downloads oficiais fixos na compilação, deduplicação por ID dentro do órgão, busca local sem enviar termos. Ementa e decisão do espelho, não inteiro teor; citações com fonte e revisão antes de salvar. STF, TJES, BNP: links oficiais; código TJES legado preservado, sem botão de consulta. Sem mudanças no banco, nas permissões ou no acervo. Teste real dos downloads e CI pendentes; não homologar nem publicar antes da verificação. Atualização mensal e expansão histórica pendentes; falha de download interrompe a compilação candidata.
+
 ## Implementado
 - 1.9.3: clique em prazo a fazer ou em elaboração no painel abre a listagem de Minutas, destaca o cartão correspondente e mantém os demais prazos visíveis; editor somente mediante ação explícita. Fluxo de protocolo preservado. Testes atualizados; CI e publicação a confirmar.
 - 1.9.2: painel operacional redesenhado; calendário e lista usam a mesma fonte individual de prazos, não duplicam a data-resumo do processo, excluem protocolados e suspensos; minutas pendentes abrem editor e peças feitas abrem comunicações dos autos. Removido modal de detalhes antigo do painel. Datas com vários itens preservadas, seleção diária e indicadores acessíveis. Registros legados sem prazo individual permanecem nos autos, sem migração. Testes e publicação a confirmar.
