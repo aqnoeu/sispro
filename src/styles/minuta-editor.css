@@ -77,3 +77,31 @@
 .minuta-page-navigation label{display:flex;align-items:center;gap:4px;margin-left:8px}
 .minuta-page-navigation select{background:white;color:#16324f;border:1px solid #dce8ef;border-radius:4px;padding:4px}
 @media(max-width:720px){.minuta-paged-layout{margin:0}.minuta-page-navigation button{min-width:36px;min-height:36px}.minuta-page-toolbar input:not([type=checkbox]){height:44px}}
+
+.minuta-insert-toolbar .minuta-insert-command{width:auto;white-space:nowrap;padding:0 8px;font-size:.82rem;gap:5px}
+.minuta-insert-toolbar button[aria-expanded=true]{background:#ddf2fc;color:#006b9a}
+.minuta-insert-panel{display:grid;gap:9px}
+.minuta-insert-panel>label{display:grid;gap:4px;font-size:.8rem}
+.minuta-insert-panel input,.minuta-insert-panel textarea{width:100%;min-width:0;border:1px solid #cddce6;border-radius:5px;background:white;color:#16324f;padding:7px;box-sizing:border-box}
+.minuta-insert-panel small{font-size:.76rem;color:#53647b}
+.minuta-insert-panel button.minuta-insert-apply{width:100%;min-height:40px;padding:6px;font-size:.83rem}
+.minuta-insert-panel button.primary-button{background:#006b9a;color:white}
+.minuta-insert-panel .minuta-image-preview{max-width:100%;max-height:110px;object-fit:contain}
+.minuta-symbol-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.minuta-symbol-grid button{width:100%;border:1px solid #dce8ef;font-size:18px}
+.minuta-paged-layout .minuta-paper .ProseMirror{padding-bottom:calc(var(--margin-bottom) + var(--notes-reserve,0mm))}
+.minuta-paged-layout .ProseMirror table{border-collapse:collapse;table-layout:fixed;width:100%;margin:.4em 0;break-inside:auto;font-size:inherit}
+.minuta-paged-layout .ProseMirror tr{break-inside:avoid}
+.minuta-paged-layout .ProseMirror td,.minuta-paged-layout .ProseMirror th{border:1px solid #8496a3;padding:5px;vertical-align:top;position:relative;overflow-wrap:anywhere;min-width:0}
+.minuta-paged-layout .ProseMirror th{background:#edf2f5;font-weight:600}
+.minuta-paged-layout .ProseMirror td p,.minuta-paged-layout .ProseMirror th p{margin:0!important}
+.minuta-paged-layout .ProseMirror .selectedCell{background:#ddf2fc}
+.minuta-paged-layout .ProseMirror img[data-minuta-image]{max-width:100%;max-height:55mm;width:auto;height:auto;object-fit:contain;vertical-align:middle;break-inside:avoid}
+.minuta-paged-layout .ProseMirror .ProseMirror-selectednode{outline:2px solid #0098d6}
+.minuta-paged-layout .ProseMirror a{color:#006b9a;text-decoration:underline;overflow-wrap:anywhere}
+.minuta-paged-layout .ProseMirror cite{font-style:normal}
+.minuta-paged-layout .ProseMirror sup[data-minuta-note]{font-size:0;vertical-align:super;color:#006b9a;cursor:pointer;white-space:nowrap}
+.minuta-paged-layout .ProseMirror sup[data-note-number]::before{content:attr(data-note-number);font-size:8pt;line-height:1}
+.minuta-page-notes{position:absolute;left:var(--margin-left);right:var(--margin-right);bottom:var(--margin-bottom);height:var(--notes-reserve);box-sizing:border-box;border-top:1px solid #8496a3;padding-top:2mm;font:8.5pt/1.2 Arial,sans-serif;color:#222;overflow:auto;overflow-wrap:anywhere;pointer-events:auto}
+.minuta-page-notes>div{margin:0 0 1mm}
+.minuta-page-notes sup{font-size:7pt}

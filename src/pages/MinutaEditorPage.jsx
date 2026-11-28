@@ -3,6 +3,9 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Navigate,useNavigate,useParams} from 'react-router-dom'
 import {ArrowLeft,AlignLeft,AlignCenter,AlignRight,AlignJustify,Bold,Italic,Underline,List,ListOrdered,IndentDecrease,IndentIncrease,Undo2,Redo2,Save,CheckCircle2} from 'lucide-react'
 import {EditorState} from 'prosemirror-state'
+import {tableEditing} from 'prosemirror-tables'
+import {InsertTools} from '../components/editor/MinutaInsertTools'
+import {insertionPlugin,selectedElement,tableInfo,nextCell,previousCell,collectPageNotes} from '../utils/minutaInsert.mjs'
 import {EditorView} from 'prosemirror-view'
 import {baseKeymap,toggleMark,chainCommands} from 'prosemirror-commands'
 import {keymap} from 'prosemirror-keymap'
@@ -40,6 +43,7 @@ function toolbarState(state){
   const marks=schema.marks
   return {font:currentMark(state,marks.font)?.attrs.family||'Arial',size:currentMark(state,marks.size)?.attrs.pt||12,
     bold:!!currentMark(state,marks.strong),italic:!!currentMark(state,marks.em),underline:!!currentMark(state,marks.underline),
+    element:selectedElement(state),table:tableInfo(state),selectionEmpty:state.selection.empty,hasNotes:(()=>{let found=false;state.doc.descendants(n=>{if(n.type.name==='footnote')found=true});return found})(),
     paragraph:state.selection.$from.parent.type===schema.nodes.paragraph?state.selection.$from.parent.attrs:DEFAULT_PARAGRAPH,margins:state.doc.attrs.margins,page:state.doc.attrs.page,canBreak:insertPageBreak(state),canRemoveBreak:removePageBreak(state),
     align:state.selection.$from.parent.attrs.align||'left',list:insideList(state)?.name||'',undo:undo(state),redo:redo(state),
     outdent:changeIndent(-1)(state),indent:changeIndent(1)(state)}
@@ -49,12 +53,14 @@ function EditorWorkspace({id,user,loaded}){
   const [saved,setSaved]=useState(loaded.prazo.minuta),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[toolbar,setToolbar]=useState(null),[words,setWords]=useState(plainText(loaded.document).trim().split(/\s+/).filter(Boolean).length)
   const [tab,setTab]=useState('Texto'),[zoom,setZoom]=useState(100),[pageCount,setPageCount]=useState(1),[activePage,setActivePage]=useState(1)
   const scroller=useRef(null),sheet=useRef(null)
+  const [notes,setNotes]=useState([]),[noteOverflow,setNoteOverflow]=useState(false)
+  const noteOverflowRef=useRef(false)
   const readOnly=!loaded.canWrite||!canAccess(user,'prazos',2)||saved?.status==='concluida'
   const disabled=readOnly||busy
   const locked=useRef(disabled);locked.current=disabled
   const canWriteRef=useRef(!readOnly);canWriteRef.current=!readOnly
   useEffect(()=>{
-    const state=EditorState.create({doc:loaded.document,plugins:[history(),keymap({'Mod-z':undo,'Mod-y':redo,'Shift-Mod-z':redo,'Mod-b':toggleMark(schema.marks.strong),'Mod-i':toggleMark(schema.marks.em),'Mod-u':toggleMark(schema.marks.underline),'Enter':chainCommands(splitListItem(schema.nodes.list_item),splitMinutaParagraph,baseKeymap.Enter),'Shift-Enter':hardBreak,'Tab':insertTab,'Shift-Tab':liftListItem(schema.nodes.list_item),'Mod-Enter':insertPageBreak}),keymap(baseKeymap)]})
+    const state=EditorState.create({doc:loaded.document,plugins:[history(),keymap({'Mod-z':undo,'Mod-y':redo,'Shift-Mod-z':redo,'Mod-b':toggleMark(schema.marks.strong),'Mod-i':toggleMark(schema.marks.em),'Mod-u':toggleMark(schema.marks.underline),'Enter':chainCommands(splitListItem(schema.nodes.list_item),splitMinutaParagraph,baseKeymap.Enter),'Shift-Enter':hardBreak,'Tab':chainCommands(nextCell,insertTab),'Shift-Tab':chainCommands(previousCell,liftListItem(schema.nodes.list_item)),'Mod-Enter':insertPageBreak}),keymap(baseKeymap),insertionPlugin(setError),tableEditing()]})
     const view=new EditorView(mount.current,{state,editable:()=>!locked.current,attributes:{role:'textbox','aria-label':'Texto da minuta','aria-multiline':'true',spellcheck:'true',lang:'pt-BR'},dispatchTransaction(tr){
       if(tr.docChanged&&locked.current)return
       const next=view.state.apply(tr);view.updateState(next)
@@ -80,10 +86,11 @@ function EditorWorkspace({id,user,loaded}){
     return()=>{globalThis.removeEventListener('beforeunload',unload);globalThis.removeEventListener('popstate',pop,true)}
   },[])
   function back(){if(busyRef.current)return;if(!dirtyRef.current||globalThis.confirm('Descartar as alterações não salvas da minuta?')){dirtyRef.current=false;navigate('/minutas')}}
-  function run(command,focus=true){const view=viewRef.current;if(!view||locked.current)return;command(view.state,view.dispatch,view);if(focus)view.focus();setToolbar(toolbarState(view.state))}
+  function run(command,focus=true){const view=viewRef.current;if(!view||locked.current)return false;try{const result=command(view.state,view.dispatch,view);if(focus)view.focus();setToolbar(toolbarState(view.state));return result}catch(e){setError(e.message||'Não foi possível inserir.');return false}}
   async function persist(complete){
     const view=viewRef.current
     if(!view||busyRef.current||!canWriteRef.current)return
+    if(complete&&noteOverflowRef.current){setError('Distribua as notas de rodapé entre páginas antes de concluir. O rascunho pode ser salvo.');return}
     if(complete&&!plainText(view.state.doc).trim()){setError('Escreva a minuta antes de concluir.');return}
     busyRef.current=true;locked.current=true;setBusy(true);setError('')
     const document=view.state.doc
@@ -108,13 +115,14 @@ function EditorWorkspace({id,user,loaded}){
     const editor=viewRef.current?.dom
     if(!editor)return
     let frame=0,live=true
-    function measure(){if(!live)return;const count=pageCountFromOverflow(editor.scrollWidth,editor.clientWidth);setPageCount(n=>n===count?n:count);setActivePage(n=>Math.min(n,count))}
+    function measure(){if(!live)return;const count=pageCountFromOverflow(editor.scrollWidth,editor.clientWidth);setPageCount(n=>n===count?n:count);setActivePage(n=>Math.min(n,count));const grouped=collectPageNotes(editor,count,PAGE_GAP,zoom);setNotes(old=>JSON.stringify(old)===JSON.stringify(grouped)?old:grouped)}
     function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(measure)}
     measure();schedule()
-    const observer=new ResizeObserver(schedule);observer.observe(editor)
+    const observer=new ResizeObserver(schedule);observer.observe(editor);editor.addEventListener('load',schedule,true)
     document.fonts?.ready.then(schedule)
-    return()=>{live=false;cancelAnimationFrame(frame);observer.disconnect()}
+    return()=>{live=false;cancelAnimationFrame(frame);observer.disconnect();editor.removeEventListener('load',schedule,true)}
   },[toolbar,zoom,dimensions.width,dimensions.height])
+  useLayoutEffect(()=>{const elements=sheet.current?.querySelectorAll('.minuta-page-notes')||[];const overflow=Array.from(elements).some(el=>el.scrollHeight>el.clientHeight+1);noteOverflowRef.current=overflow;setNoteOverflow(overflow)},[notes,zoom,dimensions.width,dimensions.height,margins,pageCount])
   function updatePage(){const editor=viewRef.current?.dom,scroll=scroller.current;if(!editor||!scroll)return;const viewport=scroll.getBoundingClientRect(),first=editor.getBoundingClientRect();const step=first.width+PAGE_GAP*zoom/100;setActivePage(Math.max(1,Math.min(pageCount,1+Math.round((viewport.left-first.left)/step))))}
   function jumpPage(n){const scroll=scroller.current,editor=viewRef.current?.dom;if(!scroll||!editor)return;const target=Math.max(1,Math.min(pageCount,n));const first=editor.getBoundingClientRect(),viewport=scroll.getBoundingClientRect();scroll.scrollLeft+=first.left-viewport.left-32+(target-1)*(first.width+PAGE_GAP*zoom/100);setActivePage(target)}
   const change=(kind,value)=>run(['left','right','top','bottom'].includes(kind)?setMargin(kind,value):setParagraphProperty({indent:'leftMm',first:'firstMm',rightIndent:'rightMm'}[kind],value))
@@ -126,15 +134,16 @@ function EditorWorkspace({id,user,loaded}){
       <div className="minuta-editor-save"><span role="status" className={error?'minuta-save-error':dirty?'minuta-save-dirty':''}>{status}</span>{!readOnly&&<><button className="secondary-button" type="button" disabled={busy} onClick={()=>persist(false)}><Save size={17}/> Salvar rascunho</button><button className="primary-button" type="button" disabled={busy||words===0} onClick={()=>persist(true)}><CheckCircle2 size={17}/> Concluir minuta</button></>}{readOnly&&<span>Somente leitura</span>}</div>
     </section>
     {error&&<div className="minuta-editor-error" role="alert">{error} {dirty?'Suas alterações continuam nesta tela.':''}</div>}
-    <section className="minuta-editor-controls"><div className="minuta-editor-tabs" role="group" aria-label="Abas do editor">{["Texto","Página"].map(name=><button type="button" key={name} aria-pressed={tab===name} onMouseDown={e=>e.preventDefault()} onClick={()=>setTab(name)}>{name}</button>)}</div><div hidden={tab!=="Texto"} className="minuta-toolbar" role="toolbar" aria-label="Formatação de texto">
+    <section className="minuta-editor-controls"><div className="minuta-editor-tabs" role="group" aria-label="Abas do editor">{["Texto","Inserir","Página"].map(name=><button type="button" key={name} aria-pressed={tab===name} onMouseDown={e=>e.preventDefault()} onClick={()=>setTab(name)}>{name}</button>)}</div><div hidden={tab!=="Texto"} className="minuta-toolbar" role="toolbar" aria-label="Formatação de texto">
       <div className="minuta-tool-group">{tool(Undo2,'Desfazer',undo,null,toolbar?.undo)}{tool(Redo2,'Refazer',redo,null,toolbar?.redo)}</div>
       <div className="minuta-tool-group"><select title="Fonte" aria-label="Fonte" value={toolbar?.font||'Arial'} disabled={disabled||!toolbar} onChange={e=>run(setFormattingMark(schema.marks.font,{family:e.target.value}))}>{FONTS.map(x=><option key={x}>{x}</option>)}</select><select title="Tamanho da fonte" aria-label="Tamanho da fonte" value={toolbar?.size||12} disabled={disabled||!toolbar} onChange={e=>run(setFormattingMark(schema.marks.size,{pt:Number(e.target.value)}))}>{SIZES.map(x=><option key={x} value={x}>{x}</option>)}</select></div>
       <div className="minuta-tool-group">{tool(Bold,'Negrito',toggleMark(schema.marks.strong),toolbar?.bold)}{tool(Italic,'Itálico',toggleMark(schema.marks.em),toolbar?.italic)}{tool(Underline,'Sublinhado',toggleMark(schema.marks.underline),toolbar?.underline)}</div>
       <div className="minuta-tool-group">{tool(AlignLeft,'Alinhar à esquerda',alignParagraph('left'),toolbar?.align==='left')}{tool(AlignCenter,'Centralizar',alignParagraph('center'),toolbar?.align==='center')}{tool(AlignRight,'Alinhar à direita',alignParagraph('right'),toolbar?.align==='right')}{tool(AlignJustify,'Justificar',alignParagraph('justify'),toolbar?.align==='justify')}</div>
       <div className="minuta-tool-group">{tool(List,'Lista com marcadores',toggleList(schema.nodes.bullet_list),toolbar?.list==='bullet_list')}{tool(ListOrdered,'Lista numerada',toggleList(schema.nodes.ordered_list),toolbar?.list==='ordered_list')}{tool(IndentDecrease,'Diminuir recuo',changeIndent(-1),null,toolbar?.outdent)}{tool(IndentIncrease,'Aumentar recuo',changeIndent(1),null,toolbar?.indent)}</div>
       <ParagraphTools disabled={disabled||!toolbar} paragraph={paragraph} margins={margins} run={run} />
-    </div>{tab==="Página"&&<PageTools page={page} run={run} disabled={disabled||!toolbar} canBreak={toolbar?.canBreak} canRemoveBreak={toolbar?.canRemoveBreak}/>}</section>
-    <div className="minuta-editor-scroll" ref={scroller} onScroll={updatePage}><div ref={sheet} className="minuta-sheet-layout minuta-paged-layout" style={{'--margin-top':margins.top+'mm','--margin-right':margins.right+'mm','--margin-bottom':margins.bottom+'mm','--margin-left':margins.left+'mm','--page-width':dimensions.width+'mm','--page-height':dimensions.height+'mm','--page-gap':PAGE_GAP+'px','--spread-width':'calc('+dimensions.width*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)',zoom:zoom/100}}><MinutaRulers dimensions={dimensions} margins={margins} paragraph={paragraph} disabled={disabled||!toolbar} change={change}/><PageFrames count={pageCount} page={page}/><div className="minuta-paper" ref={mount}/></div></div>
+    </div>{tab==="Inserir"&&<InsertTools disabled={disabled||!toolbar} toolbar={toolbar} run={run}/>}{tab==="Página"&&<PageTools page={page} run={run} disabled={disabled||!toolbar} canBreak={toolbar?.canBreak} canRemoveBreak={toolbar?.canRemoveBreak}/>}</section>
+    {noteOverflow&&<div className="minuta-editor-error" role="alert">Há notas além do espaço reservado de uma página. Distribua-as com quebras manuais ou ajuste as margens. O rascunho permanece salvável.</div>}
+    <div className="minuta-editor-scroll" ref={scroller} onScroll={updatePage}><div ref={sheet} className="minuta-sheet-layout minuta-paged-layout" style={{'--margin-top':margins.top+'mm','--margin-right':margins.right+'mm','--margin-bottom':margins.bottom+'mm','--margin-left':margins.left+'mm','--page-width':dimensions.width+'mm','--page-height':dimensions.height+'mm','--page-gap':PAGE_GAP+'px','--notes-reserve':toolbar?.hasNotes?'42mm':'0mm','--spread-width':'calc('+dimensions.width*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)',zoom:zoom/100}}><MinutaRulers dimensions={dimensions} margins={margins} paragraph={paragraph} disabled={disabled||!toolbar} change={change}/><PageFrames count={pageCount} page={page} notes={notes}/><div className="minuta-paper" ref={mount}/></div></div>
     <footer className="minuta-editor-footer"><span>{words} {words===1?'palavra':'palavras'}</span><PageNavigation count={pageCount} active={activePage} jump={jumpPage} zoom={zoom} setZoom={setZoom}/><span>Português (Brasil)</span></footer>
   </main>
 }
