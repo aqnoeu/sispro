@@ -20,6 +20,8 @@ import { useCollectionData } from '../services/local/useCollectionData'
 import { buildUserAccessContext, canAccessOwnedRow } from '../utils/accessScope'
 import { compareByDateDesc, formatDateLabel, formatDayMonth, toDateKey } from '../utils/dates'
 import { dateKey, dayInfo, prazoEncerrado } from '../utils/minutas.mjs'
+import { mergeProcessDeadlines, pendingDates } from '../utils/communications.mjs'
+import '../styles/communications.css'
 import {
   buildProcessoStats,
   filterProcessos,
@@ -114,34 +116,8 @@ export function ProcessosPage() {
     [processosCollection.rows, selectedProcessNumero],
   )
   const selectedProcessDemandas = useMemo(
-    () => {
-      const prazoRows = prazosCollection.rows
-        .filter((item) => (item.processo ?? item.numeroProcesso) === selectedProcessNumero)
-      const embeddedRows = Array.isArray(selectedProcess?.prazos)
-        ? selectedProcess.prazos.map((item) => ({
-            ...item,
-            documentId: '',
-            anexo: item.nomeDocumento ?? '',
-            anexoUrl: item.linkPeticao ?? '',
-          }))
-        : []
-      const mergedRows = [...prazoRows]
-
-      embeddedRows.forEach((embeddedItem) => {
-        const exists = prazoRows.some((prazoItem) =>
-          String(prazoItem.item ?? '') === String(embeddedItem.item ?? '') &&
-          String(prazoItem.vencimento ?? '') === String(embeddedItem.vencimento ?? '') &&
-          String(prazoItem.status ?? '') === String(embeddedItem.status ?? ''),
-        )
-
-        if (!exists) {
-          mergedRows.push(embeddedItem)
-        }
-      })
-
-      return mergedRows.sort((left, right) => compareByDateDesc(left.vencimento, right.vencimento))
-    },
-    [prazosCollection.rows, selectedProcess, selectedProcessNumero],
+    () => mergeProcessDeadlines(selectedProcess,prazosCollection.rows).sort((left,right)=>compareByDateDesc(left.vencimento,right.vencimento)),
+    [prazosCollection.rows, selectedProcess],
   )
 
   async function handleProcessSubmit(event) {
@@ -209,6 +185,9 @@ export function ProcessosPage() {
         id: item.id ?? item.documentId ?? `prazo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         documentId: item.documentId ?? '',
         item: item.item ?? 'Prazo processual',
+        comunicacaoDocumento:item.comunicacaoDocumento,
+        respostaDocumento:item.respostaDocumento,
+        protocoloManual:item.protocoloManual,
         vencimento: item.vencimento ?? '',
         status: item.status ?? 'Planejado',
         andamentoIntimacao: workflow(item),
@@ -382,10 +361,7 @@ export function ProcessosPage() {
           })),
       )
 
-      const nextPrimaryPrazo = normalizedPrazos
-        .map((item) => item.vencimento)
-        .filter(Boolean)
-        .sort((left, right) => compareByDateDesc(right, left))[0] ?? selectedProcess.prazo
+      const nextPrimaryPrazo = pendingDates(normalizedPrazos)[0]?.split('-').reverse().join('/') || ''
 
       await tx.update({
         collectionName: 'processos',
@@ -397,6 +373,10 @@ export function ProcessosPage() {
           prazo: nextPrimaryPrazo,
           prazos: normalizedPrazos.map((item) => ({
             id: item.id,
+            documentId:item.documentId||undefined,
+            comunicacaoDocumento:item.comunicacaoDocumento,
+            respostaDocumento:item.respostaDocumento,
+            protocoloManual:item.protocoloManual,
             item: item.item,
             vencimento: item.vencimento,
             status: item.status,
@@ -554,7 +534,7 @@ export function ProcessosPage() {
           </div></div>
         </header>
         <div className={'process-gallery__items process-gallery__items--'+view}>
-          {filteredProcessos.length ? filteredProcessos.map(processo=><ProcessCard key={processo.documentId??processo.id??processo.numero} row={processo} assignments={assignments} onOpen={()=>{setConfirmDelete(false);setDeleteFeedback('');setSelectedProcessNumero(processo.numero)}}/>) : <div className="empty-state process-gallery__empty">Nenhum processo encontrado para os filtros atuais.</div>}
+          {filteredProcessos.length ? filteredProcessos.map(processo=><ProcessCard key={processo.documentId??processo.id??processo.numero} row={processo} deadlines={canAccess(currentUser,'prazos')?mergeProcessDeadlines(processo,prazosCollection.rows):[]} showDeadlines={canAccess(currentUser,'prazos')} assignments={assignments} onOpen={()=>{setConfirmDelete(false);setDeleteFeedback('');setSelectedProcessNumero(processo.numero)}}/>) : <div className="empty-state process-gallery__empty">Nenhum processo encontrado para os filtros atuais.</div>}
         </div>
       </section>
 
@@ -618,12 +598,14 @@ export function ProcessosPage() {
   )
 }
 
-function ProcessCard({row,assignments,onOpen}) {
+function ProcessCard({row,deadlines,showDeadlines,assignments,onOpen}) {
+ const dates=pendingDates(deadlines)
+ if(!deadlines.length&&row.prazo&&dateKey(row.prazo))dates.push(dateKey(row.prazo))
  const to='/processos/'+encodeURIComponent(row.numero)+'/autos'
  return <article className="process-card">
   <div className="process-card__identity"><div className="process-card__heading"><Link className="process-card__number" to={to}><span className="process-card__folder"><FolderOpen size={19} aria-hidden="true"/></span><strong>{row.numero}</strong></Link><Link className="process-card__access" to={to} aria-label={'Acessar autos de '+row.numero}>Acessar autos <ArrowUpRight size={15} aria-hidden="true"/></Link></div><p>{row.parte||'Parte não informada'}</p><Labels row={row} assignments={assignments}/></div>
   <div className="process-card__meta"><span><Landmark size={16} aria-hidden="true"/><span><small>Órgão</small>{row.orgao||'Não informado'}</span></span><span><FileText size={16} aria-hidden="true"/><span><small>Última atuação</small>{row.nomeDocumento||'Primeiro protocolo'}</span></span></div>
-  <div className="process-card__footer"><span className="process-card__date" title={formatDateLabel(row.prazo)}><CalendarDays size={16} aria-hidden="true"/>{row.prazo?formatDayMonth(row.prazo):'Sem prazo'}</span>{row.andamentoAtual&&<StatusChip value={row.andamentoAtual}/>}<button type="button" className="process-card__details" onClick={onOpen}>Detalhes <ChevronRight size={16} aria-hidden="true"/></button></div>
+  <div className="process-card__footer">{showDeadlines&&<span className="process-card__dates" aria-label="Vencimentos pendentes"><CalendarDays size={15} aria-hidden="true"/>{dates.length?dates.map((date,index)=><span key={date+':'+index} title={date.split('-').reverse().join('/')}>{index>0?'· ':''}{date.split('-').reverse().slice(0,2).join('/')}</span>):'Sem prazo pendente'}</span>}{row.andamentoAtual&&<StatusChip value={row.andamentoAtual}/>}<button type="button" className="process-card__details" onClick={onOpen}>Detalhes <ChevronRight size={16} aria-hidden="true"/></button></div>
  </article>
 }
 
