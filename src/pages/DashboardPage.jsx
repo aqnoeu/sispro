@@ -1,4 +1,4 @@
-import { canOpenRoute, canAccess } from '../utils/mechanicAccess.js'
+import { canAccess } from '../utils/mechanicAccess.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { agenda, precedentes, processos, prazos, setores, usuarios } from '../data/mockData'
@@ -258,36 +258,6 @@ function ProcuradorDashboard({
           <span className="precedent-notice__cta">Abrir</span>
         </button>
       ) : null}
-
-      <section className="hero-panel">
-        <div className="hero-panel__content">
-          <span className="hero-panel__eyebrow">Ambiente jurídico setorial</span>
-          <h3>Organização de processos, prazos e compromissos com isolamento por setor e por procurador.</h3>
-          <p>
-            O acesso atual está autenticado para {currentUser?.displayName ?? 'o usuário ativo'}.
-            Processos, prazos e agenda permanecem vinculados ao setor
-            {` ${currentUser?.sectorName ?? 'autenticado'}`}, sem conexão com os demais ambientes.
-          </p>
-
-          <div className="hero-actions">
-            {canOpenRoute(currentUser,'/jurisprudencia')&&<Link className="hero-action hero-action--blue" to="/jurisprudencia">
-              Jurisprudência
-            </Link>}
-            {canOpenRoute(currentUser,'/jurisprudencia/cadastro')&&<Link className="hero-action hero-action--green" to="/jurisprudencia/cadastro">
-              Novo registro
-            </Link>}
-            {canOpenRoute(currentUser,'/agenda')&&<Link className="hero-action hero-action--gold" to="/agenda">
-              Agenda
-            </Link>}
-          </div>
-        </div>
-
-        <div className="hero-panel__aside">
-          <div className="hero-badge">{currentUser?.sectorSigla ?? 'SETOR'}</div>
-          <strong>Ambiente setorial</strong>
-          <p>{currentUser?.workspace ?? currentUser?.sectorName ?? 'Ambiente privado do procurador autenticado'}.</p>
-        </div>
-      </section>
 
       <section className="showcase-grid">
         <article className="schedule-card">

@@ -1,6 +1,7 @@
 # Roteiro — Sistema Procuradorias
 
 ## Implementado
+- 1.9.1: removido integralmente o banner introdutório do painel operacional compartilhado; prazos, reuniões, calendário, avisos e demais cartões preservados, sem espaço reservado ao banner. Administração e identidade visual inalteradas. Regressão visual adicionada; CI e publicação a confirmar.
 - 1.8.1: subperfil operacional do CEO na Procuradoria de Teste identificado como Procurador, sem menu administrativo ou rotas de usuários/setores/gabinetes. Painel operacional compartilhado com os demais usuários. Identificador técnico e workspace de teste preservados; sem migração de dados ou mudança das permissões globais do CEO. Níveis operacionais de homologação mantidos. Testes de sessão, rotas e navegador atualizados; CI, release e homologação real a confirmar.
 - 1.0.18: interface, perfis locais/demonstração, processos, prazos, etiquetas, cartões, detalhes e autos com PDFs locais. CI web e Windows aprovado, 10/10 testes.
 - 1.0.19: OAuth desktop, PKCE, callback loopback, drive.file, credenciais e tokens protegidos. CI web e Windows aprovado, 13/13 testes.
