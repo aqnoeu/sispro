@@ -3,9 +3,9 @@ const {test,expect}=require('@playwright/test');
 const origin=process.env.EDITOR_TEST_ORIGIN||'http://127.0.0.1:4173';
 const uid='00000000-0000-4000-8000-000000000001';
 const numero='0000001-00.2026.8.08.0011';
-async function fixture(page,level=2){
+async function fixture(page,level=2,jurisprudencia=0){
  let library=[],fail=false,revision=1,data={processos:{p:{numero,parte:'Parte fictícia',ownerUid:uid}},prazos:{a:{processo:numero,item:'Contestação QA',vencimento:'2026-12-10',status:'Planejado',ownerUid:uid},b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}};
- const levels={processos:level,prazos:level};
+ const levels={processos:level,prazos:level,jurisprudencia};
  await page.route('https://ntvxipvivhhjaebnnvcq.supabase.co/**',async route=>{
   const p=new URL(route.request().url()).pathname,method=route.request().method();
   const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET,POST,PATCH,PUT,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'};
@@ -182,4 +182,32 @@ test('Configurações: criar modelo independente, regras herdadas, aplicar padr�
  await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Aplicar padrão geral'}).click();await page.getByRole('button',{name:'Confirmar formatação'}).click()
  await expect(ed).toHaveText('Conteúdo jurídico fictício');await expect(ed.locator('p')).toHaveCSS('text-align','justify')
  await page.getByRole('button',{name:'Página',exact:true}).click();await expect(page.getByLabel('Papel da página')).toHaveValue('letter')
+});
+
+test('Pesquisa STJ abre ao lado do editor, não cresce a faixa e permanece entre abas',async({page})=>{
+ await page.setViewportSize({width:1600,height:900});await fixture(page,2,1);await login(page);await openCard(page,'Manifestação legada QA','Continuar');
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});
+ await page.getByRole('button',{name:'Modelos',exact:true}).click();
+ const controls=page.locator('.minuta-editor-controls'),scroll=page.locator('.minuta-editor-scroll');
+ const height=(await controls.boundingBox()).height;
+ const open=page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true});
+ await open.click();const sidebar=page.getByRole('complementary',{name:'Pesquisa de jurisprudência'});
+ await expect(sidebar).toBeVisible();await expect(open).toHaveAttribute('aria-expanded','true');
+ expect((await controls.boundingBox()).height).toBeCloseTo(height,0);
+ expect(await controls.locator('.form-panel').count()).toBe(0);
+ const left=await scroll.boundingBox(),right=await sidebar.boundingBox();
+ expect(right.x).toBeGreaterThanOrEqual(left.x+left.width-1);
+ expect(right.y).toBeCloseTo(left.y,0);
+ await sidebar.getByRole('searchbox').fill('saude');
+ await page.getByRole('button',{name:'Texto',exact:true}).click();
+ await expect(sidebar.getByRole('searchbox')).toHaveValue('saude');
+ await expect(editor).toHaveText('Texto antigo');
+ await page.setViewportSize({width:390,height:844});await expect(sidebar).toBeInViewport();
+ await sidebar.getByRole('button',{name:'Fechar pesquisa de jurisprudência'}).click();
+ await expect(sidebar).toHaveCount(0);await expect(editor).toBeVisible();
+});
+test('Sem acesso à jurisprudência, editor não oferece pesquisa',async({page})=>{
+ await fixture(page,2,0);await login(page);await openCard(page,'Manifestação legada QA','Continuar');
+ await page.getByRole('button',{name:'Modelos',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true})).toHaveCount(0);
 });
