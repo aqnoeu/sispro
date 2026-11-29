@@ -1,0 +1,36 @@
+name: Perfil profissional — SQL isolado
+on:
+  pull_request:
+    paths:
+      - 'docs/sql/professional-profile.sql'
+      - 'tests/sql/professional-*.sql'
+      - '.github/workflows/professional-profile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_fixture_password
+          POSTGRES_DB: sispro_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sispro_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Isolated schema, migration and regression
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in tests/sql/professional-fixture.sql docs/sql/professional-profile.sql tests/sql/professional-regression.sql; do
+            docker exec -i "$DB_CONTAINER" psql -U postgres -d sispro_test -v ON_ERROR_STOP=1 < "$file"
+          done
