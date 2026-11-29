@@ -86,7 +86,8 @@ export function PetitionSettings({user}){
  async function refresh(){setCatalog(await callLibrary(user,'list'))}
  useEffect(()=>{task(refresh)},[user.uid,user.profileMode])
  useEffect(()=>{function warn(e){if(dirty.current){e.preventDefault();e.returnValue=''}}window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[])
- const ctx=catalog?.context,entries=catalog?.entries||[],canWrite=ctx?.canWrite&&!busy
+ const [identityBusy,setIdentityBusy]=useState(false)
+ const ctx=catalog?.context,entries=catalog?.entries||[],canWrite=ctx?.canWrite&&!busy&&!identityBusy
  function start(entry,duplicate=false,kind='model',general=false){
   if(dirty.current&&!confirm('Descartar alterações do modelo?'))return
   const meta=entry?.kind==='model'?modelMeta(entry.payload):{general:false,rules:{},guidance:''}
@@ -108,7 +109,7 @@ export function PetitionSettings({user}){
   const virtual={kind:'model',scope:form.scope,title:form.title,payload:{petition:{general:false,rules:form.rules,guidance:form.guidance}}}
   effective=effectiveRules(parents,virtual).rules
  }catch(e){ruleError=e.message}
- async function save(){await task(async()=>{
+ async function save(){if(identityBusy)return;await task(async()=>{
   if(!form.title.trim())throw Error('Informe o nome do modelo.')
   if(form.scope!=='personal'&&(!ctx.canShare||!form.ack))throw Error('Revise o conteúdo e confirme o compartilhamento.')
   const latest=await callLibrary(user,'list')
@@ -143,7 +144,7 @@ export function PetitionSettings({user}){
  {form.kind==='model'?<>{!form.general&&<p>Este modelo usa as regras gerais automaticamente. Personalize apenas se precisar de uma exceção.</p>}{!form.general&&!advanced&&<button type="button" className="petition-back" onClick={()=>setAdvanced(true)}><Settings2 size={16}/> Personalizar regras deste modelo</button>}{(form.general||advanced)&&<nav className="settings-tabs" aria-label="Configuração do modelo">{(form.general?[['rules','Regras de formatação'],['opening','Estrutura inicial'],['identity','Identidade documental'],['guidance','Manual de redação'],['document','Documento-base (opcional)']]:[['document','Documento-base'],['rules','Regras de formatação'],['guidance','Manual de redação']]).map(([k,v])=><button type="button" className={section===k?'primary-button':'secondary-button'} key={k} onClick={()=>setSection(k)}>{v}</button>)}</nav>}
  <div hidden={section!=='document'}><div className="petition-filter"><button type="button" className="secondary-button" disabled={busy} onClick={()=>file.current.click()}><Upload size={17}/> Importar DOCX</button><input ref={file} hidden type="file" accept=".docx" aria-label="Importar documento-base" onChange={importFile}/></div>{warnings.map(w=><p key={w}>{w}</p>)}<ModelEditor initial={initial} onChange={d=>{setDoc(d);dirty.current=true}} rules={effective}/></div>
  {section==='rules'&&<><div className="petition-filter"><button type="button" className="secondary-button" onClick={()=>patch({rules:presetRules()})}>Carregar padrão PGM AMUR</button><button type="button" className="secondary-button" onClick={()=>patch({rules:{}})}>Restaurar regras herdadas</button></div><div className="petition-rules-workspace"><div className="petition-rule-groups">{ruleGroups.map(g=><details key={g.title} open={g.open}><summary>{g.title}</summary><RuleControls keys={g.keys} rules={form.rules} setRules={rules=>patch({rules})} shared={form.scope!=='personal'} upstream={inherited}/></details>)}</div><RulePreview rules={effective}/></div></>}
- {section==='identity'&&form.general&&<DocumentIdentityControls value={form.identity} upstream={inheritedIdentity} rules={effective} onChange={identity=>patch({identity})} disabled={busy}/>}
+ {section==='identity'&&form.general&&<DocumentIdentityControls value={form.identity} upstream={inheritedIdentity} rules={effective} onChange={identity=>patch({identity})} onBusy={setIdentityBusy} disabled={busy}/>}
  {section==='opening'&&form.general&&<PetitionOpeningControls value={form.opening} upstream={inheritedOpening} onChange={opening=>patch({opening})}/>}
  {section==='guidance'&&<><p>Orientações jurídicas para revisão humana; não geram jurisprudência nem alteram a redação automaticamente.</p><textarea aria-label="Manual de redação" rows={8} maxLength={12000} value={form.guidance} onChange={e=>patch({guidance:e.target.value})}/><button type="button" className="secondary-button" onClick={()=>patch({guidance:'Transcrever literalmente o dispositivo legal citado e os trechos relevantes dos autos. Identificar o dispositivo; nos autos, indicar ID e página quando disponíveis. Sinalizar supressões com […]. Revisar endereçamento, apresentação do Município e assinatura.'})}>Carregar orientações PGM AMUR</button></>}
  </>:<label>Conteúdo<textarea aria-label="Conteúdo do modelo" maxLength={form.kind==='header'?80:20000} rows={6} value={form.text} onChange={e=>patch({text:e.target.value})}/></label>}

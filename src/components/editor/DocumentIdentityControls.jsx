@@ -15,16 +15,17 @@ export function identityTextStyle(geometry,slot,index){
  if(!identityVisible(geometry,index))return undefined
  return {[slot==='header'?'top':'bottom']:(geometry.offset+geometry.height+1)+'mm',height:'5mm'}
 }
-export function DocumentIdentityControls({value={},upstream={},rules={},onChange,disabled=false}){
+export function DocumentIdentityControls({value={},upstream={},rules={},onChange,onBusy,disabled=false}){
  const [busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(0)
- const gate=useRef(false),viewport=useRef(null),[scale,setScale]=useState(.32)
+ const gate=useRef(false),alive=useRef(true),viewport=useRef(null),[scale,setScale]=useState(.32)
  const effective={...upstream,...value},margins=rules.margins?.enabled?rules.margins.value:DEFAULT_MARGINS
  const page={orientation:'portrait',paper:rules.paper?.enabled?rules.paper.value:'a4',header:'',footer:'',numbering:rules.numbering?.locked?!!rules.numbering.value:effective.numbering??(rules.numbering?.enabled?!!rules.numbering.value:false),identity:effective}
  const dim=pageDimensions(page.orientation,page.paper)
  useLayoutEffect(()=>{const el=viewport.current;if(!el)return;const resize=()=>setScale(el.clientWidth/(dim.width*96/25.4));resize();const observer=new ResizeObserver(resize);observer.observe(el);return()=>observer.disconnect()},[dim.width])
+ useLayoutEffect(()=>{alive.current=true;return()=>{alive.current=false;onBusy?.(false)}},[onBusy])
  function inherit(k){const next={...value};delete next[k];onChange(next)}
  function put(k,v){onChange({...value,[k]:v})}
- async function choose(k,e){const file=e.target.files?.[0];e.target.value='';if(!file||gate.current)return;gate.current=true;setBusy(k);setError('');try{const image=await encodeLocalImage(file,IDENTITY_IMAGE_LIMIT);put(k,{...image,widthMm:160,heightMm:18,offsetMm:5,align:'center',pages:'all'})}catch(e){setError(e.message||'Não foi possível preparar a imagem.')}finally{setBusy('');gate.current=false}}
+ async function choose(k,e){const file=e.target.files?.[0];e.target.value='';if(!file||gate.current)return;gate.current=true;onBusy?.(true);setBusy(k);setError('');try{const image=await encodeLocalImage(file,IDENTITY_IMAGE_LIMIT);if(alive.current)put(k,{...image,widthMm:160,heightMm:18,offsetMm:5,align:'center',pages:'all'})}catch(e){if(alive.current)setError(e.message||'Não foi possível preparar a imagem.')}finally{if(alive.current){setBusy('');onBusy?.(false)}gate.current=false}}
  const edit=(k,name,v)=>{const a=effective[k];if(a)put(k,{...a,[name]:v})}
  return <div className="identity-workspace"><div className="identity-controls">
  <p>Imagens privadas, incorporadas às novas minutas. Alterações não modificam documentos já salvos. O tamanho é limitado à margem disponível, preservando a proporção.</p>
