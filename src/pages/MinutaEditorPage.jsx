@@ -7,6 +7,7 @@ import {JurisprudenciaPesquisa} from '../components/ui/JurisprudenciaPesquisa'
 import {unresolvedVariables,insertJurisprudence,VARIABLES,resolveEntry,replaceModel} from '../utils/minutaLibrary.mjs'
 import {initialMinuta} from '../utils/minutaInitial.mjs'
 import {callLibrary} from '../services/local/minutaLibraryStore'
+import {professionalOperation} from '../services/local/database.js'
 import {MinutaQuickTools} from '../components/editor/MinutaQuickTools'
 import {MinutaLibraryTools} from '../components/editor/MinutaLibraryTools'
 import {MinutaFileTools} from '../components/editor/MinutaFileTools'
@@ -42,7 +43,10 @@ function MinutaLoader({id,user}){
     loadMinuta(id,user).then(async result=>{
       let document,initialWarning=''
       if(result.prazo.minuta==null&&result.canWrite){
-        try{document=initialMinuta(result,await callLibrary(user,'list'))}
+        try{
+          const [catalog,professional]=await Promise.all([callLibrary(user,'list'),professionalOperation(user,'read').catch(()=>null)])
+          document=initialMinuta(result,{...catalog,professional:professional?.profile})
+        }
         catch(e){document=initialMinuta(result);initialWarning='Não foi possível aplicar o padrão cadastrado. Estrutura básica aberta; confira as regras e os dados antes de salvar.'}
       }else document=readMinutaDocument(result.prazo.minuta)
       if(active)setLoaded({...result,document,initialWarning})
