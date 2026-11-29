@@ -3,8 +3,9 @@ import {Fragment} from 'prosemirror-model'
 import {minutaSchema as schema,readMinutaDocument,documentPayload,plainText} from './minutaDocument.mjs'
 import {closeHistory} from 'prosemirror-history'
 import {Selection,TextSelection} from 'prosemirror-state'
+import {openingFields} from './petitionOpening.mjs'
 import {representedEntity} from './minutaInitial.mjs'
-export const VARIABLES={ente_representado:'Ente representado',processo:'Número do processo',parte:'Parte',assunto:'Assunto',orgao:'Órgão judicial',peca:'Tipo da peça',vencimento:'Vencimento',instituicao:'Instituição',usuario:'Usuário',cargo:'Cargo'}
+export const VARIABLES={...openingFields,processo:'Número do processo',parte:'Parte',assunto:'Assunto',orgao:'Órgão judicial',peca:'Tipo da peça',vencimento:'Vencimento',instituicao:'Instituição',usuario:'Usuário',cargo:'Cargo'}
 const pattern=/\{\{([a-zA-Z_][a-zA-Z0-9_]*)\}\}/g
 const clean=v=>typeof v==='string'?v.trim():''
 export function libraryValues(loaded,context){

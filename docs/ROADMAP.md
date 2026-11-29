@@ -227,3 +227,18 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - Aplicar padrão geral e Pesquisar jurisprudência movidos para a aba Texto, somente ícones com title e aria-label. Pesquisa lateral com STJ, Acervo (precedentes salvos autorizados) e Meus cadastros (createdByUid exato). Reutiliza coleção precedentes e filtro de setor da página de jurisprudência, sem migração; busca local por termos, destaque, paginação, cópia e inserção justificada. Preserva parágrafos de registros manuais e normaliza quebras de STJ importado. Sem inventar metadados. Testes incluídos e aprovados no CI integrado.
 
 - Nova minuta: inicialização automática exclusivamente quando não existe registro de minuta e há permissão de edição. Endereçamento, processo, apresentação do ente representado, título e parte contrária/interessada, parágrafo livre. Regras gerais autorizadas aplicadas na abertura, respeitando desabilitações e bloqueios; fallback estrutural com aviso se catálogo indisponível. Campos ausentes permanecem variáveis editáveis e impedem conclusão até revisão. Não presume município a partir do nome genérico da procuradoria. Minutas existentes intactas, sem migração ou gravação automática. Corrigida fixture do acervo para setor web efetivo e teste de exclusão de outro setor. CI 46208966427 aprovado (123/123 unitários, 16/16 editor, 26/26 gerais e build); inclui estrutura inicial, variáveis pendentes, salvamento e reabertura sem duplicação, atalhos, pesquisa de acervo e filtro de autoria. PR 12 integrado no commit e7989b44004f05df757c13e231feaeb3c88fed47; Vercel READY em produção no domínio sispro-eight.vercel.app (dpl_2dazJaHp4gNmJBsnMAKD5M6sZCKk). CI pós-publicação 46209366720 e Windows 46209366731 em execução na última consulta. Homologação manual autenticada pendente.
+
+
+## Ciclo de peticionamento eletrônico — oito etapas
+1. Abertura jurídica automática e configurável (v1.16.0 candidata).
+2. Identidade documental: imagens privadas de cabeçalho/rodapé, herança, editor e exportação.
+3. Perfil profissional, credenciais e autorização individual.
+4. Cliente MNI SOAP, contratos oficiais, consulta e envio, sem protocolo real habilitado.
+5. PDF pesquisável e assinatura A1/A3 conforme contrato homologado.
+6. Tribunal Simulado isolado, SOAP, protocolo, recibos, falhas e duplicidade.
+7. Minutas: revisão, assinatura, envio, recibo, auditoria e encerramento após confirmação.
+8. Homologação TJES autorizada, segurança, desempenho, web/Windows e publicação controlada.
+- Carregamento sob demanda, preservar plano gratuito e dados existentes, sem IA obrigatória ou aplicativo intermediário. Protocolo real desabilitado até homologação expressa.
+
+### v1.16.0 — Etapa 1
+- Endereçamento formal para padrões reconhecidos de órgão, revisão quando ambíguo; identificação do ente por configuração autorizada ou dado explícito, sem inferência por comarca. Aberturas exatas por tipo, fundamento sugerido do CPC (Lei 13.105/2015, arts. 335, 1.009, 1.010 §1, 1.015, 1.019 II, 1.021, 1.022 e 1.023 §2; https://www2.camara.leg.br/legin/fed/lei/2015/lei-13105-16-marco-2015-780273-normaatualizada-pl.html), revisão de rito; nenhuma atribuição automática por aproximação. Estruturas editáveis em Padrão geral > Estrutura inicial, herança procuradoria/gabinete/pessoal, reutiliza payload privado existente. Campos pendentes com preenchimento assistido, preservação de documentos existentes e conclusão bloqueada enquanto faltam variáveis. Fonte de estilo: parâmetros e modelo PGM AMUR consultados; imagens na etapa 2. Sem migração, dependência externa adicional ou consulta de rede extra na abertura. CI e publicação pendentes.
