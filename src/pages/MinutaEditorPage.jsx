@@ -5,6 +5,9 @@ import {ArrowLeft,AlignLeft,AlignCenter,AlignRight,AlignJustify,Bold,Italic,Unde
 import {EditorState,Selection} from 'prosemirror-state'
 import {JurisprudenciaPesquisa} from '../components/ui/JurisprudenciaPesquisa'
 import {unresolvedVariables,insertJurisprudence} from '../utils/minutaLibrary.mjs'
+import {initialMinuta} from '../utils/minutaInitial.mjs'
+import {callLibrary} from '../services/local/minutaLibraryStore'
+import {MinutaQuickTools} from '../components/editor/MinutaQuickTools'
 import {MinutaLibraryTools} from '../components/editor/MinutaLibraryTools'
 import {MinutaFileTools} from '../components/editor/MinutaFileTools'
 import {tableEditing} from 'prosemirror-tables'
@@ -36,7 +39,14 @@ function MinutaLoader({id,user}){
   const [loaded,setLoaded]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0)
   useEffect(()=>{
     let active=true
-    loadMinuta(id,user).then(result=>{const document=readMinutaDocument(result.prazo.minuta);if(active)setLoaded({...result,document})}).catch(e=>{if(active)setError(e.message||'Não foi possível abrir a minuta.')})
+    loadMinuta(id,user).then(async result=>{
+      let document,initialWarning=''
+      if(result.prazo.minuta==null&&result.canWrite){
+        try{document=initialMinuta(result,await callLibrary(user,'list'))}
+        catch(e){document=initialMinuta(result);initialWarning='Não foi possível aplicar o padrão cadastrado. Estrutura básica aberta; confira as regras e os dados antes de salvar.'}
+      }else document=readMinutaDocument(result.prazo.minuta)
+      if(active)setLoaded({...result,document,initialWarning})
+    }).catch(e=>{if(active)setError(e.message||'Não foi possível abrir a minuta.')})
     return()=>{active=false}
   },[id,user.uid,user.profileMode,retry])
   if(!loaded)return <main className="minuta-editor-loading"><h1>Editor de minutas</h1><p role={error?'alert':'status'}>{error||'Carregando minuta…'}</p><button className="secondary-button" onClick={()=>historyBack()}>Voltar para Minutas</button>{error&&<button className="primary-button" onClick={()=>{setError('');setRetry(n=>n+1)}}>Tentar novamente</button>}</main>
@@ -141,6 +151,7 @@ function EditorWorkspace({id,user,loaded}){
       <div className="minuta-editor-identity"><h1>{loaded.prazo.item||'Minuta'}</h1><small>{loaded.prazo.processo??loaded.prazo.numeroProcesso} {loaded.prazo.vencimento?'· '+formatDateLabel(loaded.prazo.vencimento):''}</small></div>
       <div className="minuta-editor-save"><span role="status" className={error?'minuta-save-error':dirty?'minuta-save-dirty':''}>{status}</span>{!readOnly&&<><button className="secondary-button" type="button" disabled={busy} onClick={()=>persist(false)}><Save size={17}/> Salvar rascunho</button><button className="primary-button" type="button" disabled={busy||words===0} onClick={()=>persist(true)}><CheckCircle2 size={17}/> Concluir minuta</button></>}{readOnly&&<span>Somente leitura</span>}</div>
     </section>
+    {loaded.initialWarning&&<div className="minuta-editor-initial-warning" role="status">{loaded.initialWarning}</div>}
     {error&&<div className="minuta-editor-error" role="alert">{error} {dirty?'Suas alterações continuam nesta tela.':''}</div>}
     <section className="minuta-editor-controls"><div className="minuta-editor-tabs" role="group" aria-label="Abas do editor">{["Texto","Inserir","Página","Arquivo","Modelos"].map(name=><button type="button" key={name} aria-pressed={tab===name} onMouseDown={e=>e.preventDefault()} onClick={()=>setTab(name)}>{name}</button>)}</div><div hidden={tab!=="Texto"} className="minuta-toolbar" role="toolbar" aria-label="Formatação de texto">
       <div className="minuta-tool-group">{tool(Undo2,'Desfazer',undo,null,toolbar?.undo)}{tool(Redo2,'Refazer',redo,null,toolbar?.redo)}</div>
@@ -149,12 +160,13 @@ function EditorWorkspace({id,user,loaded}){
       <div className="minuta-tool-group">{tool(AlignLeft,'Alinhar à esquerda',alignParagraph('left'),toolbar?.align==='left')}{tool(AlignCenter,'Centralizar',alignParagraph('center'),toolbar?.align==='center')}{tool(AlignRight,'Alinhar à direita',alignParagraph('right'),toolbar?.align==='right')}{tool(AlignJustify,'Justificar',alignParagraph('justify'),toolbar?.align==='justify')}</div>
       <div className="minuta-tool-group">{tool(List,'Lista com marcadores',toggleList(schema.nodes.bullet_list),toolbar?.list==='bullet_list')}{tool(ListOrdered,'Lista numerada',toggleList(schema.nodes.ordered_list),toolbar?.list==='ordered_list')}{tool(IndentDecrease,'Diminuir recuo',changeIndent(-1),null,toolbar?.outdent)}{tool(IndentIncrease,'Aumentar recuo',changeIndent(1),null,toolbar?.indent)}</div>
       <ParagraphTools disabled={disabled||!toolbar} paragraph={paragraph} margins={margins} run={run} />
-    </div>{tab==="Inserir"&&<InsertTools disabled={disabled||!toolbar} toolbar={toolbar} run={run}/>}{tab==="Arquivo"&&<MinutaFileTools disabled={busy||!toolbar} readOnly={readOnly} getDoc={()=>viewRef.current.state.doc} replaceDoc={document=>run((state,dispatch)=>{const tr=state.tr.replaceWith(0,state.doc.content.size,document.content).setDocAttribute("margins",document.attrs.margins).setDocAttribute("page",document.attrs.page);tr.setSelection(Selection.atStart(tr.doc));dispatch(closeHistory(tr).scrollIntoView());return true})} sheet={sheet} zoom={zoom} page={page} name={loaded.prazo.processo??loaded.prazo.numeroProcesso??"minuta"}/>}{tab==="Modelos"&&<MinutaLibraryTools user={user} loaded={loaded} getDoc={()=>viewRef.current.state.doc} run={run} disabled={disabled||!toolbar} readOnly={readOnly} jurisOpen={showJuris} onToggleJuris={()=>setJurisOpen(v=>!v)}/>}{tab==="Página"&&<PageTools page={page} run={run} disabled={disabled||!toolbar} canBreak={toolbar?.canBreak} canRemoveBreak={toolbar?.canRemoveBreak}/>}</section>
+      {tab==='Texto'&&<MinutaQuickTools user={user} getDoc={()=>viewRef.current.state.doc} run={run} disabled={disabled||!toolbar} readOnly={readOnly} jurisOpen={showJuris} onToggleJuris={()=>setJurisOpen(v=>!v)}/>}
+    </div>{tab==="Inserir"&&<InsertTools disabled={disabled||!toolbar} toolbar={toolbar} run={run}/>}{tab==="Arquivo"&&<MinutaFileTools disabled={busy||!toolbar} readOnly={readOnly} getDoc={()=>viewRef.current.state.doc} replaceDoc={document=>run((state,dispatch)=>{const tr=state.tr.replaceWith(0,state.doc.content.size,document.content).setDocAttribute("margins",document.attrs.margins).setDocAttribute("page",document.attrs.page);tr.setSelection(Selection.atStart(tr.doc));dispatch(closeHistory(tr).scrollIntoView());return true})} sheet={sheet} zoom={zoom} page={page} name={loaded.prazo.processo??loaded.prazo.numeroProcesso??"minuta"}/>}{tab==="Modelos"&&<MinutaLibraryTools user={user} loaded={loaded} getDoc={()=>viewRef.current.state.doc} run={run} disabled={disabled||!toolbar} readOnly={readOnly}/>}{tab==="Página"&&<PageTools page={page} run={run} disabled={disabled||!toolbar} canBreak={toolbar?.canBreak} canRemoveBreak={toolbar?.canRemoveBreak}/>}</section>
     {noteOverflow&&<div className="minuta-editor-error" role="alert">Há notas além do espaço reservado de uma página. Distribua-as com quebras manuais ou ajuste as margens. O rascunho permanece salvável.</div>}
     <div className="minuta-editor-workspace"><div className="minuta-editor-scroll" ref={scroller} onScroll={updatePage}><div ref={sheet} className={"minuta-sheet-layout minuta-paged-layout"+(vertical?" minuta-vertical-pages":"")} style={{'--margin-top':margins.top+'mm','--margin-right':margins.right+'mm','--margin-bottom':margins.bottom+'mm','--margin-left':margins.left+'mm','--page-width':dimensions.width+'mm','--page-height':dimensions.height+'mm','--page-gap':PAGE_GAP+'px','--notes-reserve':toolbar?.hasNotes?'42mm':'0mm','--spread-width':'calc('+dimensions.width*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)','--stack-height':'calc('+dimensions.height*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)',zoom:zoom/100}}><MinutaRulers dimensions={dimensions} margins={margins} paragraph={paragraph} disabled={disabled||!toolbar} change={change}/><PageFrames count={pageCount} page={page} notes={notes} vertical={vertical}/><div className="minuta-paper" ref={mount}/></div></div>
     {showJuris&&<aside id="minuta-juris-sidebar" className="minuta-juris-sidebar" aria-label="Pesquisa de jurisprudência" onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setJurisOpen(false)}}}>
       <header className="minuta-juris-sidebar__header"><div><Scale size={18} aria-hidden="true"/><strong>Jurisprudência</strong></div><button type="button" aria-label="Fechar pesquisa de jurisprudência" title="Fechar pesquisa" onClick={()=>setJurisOpen(false)}><X size={19} aria-hidden="true"/></button></header>
-      <div className="minuta-juris-sidebar__scroll"><JurisprudenciaPesquisa key={user?.uid+':'+user?.sectorId} user={user} disabled={disabled||!toolbar} onInsert={text=>!disabled&&!!toolbar&&run(insertJurisprudence(text))}/></div>
+      <div className="minuta-juris-sidebar__scroll"><JurisprudenciaPesquisa key={user?.uid+':'+user?.sectorId+':'+user?.profileMode} user={user} disabled={disabled||!toolbar} onInsert={text=>!disabled&&!!toolbar&&run(insertJurisprudence(text))}/></div>
     </aside>}
     </div>
     <footer className="minuta-editor-footer"><span>{words} {words===1?'palavra':'palavras'}</span><PageNavigation count={pageCount} active={activePage} jump={jumpPage} zoom={zoom} setZoom={setZoom}/><span>Português (Brasil)</span></footer>

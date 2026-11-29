@@ -3,12 +3,13 @@ import {Fragment} from 'prosemirror-model'
 import {minutaSchema as schema,readMinutaDocument,documentPayload,plainText} from './minutaDocument.mjs'
 import {closeHistory} from 'prosemirror-history'
 import {Selection,TextSelection} from 'prosemirror-state'
-export const VARIABLES={processo:'Número do processo',parte:'Parte',assunto:'Assunto',orgao:'Órgão judicial',peca:'Tipo da peça',vencimento:'Vencimento',instituicao:'Instituição',usuario:'Usuário',cargo:'Cargo'}
+import {representedEntity} from './minutaInitial.mjs'
+export const VARIABLES={ente_representado:'Ente representado',processo:'Número do processo',parte:'Parte',assunto:'Assunto',orgao:'Órgão judicial',peca:'Tipo da peça',vencimento:'Vencimento',instituicao:'Instituição',usuario:'Usuário',cargo:'Cargo'}
 const pattern=/\{\{([a-zA-Z_][a-zA-Z0-9_]*)\}\}/g
 const clean=v=>typeof v==='string'?v.trim():''
 export function libraryValues(loaded,context){
  const p=loaded.processo||{},r=loaded.prazo||{}
- return {processo:clean(r.processo??r.numeroProcesso),parte:clean(r.parte??p.parte),assunto:clean(p.assunto),orgao:clean(p.orgao),peca:clean(r.item),vencimento:clean(r.vencimento),instituicao:clean(context?.institution),usuario:clean(context?.name),cargo:clean(context?.role)}
+ return {ente_representado:representedEntity(loaded,context),processo:clean(r.processo??r.numeroProcesso),parte:clean(r.parte??p.parte),assunto:clean(p.assunto),orgao:clean(p.orgao),peca:clean(r.item),vencimento:clean(r.vencimento),instituicao:clean(context?.institution),usuario:clean(context?.name),cargo:clean(context?.role)}
 }
 export function entryPayload(kind,doc,text){
  if(kind==='model')return {documento:documentPayload(doc)}

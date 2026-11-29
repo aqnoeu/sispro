@@ -1,4 +1,5 @@
 import {useRef,useState} from 'react'
+import {SavedJurisprudenciaPesquisa} from './SavedJurisprudenciaPesquisa'
 import {useNavigate} from 'react-router-dom'
 import {Search,ExternalLink,Copy,BookmarkPlus,Scale,UserRound,CalendarDays,FileText} from 'lucide-react'
 import {PORTAL,DATA_PORTAL,formattedCitation,draftRecord,searchSTJ} from '../../utils/stjSearch.mjs'
@@ -23,7 +24,13 @@ function Highlight({value,query}){
 function LegalText({value,query}){
  return <div className="stj-result__text">{stjParagraphs(value).map((paragraph,i)=><p key={i}><Highlight value={paragraph} query={query}/></p>)}</div>
 }
-export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
+export function JurisprudenciaPesquisa(props){
+ const [source,setSource]=useState('stj')
+ if(!canAccess(props.user,'jurisprudencia',1))return null
+ if(!props.onInsert)return <STJPesquisa {...props}/>
+ return <div className="juris-search-sources"><nav className="juris-search-source-tabs" aria-label="Fonte da jurisprudência">{[['stj','STJ'],['saved','Acervo'],['mine','Meus cadastros']].map(([id,label])=><button key={id} type="button" aria-pressed={source===id} onClick={()=>setSource(id)}>{label}</button>)}</nav><div hidden={source!=='stj'}><STJPesquisa {...props}/></div>{source!=='stj'&&<SavedJurisprudenciaPesquisa key={source} {...props} mine={source==='mine'}/>}</div>
+}
+function STJPesquisa({user,onInsert,disabled=false}){
  const navigate=useNavigate()
  const [query,setQuery]=useState(''),[group,setGroup]=useState('primeira-turma'),[result,setResult]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const lock=useRef(false)

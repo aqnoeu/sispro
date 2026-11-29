@@ -5,6 +5,7 @@ const uid='00000000-0000-4000-8000-000000000001';
 const numero='0000001-00.2026.8.08.0011';
 async function fixture(page,level=2,jurisprudencia=0){
  let library=[],fail=false,revision=1,data={processos:{p:{numero,parte:'Parte fictícia',ownerUid:uid}},prazos:{a:{processo:numero,item:'Contestação QA',vencimento:'2026-12-10',status:'Planejado',ownerUid:uid},b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}};
+ if(jurisprudencia)data.precedentes={mine:{ementa:'Saúde: precedente pessoal fictício.\nSegundo parágrafo pessoal.',tribunal:'TJES',numeroProcesso:'QA-001',relator:'Relator fictício',createdByUid:uid,createdBy:'QA fictício',setorId:'web',createdAtTs:2},other:{ementa:'Saúde: precedente coletivo fictício.',tribunal:'STJ',numeroProcesso:'QA-002',createdByUid:'outro',setorId:'web',createdAtTs:1},foreign:{ementa:'Saúde: outro setor',tribunal:'STJ',numeroProcesso:'QA-003',createdByUid:uid,setorId:'outro-setor',createdAtTs:3}};
  const levels={processos:level,prazos:level,jurisprudencia};
  await page.route('https://ntvxipvivhhjaebnnvcq.supabase.co/**',async route=>{
   const p=new URL(route.request().url()).pathname,method=route.request().method();
@@ -22,7 +23,7 @@ async function fixture(page,level=2,jurisprudencia=0){
  return {getData:()=>data,fail:()=>{fail=true},recover:()=>{fail=false}};
 }
 async function login(page){await page.goto(origin);await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('qa-password');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page.getByRole('button',{name:'Menu do usuário'})).toBeVisible();}
-async function openCard(page,name,action){await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:name}).getByRole('button',{name:action,exact:true}).click();await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toBeVisible();}
+async function openCard(page,name,action,keepOpening=false){await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:name}).getByRole('button',{name:action,exact:true}).click();await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toBeVisible();if(action==='Fazer'&&!keepOpening){const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.fill('');await page.getByRole('button',{name:'Limpar formatação'}).click();await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByLabel('Classificar parágrafo').selectOption('body');await page.getByRole('button',{name:'Classificar',exact:true}).click();await page.getByRole('button',{name:'Texto',exact:true}).click();}}
 test('Fazer, formato, salvar, reabrir, concluir e visualizar sem cumprir prazo',async({page})=>{
  const db=await fixture(page);await login(page);await openCard(page,'Contestação QA','Fazer');
  const editor=page.getByRole('textbox',{name:'Texto da minuta'});
@@ -195,7 +196,7 @@ test('Configurações: criar modelo independente, regras herdadas, aplicar padr�
  await page.getByRole('textbox',{name:'Documento do modelo'}).fill('Texto {{processo}}')
  await page.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(page.getByText('Modelo independente',{exact:true})).toBeVisible()
  await openCard(page,'Contestação QA','Fazer');const ed=page.getByRole('textbox',{name:'Texto da minuta'});await ed.fill('Conteúdo jurídico fictício')
- await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Aplicar padrão geral'}).click();await page.getByRole('button',{name:'Confirmar formatação'}).click()
+ await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('button',{name:'Aplicar padrão geral'}).click();await page.getByRole('button',{name:'Confirmar formatação'}).click()
  await expect(ed).toHaveText('Conteúdo jurídico fictício');await expect(ed.locator('p')).toHaveCSS('text-align','justify')
  await page.getByRole('button',{name:'Página',exact:true}).click();await expect(page.getByLabel('Papel da página')).toHaveValue('letter')
 });
@@ -203,7 +204,7 @@ test('Configurações: criar modelo independente, regras herdadas, aplicar padr�
 test('Pesquisa STJ abre ao lado do editor, não cresce a faixa e permanece entre abas',async({page})=>{
  await page.setViewportSize({width:1600,height:900});await fixture(page,2,1);await login(page);await openCard(page,'Manifestação legada QA','Continuar');
  const editor=page.getByRole('textbox',{name:'Texto da minuta'});
- await page.getByRole('button',{name:'Modelos',exact:true}).click();
+ await page.getByRole('button',{name:'Texto',exact:true}).click();
  const controls=page.locator('.minuta-editor-controls'),scroll=page.locator('.minuta-editor-scroll');
  const height=(await controls.boundingBox()).height;
  const open=page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true});
@@ -215,7 +216,7 @@ test('Pesquisa STJ abre ao lado do editor, não cresce a faixa e permanece entre
  expect(right.x).toBeGreaterThanOrEqual(left.x+left.width-1);
  expect(right.y).toBeCloseTo(left.y,0);
  await sidebar.getByRole('searchbox').fill('saude');
- await page.getByRole('button',{name:'Texto',exact:true}).click();
+ await page.getByRole('button',{name:'Modelos',exact:true}).click();
  await expect(sidebar.getByRole('searchbox')).toHaveValue('saude');
  await expect(editor).toHaveText('Texto antigo');
  await page.setViewportSize({width:390,height:844});await expect(sidebar).toBeInViewport();
@@ -224,14 +225,14 @@ test('Pesquisa STJ abre ao lado do editor, não cresce a faixa e permanece entre
 });
 test('Sem acesso à jurisprudência, editor não oferece pesquisa',async({page})=>{
  await fixture(page,2,0);await login(page);await openCard(page,'Manifestação legada QA','Continuar');
- await page.getByRole('button',{name:'Modelos',exact:true}).click();
+ await page.getByRole('button',{name:'Texto',exact:true}).click();
  await expect(page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true})).toHaveCount(0);
 });
 
 test('STJ insere ementa como parágrafos contínuos iguais aos exibidos, com origem e desfazer',async({page})=>{
  await fixture(page,2,1);await login(page);await openCard(page,'Manifestação legada QA','Continuar');
  const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.press('End');
- await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true}).click()
+ await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true}).click()
  const sidebar=page.getByRole('complementary',{name:'Pesquisa de jurisprudência'})
  await sidebar.getByRole('searchbox').fill('saude');await sidebar.getByRole('button',{name:'Pesquisar',exact:true}).click()
  const card=sidebar.locator('.stj-result').first();await expect(card).toBeVisible({timeout:30000})
@@ -244,4 +245,32 @@ test('STJ insere ementa como parágrafos contínuos iguais aos exibidos, com ori
  for(let i=0;i<paragraphs.length;i++){await expect(inserted.nth(i)).toHaveText(paragraphs[i]);await expect(inserted.nth(i)).toHaveCSS('text-align','justify')}
  await expect(inserted.last()).toContainText(source);await expect(inserted.last()).toContainText('CC BY');await expect(editor.locator('p').first()).toHaveText('Texto antigo')
  await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('button',{name:'Desfazer',exact:true}).click();await expect(editor).toHaveText('Texto antigo')
+});
+
+test('atalhos só em Texto e acervo pesquisável com filtro de autoria e inserção',async({page})=>{
+ await fixture(page,2,1);await login(page);await openCard(page,'Manifestação legada QA','Continuar')
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.press('End')
+ const tools=page.getByRole('toolbar',{name:'Formatação de texto'});const pattern=tools.getByRole('button',{name:'Aplicar padrão geral',exact:true}),search=tools.getByRole('button',{name:'Pesquisar jurisprudência',exact:true})
+ await expect(pattern).toHaveAttribute('title','Aplicar padrão geral');await expect(search).toHaveAttribute('title','Pesquisar jurisprudência');await expect(search).toHaveText('')
+ await page.getByRole('button',{name:'Modelos',exact:true}).click();await expect(page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true})).toHaveCount(0)
+ await page.getByRole('button',{name:'Texto',exact:true}).click();await search.click();const sidebar=page.getByRole('complementary',{name:'Pesquisa de jurisprudência'})
+ await sidebar.getByRole('button',{name:'Acervo',exact:true}).click();await sidebar.getByRole('searchbox',{name:'Pesquisar no acervo'}).fill('saude')
+ await expect(sidebar.locator('.saved-juris-result')).toHaveCount(2)
+ await sidebar.getByRole('button',{name:'Meus cadastros',exact:true}).click();await expect(sidebar.locator('.saved-juris-result')).toHaveCount(1)
+ await expect(sidebar.getByText('QA-001',{exact:true})).toBeVisible();await expect(sidebar.getByText('QA-002',{exact:true})).toHaveCount(0)
+ await sidebar.getByRole('button',{name:'Inserir na minuta'}).click();await expect(editor.locator('p[data-legal-role="quote"]').first()).toHaveText('Saúde: precedente pessoal fictício.');await expect(editor.locator('p[data-legal-role="quote"]').first()).toHaveCSS('text-align','justify');await expect(editor).toContainText('Segundo parágrafo pessoal.');await expect(editor).toContainText('Texto antigo')
+});
+
+test('nova minuta abre com estrutura processual e dados pendentes, rascunho reabre sem duplicação',async({page})=>{
+ const db=await fixture(page);await login(page);await openCard(page,'Contestação QA','Fazer',true)
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'})
+ await expect(editor.locator('p[data-legal-role="address"]')).toContainText('{{orgao}}')
+ await expect(editor.locator('p[data-legal-role="case"]')).toHaveText('Processo n.º '+numero)
+ await expect(editor.locator('p[data-legal-role="title"]')).toHaveText('CONTESTAÇÃO QA')
+ await expect(editor).toContainText('{{ente_representado}}');await expect(editor).toContainText('Parte fictícia')
+ await page.getByRole('button',{name:'Concluir minuta'}).click();await expect(page.getByRole('alert')).toContainText('variáveis pendentes')
+ await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible()
+ const original=db.getData().prazos.a.minuta.texto
+ await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:'Contestação QA'}).getByRole('button',{name:'Continuar',exact:true}).click()
+ await expect(editor.locator('p[data-legal-role="case"]')).toHaveCount(1);expect(db.getData().prazos.a.minuta.texto).toBe(original)
 });

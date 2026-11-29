@@ -235,3 +235,5 @@
 .petition-preview-sheet[data-numbering=true]::after{content:'1';position:absolute;right:12mm;bottom:6mm;font-size:10pt}
 @media(max-width:900px){.petition-rules-workspace{grid-template-columns:1fr}.petition-preview-panel{position:static;max-width:320px}}
 @media(max-width:620px){.petition-section-grid,.petition-choice,.petition-settings-v2 .petition-form-grid{grid-template-columns:1fr}.petition-section-card{padding:12px}.petition-rule-groups .petition-rule{flex-direction:column;align-items:stretch}}
+
+.minuta-quick-tools{flex-shrink:0}.minuta-quick-tools>button{width:38px;min-height:38px}.minuta-quick-tools>button[aria-expanded=true]{background:#ddf2fc;color:#006b9a}.minuta-quick-error{font-size:.75rem;color:#a52c2c;max-width:200px;white-space:normal}.minuta-quick-tools .minuta-insert-panel button:not(.minuta-insert-apply){width:auto;padding:6px 10px}
