@@ -230,7 +230,7 @@
 .petition-rule-groups .petition-rule-controls{flex:1;justify-content:flex-start;min-width:0}
 .petition-preview-panel{display:grid;gap:8px;background:#edf2f6;padding:12px;border-radius:9px;position:sticky;top:12px;min-width:0}
 .petition-preview-viewport{width:100%;container-type:inline-size;overflow:hidden;background:white;border:1px solid #dce8ef;box-shadow:0 2px 7px #16324f12}
-.petition-preview-sheet{box-sizing:border-box;transform-origin:top left;zoom:.32;overflow:hidden;color:#161616;font:12pt/1.5 Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;position:relative}
+.petition-preview-sheet{box-sizing:border-box;transform-origin:top left;overflow:hidden;color:#161616;font:12pt/1.5 Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;position:relative}
 .petition-preview-sheet p{margin:0 0 .6em}
 .petition-preview-sheet[data-numbering=true]::after{content:'1';position:absolute;right:12mm;bottom:6mm;font-size:10pt}
 @media(max-width:900px){.petition-rules-workspace{grid-template-columns:1fr}.petition-preview-panel{position:static;max-width:320px}}

@@ -58,7 +58,7 @@ const ruleGroups=[
  {title:'Espaçamento e citações',keys:['before','after','quoteIndent','quoteGap'],open:false}
 ]
 function RulePreview({rules}){
- const ref=useRef(null),[error,setError]=useState('')
+ const ref=useRef(null),viewport=useRef(null),[error,setError]=useState(''),[scale,setScale]=useState(.32)
  const [size,setSize]=useState({width:210,height:297})
  useEffect(()=>{
   try{
@@ -70,7 +70,8 @@ function RulePreview({rules}){
    host.dataset.numbering=String(doc.attrs.page.numbering);setSize(dim);setError('')
   }catch(e){setError(e.message)}
  },[rules])
- return <aside className="petition-preview-panel"><strong>Prévia do padrão</strong><small>Exemplo fictício · alterações em tempo real</small><div className="petition-preview-viewport" style={{aspectRatio:size.width+'/'+size.height}}><div className="petition-preview-sheet ProseMirror" ref={ref}/></div>{error&&<p role="alert">{error}</p>}<small>Prévia de formatação, não de paginação final.</small></aside>
+ useEffect(()=>{const host=viewport.current;if(!host)return;const resize=()=>setScale(Math.max(.1,host.clientWidth/(size.width*96/25.4)));resize();const observer=new ResizeObserver(resize);observer.observe(host);return()=>observer.disconnect()},[size.width])
+ return <aside className="petition-preview-panel"><strong>Prévia do padrão</strong><small>Exemplo fictício · alterações em tempo real</small><div className="petition-preview-viewport" ref={viewport} style={{aspectRatio:size.width+'/'+size.height}}><div className="petition-preview-sheet ProseMirror" style={{zoom:scale}} ref={ref}/></div>{error&&<p role="alert">{error}</p>}<small>Prévia de formatação, não de paginação final.</small></aside>
 }
 export function PetitionSettings({user}){
 
