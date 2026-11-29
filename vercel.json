@@ -5,5 +5,16 @@
     "api/jurisprudencia.js": {
       "maxDuration": 30
     }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "develop": false,
+      "lab": false,
+      "feature/**": false,
+      "feat/**": false,
+      "fix/**": false,
+      "study/**": false,
+      "diagnostic/**": false
+    }
   }
 }
