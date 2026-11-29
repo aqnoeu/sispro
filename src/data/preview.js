@@ -1,4 +1,5 @@
-export const isCloud = import.meta.env.MODE === 'web'
+export const isLab = import.meta.env.MODE === 'lab'
+export const isCloud = import.meta.env.MODE === 'web' || isLab
 export const isPreview = import.meta.env.MODE === 'preview'
 export function createPreviewData() {
   const date = (offset) => { const d = new Date(); d.setDate(d.getDate()+offset); return d.toLocaleDateString('pt-BR') }
