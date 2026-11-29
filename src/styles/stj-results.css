@@ -24,3 +24,5 @@
 .stj-result__actions,.stj-results__pagination{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 .stj-result__actions .secondary-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:.8rem;padding:8px 12px;min-height:36px}
 @media(max-width:600px){.stj-result.process-card{padding:12px}.stj-result__footer{align-items:flex-start}.stj-result__actions{justify-content:flex-start}.stj-result__header .process-card__access{margin-left:44px}.stj-result .stj-result__text p{font-size:.85rem}}
+
+.juris-search-source-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px;border-bottom:1px solid #dce8ef}.juris-search-source-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#53647b;font-size:.82rem;padding:10px 12px;min-height:44px;cursor:pointer}.juris-search-source-tabs button[aria-pressed=true]{color:#006b9a;border-bottom-color:#0098d6;font-weight:600}.juris-search-source-tabs button:focus-visible{outline:2px solid #006b9a;outline-offset:2px}.saved-juris-panel .form-field{width:100%}.juris-search-sources [hidden]{display:none!important}
