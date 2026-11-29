@@ -114,6 +114,12 @@ export class CloudClient {
     this.assertSession(s)
     if (!Array.isArray(rows)||rows.length!==1) throw new Error('Conflito de gravação ou acesso negado. Recarregue e tente novamente.')
   }
+  async judicialGrants(member,action,entry={}) {
+    const s=this.requireSession()
+    if(s.mode!=='ceo')throw Error('Acesso administrativo não autorizado.')
+    const result=await this.request('/rest/v1/rpc/sispro_judicial_grants',{token:s.token,method:'POST',body:{member_arg:member,action_arg:action,entry_arg:entry}})
+    this.assertSession(s);return result
+  }
   async professionalProfile(action,entry={}) {
     const s=this.requireSession()
     if(!['standard','pgm'].includes(s.mode))throw new Error('Perfil profissional não autorizado.')
