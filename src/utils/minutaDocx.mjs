@@ -4,6 +4,7 @@ import {zipSync,unzipSync,strToU8,strFromU8} from 'fflate'
 import {minutaSchema as schema,DEFAULT_PARAGRAPH,FONTS,SIZES,documentPayload} from './minutaDocument.mjs'
 import {DEFAULT_MARGINS,LINE_SPACING,TAB_MM,leftMm,clamp} from './minutaLayout.mjs'
 import {DEFAULT_PAGE,pageDimensions} from './minutaPages.mjs'
+import {identityGeometry,identityVisible} from './documentIdentity.mjs'
 import {safeLink,safeImage,encodeLocalImage} from './minutaInsert.mjs'
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/relationships'
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -22,6 +23,9 @@ export function exportDocx(doc){
  let id=0,media=0,num=0
  const rel=(type,target,external=false)=>{const key='rId'+(++id);rels.push({id:key,type,target,external});return key}
  const put=(name,s)=>{files[name]=typeof s==='string'?strToU8(s):s}
+ function drawing(n,rid,cx,cy,alt){
+  return '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Imagem '+n+'" descr="'+esc(alt)+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+n+'" name="Imagem '+n+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
+ }
  function run(node,style){
   if(node.type.name==='hard_break')return '<w:r><w:br/></w:r>'
   if(node.type.name==='footnote'){const n=notes.push(node.attrs.text);return '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="'+n+'"/></w:r>'}
@@ -31,7 +35,7 @@ export function exportDocx(doc){
    const n=++media,path='media/image'+n+'.jpg',rid=rel('image',path)
    put('word/'+path,Uint8Array.from(atob(a.src.split(',')[1]),x=>x.charCodeAt(0)))
    const factor=Math.min(1,208/a.height,500/a.width),cx=Math.round(a.width*factor*9525),cy=Math.round(a.height*factor*9525)
-   return '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Imagem '+n+'" descr="'+esc(a.alt)+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+n+'" name="Imagem '+n+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
+   return drawing(n,rid,cx,cy,a.alt)
   }
   if(!node.isText)return ''
   const marks=Object.fromEntries(node.marks.map(m=>[m.type.name,m.attrs]))
@@ -69,11 +73,34 @@ export function exportDocx(doc){
  if(numbering.length){rel('numbering','numbering.xml');put('word/numbering.xml',fileXml('numbering',numbering.map(n=>'<w:abstractNum w:abstractNumId="'+n.id+'">'+w('multiLevelType','multilevel')+Array.from({length:9},(_,i)=>'<w:lvl w:ilvl="'+i+'">'+w('start',n.start)+w('numFmt',n.ordered?'decimal':'bullet')+w('lvlText',n.ordered?'%'+(i+1)+'.':'•')+w('lvlJc','left')+'</w:lvl>').join('')+'</w:abstractNum>').join('')+numbering.map(n=>'<w:num w:numId="'+n.id+'">'+w('abstractNumId',n.id)+'</w:num>').join('')))}
  if(notes.length){rel('footnotes','footnotes.xml');put('word/footnotes.xml',fileXml('footnotes','<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'+notes.map((n,i)=>'<w:footnote w:id="'+(i+1)+'"><w:p><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r>'+textRun(' '+n)+'</w:p></w:footnote>').join('')))}
  let refs=''
- if(p.header){refs+='<w:headerReference w:type="default" r:id="'+rel('header','header1.xml')+'"/>';put('word/header1.xml',fileXml('hdr','<w:p>'+textRun(p.header)+'</w:p>'))}
- if(p.footer||p.numbering){refs+='<w:footerReference w:type="default" r:id="'+rel('footer','footer1.xml')+'"/>';put('word/footer1.xml',fileXml('ftr','<w:p>'+textRun(p.footer)+(p.numbering?textRun('  ')+'<w:fldSimple w:instr="PAGE">'+textRun('1')+'</w:fldSimple>'+textRun(' / ')+'<w:fldSimple w:instr="NUMPAGES">'+textRun('1')+'</w:fldSimple>':'')+'</w:p>'))}
- body+='<w:sectPr>'+refs+'<w:pgSz w:w="'+tw(dim.width)+'" w:h="'+tw(dim.height)+'" w:orient="'+p.orientation+'"/><w:pgMar '+Object.entries(m).map(([k,v])=>'w:'+k+'="'+tw(v)+'"').join(' ')+' w:header="240" w:footer="240" w:gutter="0"/></w:sectPr>'
+ const geometry={header:identityGeometry('header',p,m,dim),footer:identityGeometry('footer',p,m,dim)}
+ const firstOnly=Object.values(geometry).some(g=>g?.pages==='first')
+ const mediaPaths={}
+ function runningPart(slot,index,type){
+  const g=geometry[slot],show=identityVisible(g,index),hasText=!!(p[slot]||(slot==='footer'&&p.numbering))
+  // Empty parts on subsequent pages are explicit so first-page-only artwork cannot leak.
+  if(!show&&!hasText&&!firstOnly)return
+  const name=slot+(type==='first'?2:1),part=name+'.xml',localRels=[]
+  refs+='<w:'+slot+'Reference w:type="'+type+'" r:id="'+rel(slot,part)+'"/>'
+  const para=(runs,align='left',gap=0)=>'<w:p><w:pPr><w:spacing w:before="'+gap+'" w:after="0" w:line="240" w:lineRule="auto"/>'+w('jc',align)+'</w:pPr>'+runs+'</w:p>'
+  let image='',text=''
+  if(show){
+   let item=mediaPaths[slot]
+   if(!item){const n=++media,path='media/image'+n+'.jpg';put('word/'+path,Uint8Array.from(atob(g.src.split(',')[1]),x=>x.charCodeAt(0)));item=mediaPaths[slot]={n,path}}
+   localRels.push({id:'rId1',type:'image',target:item.path})
+   image=para(drawing(item.n,'rId1',Math.round(g.width*36000),Math.round(g.height*36000),slot==='header'?'Cabeçalho':'Rodapé'),g.align)
+  }
+  if(hasText){const fields=slot==='footer'&&p.numbering?'<w:fldSimple w:instr="PAGE">'+textRun('1')+'</w:fldSimple>'+textRun(' / ')+'<w:fldSimple w:instr="NUMPAGES">'+textRun('1')+'</w:fldSimple>':''
+   const plain='<w:r><w:rPr>'+w('sz',17)+'</w:rPr><w:t xml:space="preserve">'+esc(p[slot])+'</w:t></w:r>'
+   const runs=plain+(fields?textRun('  ')+fields:'');text=para(runs,slot==='footer'&&p.numbering?'right':'left',show&&slot==='header'?tw(1):0)
+  }
+  put('word/'+part,fileXml(slot==='header'?'hdr':'ftr',(slot==='header'?image+text:text+image)||'<w:p/>'))
+  if(localRels.length)put('word/_rels/'+part+'.rels',relXml(localRels))
+ }
+ for(const slot of ['header','footer']){runningPart(slot,firstOnly?1:0,'default');if(firstOnly)runningPart(slot,0,'first')}
+ body+='<w:sectPr>'+refs+'<w:pgSz w:w="'+tw(dim.width)+'" w:h="'+tw(dim.height)+'" w:orient="'+p.orientation+'"/><w:pgMar '+Object.entries(m).map(([k,v])=>'w:'+k+'="'+tw(v)+'"').join(' ')+' w:header="'+(geometry.header?tw(geometry.header.offset):240)+'" w:footer="'+(geometry.footer?tw(geometry.footer.offset):240)+'" w:gutter="0"/>'+(firstOnly?'<w:titlePg/>':'')+'</w:sectPr>'
  put('word/document.xml',fileXml('document','<w:body>'+body+'</w:body>'));put('word/_rels/document.xml.rels',relXml(rels));put('_rels/.rels',relXml([{id:'rId1',type:'officeDocument',target:'word/document.xml'}]))
- const ct={'document':'document.main','styles':'styles','settings':'settings','numbering':'numbering','footnotes':'footnotes','header1':'header','footer1':'footer'}
+ const ct={'document':'document.main','styles':'styles','settings':'settings','numbering':'numbering','footnotes':'footnotes','header1':'header','footer1':'footer','header2':'header','footer2':'footer'}
  put('[Content_Types].xml',XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/>'+Object.entries(ct).filter(([k])=>files['word/'+k+'.xml']).map(([k,v])=>'<Override PartName="/word/'+k+'.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'+v+'+xml"/>').join('')+'</Types>')
  return zipSync(files,{level:6})
 }
@@ -111,7 +138,7 @@ export async function importDocx(bytes){
  function targetPart(ref){const r=rels.get(rid(ref));return r&&!r.external&&/^(?:\/word\/)?[A-Za-z0-9_.-]+\.xml$/.test(r.target)?(r.target.startsWith('/')?r.target.slice(1):'word/'+r.target):null}
  for(const [key,tag] of [['header','headerReference'],['footer','footerReference']]){
   const ref=kids(sect,tag).find(n=>attr(n,'type')==='default')||child(sect,tag),path=targetPart(ref)
-  if(path){const d=xml(path);const nodes=desc(d,'t').filter(n=>!Array.from((function*(a){while(a){yield a;a=a.parentElement}})(n)).some(a=>a.localName==='fldSimple'));let s=nodes.map(n=>n.textContent).join('').trim();if(key==='footer'){page.numbering=desc(d,'fldSimple').some(n=>/\bPAGE\b/i.test(attr(n,'instr')))||desc(d,'instrText').some(n=>/\bPAGE\b/i.test(n.textContent));if(page.numbering)s=s.replace(/\s*\/\s*$/,'').trim()}if(s.length>80)warn.add('Cabeçalho/rodapé limitado a 80 caracteres.');page[key]=s.replace(/[\u0000-\u001f]/g,' ').slice(0,80)}
+  if(path){const d=xml(path);if(desc(d,'drawing').length||desc(sect,'titlePg').length)warn.add('Imagens de cabeçalho/rodapé e configuração de primeira página não são importadas; configure a identidade documental.');const nodes=desc(d,'t').filter(n=>!Array.from((function*(a){while(a){yield a;a=a.parentElement}})(n)).some(a=>a.localName==='fldSimple'));let s=nodes.map(n=>n.textContent).join('').trim();if(key==='footer'){page.numbering=desc(d,'fldSimple').some(n=>/\bPAGE\b/i.test(attr(n,'instr')))||desc(d,'instrText').some(n=>/\bPAGE\b/i.test(n.textContent));if(page.numbering)s=s.replace(/\s*\/\s*$/,'').trim()}if(s.length>80)warn.add('Cabeçalho/rodapé limitado a 80 caracteres.');page[key]=s.replace(/[\u0000-\u001f]/g,' ').slice(0,80)}
  }
  async function readRun(n,link){
   const rp=child(n,'rPr'),marks=[]

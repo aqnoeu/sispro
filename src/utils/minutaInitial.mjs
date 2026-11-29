@@ -1,5 +1,6 @@
 
 import {minutaSchema as s,readMinutaDocument,documentPayload} from './minutaDocument.mjs'
+import {effectiveIdentity} from './documentIdentity.mjs'
 import {formatPetition,effectiveRules,presetRules} from './petitionRules.mjs'
 import {effectiveOpening,formalAddress,normalizePiece,GENERIC_OPENING,substituteOpening} from './petitionOpening.mjs'
 const clean=v=>typeof v==='string'?v.trim():''
@@ -40,5 +41,8 @@ export function initialMinuta(loaded,catalog={entries:[],context:{}}){
  ])
  const preset=presetRules(),defaults=Object.fromEntries(['addressBold','caseBold','caseGap','titleBox','align','first','line','before','after'].map(k=>[k,preset[k]]))
  const rules={...defaults,...effectiveRules(catalog.entries||[]).rules}
- const result=formatPetition(doc,rules);documentPayload(result);return result
+ let result=formatPetition(doc,rules)
+ const identity=effectiveIdentity(catalog.entries||[])
+ if(Object.keys(identity).length){const page={...result.attrs.page,identity};if(typeof identity.numbering==='boolean'&&!rules.numbering?.locked)page.numbering=identity.numbering;result=s.nodes.doc.create({...result.attrs,page},result.content)}
+ documentPayload(result);return result
 }
