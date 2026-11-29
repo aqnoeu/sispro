@@ -246,3 +246,7 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 
 ## Candidata 1.16.1 — Minutas em cartões ou linhas
 - Seletor com os mesmos ícones de Processos; preferência independente por perfil, cartões como padrão. Linhas responsivas mantêm grupos, datas, etiquetas, responsáveis e ações; setas apenas no carrossel. Sem migração ou mudança de permissões. CI 46224591403 aprovado na candidata anterior 1.15.1; revalidação sobre a versão 1.16.0 (peticionamento preservado), deployment e release a confirmar.
+
+
+### v1.17.0 — Etapa 2 (candidata)
+- Identidade documental em Configurações > Peticionamento > Identidade documental e no padrão geral. Upload PNG/JPEG/WebP até 5 MB, reencodificação local JPEG com limite de 110 mil caracteres por imagem, sem SVG ou URL externa; imagens privadas no payload existente (limite RPC 800 KB e 100 itens/autor, limite agregado de imagens por minuta preservado). Herança por campo procuradoria/gabinete/pessoal, ocultação explícita, restauração, numeração e medidas em mm. Sem migração, novo bucket ou dependência. Novas minutas capturam snapshot das imagens; documentos existentes não são alterados automaticamente. Geometria comum ao editor, prévia, PDF raster e impressão; DOCX usa partes nativas, relações de imagem e primeira página distinta. Word pode repaginar; importação de imagens de cabeçalho/rodapé ainda não implementada (aviso). Limites de quota devem ser acompanhados devido à duplicação do snapshot por minuta. CI e publicação pendentes.

@@ -34,7 +34,9 @@ export function MinutaLibraryTools({user,loaded,getDoc,run,disabled,readOnly}){
   if(!getDoc().eq(pending.original))throw Error('A minuta mudou. Selecione novamente o item.')
   const result=resolveEntry(entry,values)
   if(result.missing.length)throw Error('Preencha as variáveis pendentes.')
-  const cmd=entry.kind==='model'?replaceModel(formatPetition(result.doc,effectiveRules(latest.entries,entry).rules)):entry.kind==='header'?applyLibraryHeader(result.text):insertLibraryText(result.text)
+  let model=result.doc
+  if(entry.kind==='model'&&getDoc().attrs.page.identity){const page={...model.attrs.page,identity:getDoc().attrs.page.identity,numbering:getDoc().attrs.page.numbering};model=model.type.create({...model.attrs,page},model.content)}
+  const cmd=entry.kind==='model'?replaceModel(formatPetition(model,effectiveRules(latest.entries,entry).rules)):entry.kind==='header'?applyLibraryHeader(result.text):insertLibraryText(result.text)
   if(!run(cmd))throw Error('Posicione o cursor sem selecionar texto. Trechos com várias linhas exigem um parágrafo fora de listas e tabelas.')
   setPending(null)
  })}

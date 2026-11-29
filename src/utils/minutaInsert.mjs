@@ -41,6 +41,7 @@ export const linkMark={attrs:{href:{validate:check(safeLink)}},inclusive:false,
  toDOM:mark=>['a',{href:safeLink(mark.attrs.href)?mark.attrs.href:undefined,target:'_blank',rel:'noopener noreferrer'},0]}
 export function insertionLimits(doc){
  let imageBytes=0,notes=0
+ for(const slot of ['header','footer'])imageBytes+=doc.attrs.page?.identity?.[slot]?.src?.length||0
  doc.descendants(node=>{if(node.type.name==='image'){if(!safeImage(node.attrs.src))throw Error('Imagem inválida.');imageBytes+=node.attrs.src.length}if(node.type.name==='footnote')notes++})
  if(imageBytes>IMAGE_TOTAL)throw Error('Limite de imagens da minuta atingido. Reduza ou remova uma imagem.')
  if(notes>100)throw Error('Limite de 100 notas por minuta atingido.')
@@ -102,7 +103,7 @@ export function collectPageNotes(editor,count,gap,zoom,layout=null){
  })
  return notes
 }
-export async function encodeLocalImage(file){
+export async function encodeLocalImage(file,maxLength=IMAGE_LIMIT){
  if(!file||file.size>5*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Escolha PNG, JPEG ou WebP de até 5 MB.')
  const sig=new Uint8Array(await file.slice(0,12).arrayBuffer())
  const png=sig[0]===137&&sig[1]===80&&sig[2]===78&&sig[3]===71&&sig[4]===13&&sig[5]===10&&sig[6]===26&&sig[7]===10
@@ -116,7 +117,7 @@ export async function encodeLocalImage(file){
   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale))
   const ctx=canvas.getContext('2d');if(!ctx)throw Error('Não foi possível preparar a imagem.')
   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
-  for(const quality of [.8,.65,.5,.35,.2]){const src=canvas.toDataURL('image/jpeg',quality);if(safeImage(src))return {src,width:canvas.width,height:canvas.height}}
+  for(const quality of [.8,.65,.5,.35,.2]){const src=canvas.toDataURL('image/jpeg',quality);if(safeImage(src)&&src.length<=maxLength)return {src,width:canvas.width,height:canvas.height}}
   throw Error('A imagem continua grande demais após compressão.')
  }finally{bitmap.close()}
 }
