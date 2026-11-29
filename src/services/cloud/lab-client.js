@@ -29,11 +29,12 @@ export class LabClient {
  async driveRequest(b){
   const s=this.session;if(!s||!b)throw denied();const call=async(op,body)=>{if(this.session!==s)throw denied();const r=await this.request(op,body);if(this.session!==s)throw denied();return r}
   const priv=b=>call('private-file',b),official=b=>call('drive-read',b),p=b.processId;
-  if(b.action==='status'){try{return await priv({action:'status'})}catch(e){if(e.status===403&&s.user.profileMode==='pgm')return official(b);throw e}}
+  if(b.action==='autos-status')return priv({action:'status'});
+  if(b.action==='status')return s.user.profileMode==='pgm'?official(b):{configured:false,connected:false,busy:false,account:''}
   if(b.action==='files-list'||b.action==='files-search'){
    const rows=await priv({action:'list',processId:p}),local=b.action==='files-list'?rows:rows.filter(r=>r.name.toLowerCase().includes(String(b.term||'').toLowerCase()));
    if(s.user.profileMode!=='pgm')return local;
-   const remote=await official(b).catch(e=>{if(e.status===403||e.status===503)return [];throw e});return [...remote,...local]
+   const capability=await priv({action:'status'});if(!capability.driveAvailable)return local;const status=await official({action:'status'});if(!status.connected)return local;return [...await official(b),...local]
   }
   if(b.action==='files-upload'||b.action==='files-upload-start'){
    const data=b.action==='files-upload'?from64(b.data):null;

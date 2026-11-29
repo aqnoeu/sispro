@@ -68,7 +68,7 @@ function AutosWorkspace({numero,embedded=false,width=0}){
  const input=useRef(null),demo=!!currentUser?.isDemo,bridge=globalThis.siproFiles
  const requestRef=useRef(driveRequest);useEffect(()=>{requestRef.current=driveRequest},[driveRequest])
  const web=!!currentUser?.isTestPgm||isLab
- const webDrive=useMemo(()=>createWebDrive(body=>requestRef.current(body)),[])
+ const webDrive=useMemo(()=>createWebDrive(body=>requestRef.current(isLab&&body.action==='status'?{action:'autos-status'}:body)),[])
  const drive=demo?null:web?webDrive:globalThis.siproDrive
  const [contentTerm,setContentTerm]=useState(''),[contentIds,setContentIds]=useState(null),[versionOf,setVersionOf]=useState('')
  const [cloudFiles,setCloudFiles]=useState([]),[connected,setConnected]=useState(false),[cloudBusy,setCloudBusy]=useState(false),[cloudMessage,setCloudMessage]=useState('')
@@ -83,7 +83,7 @@ function AutosWorkspace({numero,embedded=false,width=0}){
   if(drive&&processId)Promise.resolve().then(()=>drive.status()).then(async s=>{if(!live)return;setConnected(s.connected);if(s.connected){const rows=await drive.listFiles(processId);if(live)setCloudFiles(rows)}}).catch(e=>{if(live)setError(e.message)}).finally(()=>{if(live)setCloudReady(loadScope)})
   return()=>{live=false}
  },[drive,processId,loadScope])
- async function refreshCloud(){setContentIds(null);setCloudBusy(true);setError('');setOperationProgress({label:'Atualizando árvore…',value:0});try{pdfCache.clear();setCloudFiles(await drive.listFiles(processId));setPreviewRetry(n=>n+1);setCloudMessage('Documentos atualizados.')}catch(e){setError(e.message)}finally{setCloudBusy(false);setOperationProgress(null)}}
+ async function refreshCloud(){setContentIds(null);setCloudBusy(true);setError('');setOperationProgress({label:'Atualizando árvore…',value:0});try{pdfCache.clear();setCloudFiles(await drive.listFiles(processId));setPreviewRetry(n=>n+1);setCloudMessage(isLab?'Documentos atualizados.':'Documentos do Drive atualizados.')}catch(e){setError(e.message)}finally{setCloudBusy(false);setOperationProgress(null)}}
  async function sendCloud(){if(!active||active.source!=='local'||!confirm('Enviar uma cópia de '+active.name+' para a conta Google autorizada?'))return;setCloudBusy(true);setError('');try{const d=await drive.uploadFile(processId,active.id);setCloudFiles(old=>[...old.filter(x=>x.id!==d.id),d]);setCloudMessage(d.duplicate?'Documento já existente no Drive.':'Cópia enviada. Original local preservado.')}catch(e){setError(e.message)}finally{setCloudBusy(false)}}
  useEffect(()=>{setFiles([]);setSelected('');setLocalReady(null);if(processId&&!demo&&bridge){try{setFiles(bridge.list(processId))}catch(e){setError(e.message)}finally{setLocalReady(loadScope)}}},[processId,demo,bridge,loadScope])
  const docs=useMemo(()=>enrichDocuments([...files,...cloudFiles,...linkedDocuments(process,(canAccess(currentUser,'prazos')?deadlines.rows:[]).filter(r=>(r.processo??r.numeroProcesso)===numero))],metadata.rows),[files,cloudFiles,process,deadlines.rows,numero,metadata.rows,currentUser])
@@ -165,7 +165,7 @@ function AutosWorkspace({numero,embedded=false,width=0}){
   catch(e){setCloudMessage('');setError(e.message+' Use o PDF original pelo menu, se necessário.')}
   finally{setBusy(false);setUpdatingIndex(false);setOperationProgress(null)}
  }
- async function searchContent(){setCloudBusy(true);setError('');try{const rows=await drive.searchFiles(processId,contentTerm);setContentIds(rows.map(d=>d.id));setCloudMessage('Resultados da pesquisa de documentos.')}catch(e){setError(e.message)}finally{setCloudBusy(false)}}
+ async function searchContent(){setCloudBusy(true);setError('');try{const rows=await drive.searchFiles(processId,contentTerm);setContentIds(rows.map(d=>d.id));setCloudMessage(isLab?'Resultados da pesquisa de documentos.':'Resultados de conteúdo indexado pelo Google Drive.')}catch(e){setError(e.message)}finally{setCloudBusy(false)}}
  async function exportAll(){setBusy(true);setError('');try{await exportAutosZip({numero,docs:[...docs].sort((a,b)=>compareJudicial(a,b,false)),read:async d=>(d.source==='drive'||d.source==='private')?drive.readFile(processId,d.id,d.size):d.bytes||bridge.read(processId,d.id)});setCloudMessage('Exportação de PDFs e índice concluída. Links externos foram relacionados no índice.')}catch(e){setError(e.message)}finally{setBusy(false)}}
  function remove(){if(!canAccess(currentUser,'autos',3)||!active||active.source!=='local'||!confirm('Remover este PDF dos autos locais?'))return;try{if(!demo)bridge.remove(processId,active.id);setFiles(old=>old.filter(d=>d.id!==active.id));setSelected('')}catch(e){setError(e.message)}}
  if(openingAutos&&embedded)return <div className="minuta-autos-loading" role="status">Carregando autos…</div>

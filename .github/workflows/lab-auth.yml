@@ -5,6 +5,7 @@ on:
     paths:
       - 'lab/**'
       - 'tests/lab-private.test.mjs'
+      - 'tests/browser/lab.spec.cjs'
       - 'src/pages/AutosPage.jsx'
       - 'supabase/functions/sispro-lab-drive-read/**'
       - 'tests/lab-integrations.test.mjs'
@@ -28,12 +29,18 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/lab-auth.test.mjs tests/lab-integrations.test.mjs tests/lab-private.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1
       - run: npm test
       - run: npm run build -- --mode lab
       - name: Verify isolated Lab build
         run: |
           node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const html=fs.readFileSync('dist/index.html','utf8'); assert.ok(html.includes('<title>Lab</title>')); assert.ok(html.includes(\"connect-src 'self';\")); assert.ok(!html.includes('supabase.co'));"
+
+      - name: Browser Lab over local HTTPS, real gateway and fictitious providers
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/lab-fixture-key.pem -out /tmp/lab-fixture-cert.pem -days 1 -subj '/CN=127.0.0.1'
+          npx playwright install --with-deps chromium
+          npx playwright test tests/browser/lab.spec.cjs --workers=1 --reporter=line
 
   postgres:
     runs-on: ubuntu-latest

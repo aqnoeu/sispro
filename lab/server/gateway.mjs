@@ -112,7 +112,7 @@ export class LabSession {
     if(Date.now()>=expires)throw fail(401);await store.write('library',out.copy);return response(out.view)
    }
    if(op==='private-file'&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'&&this.env.LAB_COPY_ENABLED==='approved'&&this.env.LAB_PRIVATE_FILES_ENABLED==='approved'&&u.profileMode!=='ceo'&&accessLevel(u,'autos')>=1&&accessLevel(u,'processos')>=1){
-    if(b.action==='status'&&exact(b,['action']))return response({connected:true,configured:true,busy:false,account:''});
+    if(b.action==='status'&&exact(b,['action']))return response({connected:true,configured:true,busy:false,account:'',driveAvailable:u.profileMode==='pgm'&&this.env.LAB_DRIVE_READ_ENABLED==='approved'&&/^[a-f0-9]{64}$/.test(this.env.LAB_DRIVE_GATEWAY_SECRET||'')});
     const view=await workspaceView(await c.read(),u,await this.copy(id)),process=view.data.processos?.[b.processId];
     if(!Object.hasOwn(view.data.processos||{},b.processId)||!process?.numero)throw fail(403);
     const result=await fileOperation(this.private(id),b,{processId:b.processId,numero:process.numero},accessLevel(u,'autos')>=2);
