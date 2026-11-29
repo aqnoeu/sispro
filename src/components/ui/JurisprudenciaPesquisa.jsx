@@ -1,7 +1,9 @@
 import {useRef,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
-import {Search,ExternalLink,Copy,BookmarkPlus} from 'lucide-react'
+import {Search,ExternalLink,Copy,BookmarkPlus,Scale,UserRound,CalendarDays,FileText} from 'lucide-react'
 import {PORTAL,DATA_PORTAL,citation,draftRecord,searchSTJ} from '../../utils/stjSearch.mjs'
+import {highlightSTJ,stjParagraphs} from '../../utils/stjHighlight.mjs'
+import '../../styles/stj-results.css'
 import sources from '../../data/stj-sources.json'
 import {canAccess} from '../../utils/mechanicAccess.js'
 const loaders=import.meta.glob('../../data/stj-generated/*.json',{import:'default'})
@@ -14,6 +16,12 @@ async function load(group){
  const rows=await loader()
  if(!Array.isArray(rows)||!rows.length)throw Error('Índice STJ indisponível.')
  cache.set(group,rows);return rows
+}
+function Highlight({value,query}){
+ return highlightSTJ(value,query).map((part,i)=>part.match?<mark className="stj-result__highlight" key={i}>{part.text}</mark>:part.text)
+}
+function LegalText({value,query}){
+ return <div className="stj-result__text">{stjParagraphs(value).map((paragraph,i)=><p key={i}><Highlight value={paragraph} query={query}/></p>)}</div>
 }
 export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
  const navigate=useNavigate()
@@ -42,21 +50,27 @@ export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
    <div className="record-form__actions"><button className="primary-button" disabled={busy||query.trim().length<3} type="submit"><Search size={16}/> {busy?'Pesquisando…':'Pesquisar'}</button></div>
   </form>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  {result&&<div className="jurisprudencia-list" aria-busy={busy}>
-   <p>{result.total} resultado(s) no acervo parcial · Página {result.page}</p>
+  {result&&<div className="stj-results" aria-busy={busy}>
+   <div className="stj-results__summary"><strong>{result.total} resultado(s)</strong><span>Acervo parcial · Página {result.page} de {Math.max(1,Math.ceil(result.total/10))}</span></div>
    {!result.rows.length&&<p>Nenhum resultado neste recorte. Consulte a pesquisa completa do STJ.</p>}
-   {result.rows.map(row=><article className="jurisprudencia-card" key={row.id}>
-    <span className="jurisprudencia-card__eyebrow">STJ · {row.orgao}</span><strong>{row.numeroProcesso}</strong>
-    <p>{[row.relator,row.data,row.publicacao].filter(Boolean).join(' · ')}</p>
-    <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.ementa}</p>
-    {row.tese&&<p><strong>Tese:</strong> {row.tese}</p>}
-    {row.decisao&&<details><summary>Decisão constante do espelho (não é o inteiro teor)</summary><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.decisao}</p></details>}
-    <a className="table-link" href={row.source} target="_blank" rel="noreferrer">Arquivo oficial · espelho {row.id}</a>
-    <div className="record-form__actions"><button type="button" className="secondary-button" onClick={()=>copy(row)}><Copy size={15}/> Copiar citação</button>
+   {result.rows.map(row=><article className="process-card stj-result" key={row.id}>
+    <header className="stj-result__header">
+     <div className="stj-result__identity"><span className="process-card__folder"><Scale size={19} aria-hidden="true"/></span><div><span className="stj-result__eyebrow">STJ · <Highlight value={row.orgao} query={query}/></span><h5><Highlight value={row.numeroProcesso} query={query}/></h5></div></div>
+     <a className="process-card__access" href={row.source} target="_blank" rel="noreferrer" aria-label={'Arquivo oficial · espelho '+row.id}>Arquivo oficial <ExternalLink size={15} aria-hidden="true"/></a>
+    </header>
+    <div className="stj-result__meta">
+     {row.relator&&<span><UserRound size={15} aria-hidden="true"/><span>Relator: <Highlight value={row.relator} query={query}/></span></span>}
+     {row.data&&<span><CalendarDays size={15} aria-hidden="true"/><span>Julgamento: {row.data}</span></span>}
+     {row.publicacao&&<span><FileText size={15} aria-hidden="true"/><span>Publicação: {row.publicacao}</span></span>}
+    </div>
+    <section className="stj-result__body"><h6>Ementa</h6><LegalText value={row.ementa} query={query}/></section>
+    {row.tese&&<section className="stj-result__body"><h6>Tese</h6><LegalText value={row.tese} query={query}/></section>}
+    {row.decisao&&<details className="stj-result__decision"><summary>Decisão constante do espelho (não é o inteiro teor)</summary><LegalText value={row.decisao} query={query}/></details>}
+    <div className="process-card__footer stj-result__footer"><small>Espelho {row.id}</small><div className="stj-result__actions"><button type="button" className="secondary-button" onClick={()=>copy(row)}><Copy size={15}/> Copiar citação</button>
      {!onInsert&&canSave&&<button type="button" className="secondary-button" disabled={disabled} onClick={()=>save(row)}><BookmarkPlus size={15}/> Revisar e salvar</button>}
      {onInsert&&<button type="button" className="secondary-button" disabled={disabled} onClick={()=>{try{if(!onInsert(citation(row)))throw Error('Posicione o cursor em um parágrafo editável.');setNotice('Citação inserida. Revise antes de salvar.')}catch(e){setNotice(e.message)}}}>Inserir na minuta</button>}
-    </div></article>)}
-   <div className="record-form__actions"><button type="button" className="secondary-button" disabled={busy||result.page===1} onClick={()=>search(result.page-1)}>Anterior</button><button type="button" className="secondary-button" disabled={busy||result.page*10>=result.total} onClick={()=>search(result.page+1)}>Próxima</button></div>
+    </div></div></article>)}
+   <div className="stj-results__pagination"><button type="button" className="secondary-button" disabled={busy||result.page===1} onClick={()=>search(result.page-1)}>Anterior</button><button type="button" className="secondary-button" disabled={busy||result.page*10>=result.total} onClick={()=>search(result.page+1)}>Próxima</button></div>
   </div>}
   <div className="record-form__actions" aria-label="Portais oficiais">{links.map(([label,url])=><a key={url} href={url} target="_blank" rel="noreferrer" className="secondary-button"><ExternalLink size={15}/> {label}</a>)}</div>
  </section>
