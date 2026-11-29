@@ -274,3 +274,28 @@ test('nova minuta abre com estrutura processual e dados pendentes, rascunho reab
  await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:'Contestação QA'}).getByRole('button',{name:'Continuar',exact:true}).click()
  await expect(editor.locator('p[data-legal-role="case"]')).toHaveCount(1);expect(db.getData().prazos.a.minuta.texto).toBe(original)
 });
+
+test('configuração da abertura é salva e aplicada automaticamente com fundamento editável',async({page})=>{
+ await fixture(page);await login(page);await page.goto(origin+'/#/configuracoes')
+ await page.getByRole('button',{name:'Peticionamento',exact:true}).last().click()
+ await page.getByRole('button',{name:/Padrão geral de petições/}).click()
+ await page.getByRole('button',{name:'Novo padrão'}).click()
+ await page.getByRole('button',{name:'Estrutura inicial',exact:true}).click()
+ await page.getByLabel('Ente representado',{exact:true}).fill('Município de Exemplo')
+ await page.getByLabel('Novo tipo de peça',{exact:true}).fill('Contestação QA')
+ await page.getByRole('button',{name:'Adicionar tipo'}).click()
+ await page.getByLabel('Fundamento legal padrão').fill('art. 335 do CPC')
+ await page.getByLabel('Texto posterior ao título').fill('à pretensão de {{parte}}.')
+ await page.getByRole('button',{name:'Salvar modelo'}).click()
+ await expect(page.getByText('Modelo salvo na biblioteca.')).toBeVisible()
+ await openCard(page,'Contestação QA','Fazer',true)
+ const ed=page.getByRole('textbox',{name:'Texto da minuta'})
+ await expect(ed).toContainText('O MUNICÍPIO DE EXEMPLO')
+ await expect(ed).toContainText('art. 335 do CPC')
+ await expect(ed).toContainText('à pretensão de Parte fictícia.')
+ await page.getByRole('button',{name:'Preencher campos pendentes'}).click()
+ await page.getByRole('dialog',{name:'Preencher campos pendentes'}).getByLabel('Órgão judicial').fill('AO JUÍZO DA VARA FICTÍCIA')
+ await page.getByRole('button',{name:'Aplicar campos'}).click()
+ await expect(ed).toContainText('AO JUÍZO DA VARA FICTÍCIA')
+ await expect(page.getByRole('button',{name:'Preencher campos pendentes'})).toHaveCount(0)
+});

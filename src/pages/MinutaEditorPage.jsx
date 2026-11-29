@@ -1,5 +1,5 @@
 
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Navigate,useNavigate,useParams} from 'react-router-dom'
 import {ArrowLeft,AlignLeft,AlignCenter,AlignRight,AlignJustify,Bold,Italic,Underline,List,ListOrdered,IndentDecrease,IndentIncrease,Undo2,Redo2,Save,CheckCircle2,X,Scale} from 'lucide-react'
 import {EditorState,Selection} from 'prosemirror-state'
@@ -123,7 +123,8 @@ function EditorWorkspace({id,user,loaded}){
     function shortcut(event){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();if(!locked.current)persist(false)}}
     globalThis.addEventListener('keydown',shortcut);return()=>globalThis.removeEventListener('keydown',shortcut)
   })
-  const pending=viewRef.current?unresolvedVariables(viewRef.current.state.doc):[]
+  const pendingDoc=viewRef.current?.state.doc||loaded.document
+  const pending=useMemo(()=>unresolvedVariables(pendingDoc),[pendingDoc])
   const [fieldDialog,setFieldDialog]=useState(false),[fieldValues,setFieldValues]=useState({})
   const status=busy?'Salvando…':error?'Não salvo':dirty?'Alterações não salvas':saved?.status==='concluida'?'Minuta concluída':saved?'Rascunho salvo':'Minuta nova'
   const tool=(Icon,label,command,active,available=true)=><button type="button" title={label} aria-label={label} aria-pressed={active==null?undefined:active} disabled={disabled||!toolbar||!available} onMouseDown={e=>e.preventDefault()} onClick={()=>run(command)}><Icon size={18} strokeWidth={1.8}/></button>

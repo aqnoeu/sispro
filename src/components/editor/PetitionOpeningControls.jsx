@@ -7,7 +7,7 @@ export function PetitionOpeningControls({value={},upstream={},onChange}){
  function scalar(k,v){const next={...value};if(v.trim())next[k]=v;else delete next[k];onChange(next)}
  function patch(k,v){onChange({...value,pieces:{...value.pieces,[key]:{...selected,...own,label:name,[k]:v}}})}
  function inherit(){const next={...value.pieces};delete next[key];onChange({...value,pieces:next})}
- function add(){const label=newName.trim(),k=normalizePiece(label);if(!k||['__proto__','constructor','prototype'].includes(k))return;setName(label);setNewName('');if(!Object.hasOwn(pieces,k))onChange({...value,pieces:{...value.pieces,[k]:{...GENERIC_OPENING,label}}})}
+ function add(){const label=newName.trim(),k=normalizePiece(label);if(!k||['__proto__','constructor','prototype'].includes(k))return;setName(Object.hasOwn(pieces,k)?pieces[k].label:label);setNewName('');if(!Object.hasOwn(pieces,k))onChange({...value,pieces:{...value.pieces,[k]:{...GENERIC_OPENING,label}}})}
  return <div className="petition-opening-settings">
  <p>As aberturas próprias substituem as herdadas por tipo de peça. As referências do CPC são sugestões para o procedimento civil comum: confira o rito aplicável. Nenhum dado do processo é inferido a partir da comarca.</p>
  <div className="petition-form-grid">
