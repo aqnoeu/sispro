@@ -4,6 +4,8 @@ on:
     branches: [develop, lab]
     paths:
       - 'lab/**'
+      - 'supabase/functions/sispro-lab-drive-read/**'
+      - 'tests/lab-integrations.test.mjs'
       - 'src/services/cloud/lab-client.js'
       - 'src/contexts/AuthContext.jsx'
       - 'src/data/preview.js'
@@ -23,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/lab-auth.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
+      - run: node --test tests/lab-auth.test.mjs tests/lab-integrations.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
       - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npm run build -- --mode lab
