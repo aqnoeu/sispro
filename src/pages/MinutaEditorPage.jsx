@@ -5,6 +5,8 @@ import {ArrowLeft,AlignLeft,AlignCenter,AlignRight,AlignJustify,Bold,Italic,Unde
 import {EditorState,Selection} from 'prosemirror-state'
 import {JurisprudenciaPesquisa} from '../components/ui/JurisprudenciaPesquisa'
 import {unresolvedVariables,insertJurisprudence} from '../utils/minutaLibrary.mjs'
+import {initialMinuta} from '../utils/minutaInitial.mjs'
+import {callLibrary} from '../services/local/minutaLibraryStore'
 import {MinutaQuickTools} from '../components/editor/MinutaQuickTools'
 import {MinutaLibraryTools} from '../components/editor/MinutaLibraryTools'
 import {MinutaFileTools} from '../components/editor/MinutaFileTools'
@@ -37,7 +39,14 @@ function MinutaLoader({id,user}){
   const [loaded,setLoaded]=useState(null),[error,setError]=useState(''),[retry,setRetry]=useState(0)
   useEffect(()=>{
     let active=true
-    loadMinuta(id,user).then(result=>{const document=readMinutaDocument(result.prazo.minuta);if(active)setLoaded({...result,document})}).catch(e=>{if(active)setError(e.message||'Não foi possível abrir a minuta.')})
+    loadMinuta(id,user).then(async result=>{
+      let document,initialWarning=''
+      if(result.prazo.minuta==null&&result.canWrite){
+        try{document=initialMinuta(result,await callLibrary(user,'list'))}
+        catch(e){document=initialMinuta(result);initialWarning='Não foi possível aplicar o padrão cadastrado. Estrutura básica aberta; confira as regras e os dados antes de salvar.'}
+      }else document=readMinutaDocument(result.prazo.minuta)
+      if(active)setLoaded({...result,document,initialWarning})
+    }).catch(e=>{if(active)setError(e.message||'Não foi possível abrir a minuta.')})
     return()=>{active=false}
   },[id,user.uid,user.profileMode,retry])
   if(!loaded)return <main className="minuta-editor-loading"><h1>Editor de minutas</h1><p role={error?'alert':'status'}>{error||'Carregando minuta…'}</p><button className="secondary-button" onClick={()=>historyBack()}>Voltar para Minutas</button>{error&&<button className="primary-button" onClick={()=>{setError('');setRetry(n=>n+1)}}>Tentar novamente</button>}</main>
@@ -142,6 +151,7 @@ function EditorWorkspace({id,user,loaded}){
       <div className="minuta-editor-identity"><h1>{loaded.prazo.item||'Minuta'}</h1><small>{loaded.prazo.processo??loaded.prazo.numeroProcesso} {loaded.prazo.vencimento?'· '+formatDateLabel(loaded.prazo.vencimento):''}</small></div>
       <div className="minuta-editor-save"><span role="status" className={error?'minuta-save-error':dirty?'minuta-save-dirty':''}>{status}</span>{!readOnly&&<><button className="secondary-button" type="button" disabled={busy} onClick={()=>persist(false)}><Save size={17}/> Salvar rascunho</button><button className="primary-button" type="button" disabled={busy||words===0} onClick={()=>persist(true)}><CheckCircle2 size={17}/> Concluir minuta</button></>}{readOnly&&<span>Somente leitura</span>}</div>
     </section>
+    {loaded.initialWarning&&<div className="minuta-editor-initial-warning" role="status">{loaded.initialWarning}</div>}
     {error&&<div className="minuta-editor-error" role="alert">{error} {dirty?'Suas alterações continuam nesta tela.':''}</div>}
     <section className="minuta-editor-controls"><div className="minuta-editor-tabs" role="group" aria-label="Abas do editor">{["Texto","Inserir","Página","Arquivo","Modelos"].map(name=><button type="button" key={name} aria-pressed={tab===name} onMouseDown={e=>e.preventDefault()} onClick={()=>setTab(name)}>{name}</button>)}</div><div hidden={tab!=="Texto"} className="minuta-toolbar" role="toolbar" aria-label="Formatação de texto">
       <div className="minuta-tool-group">{tool(Undo2,'Desfazer',undo,null,toolbar?.undo)}{tool(Redo2,'Refazer',redo,null,toolbar?.redo)}</div>
