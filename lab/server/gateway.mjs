@@ -1,8 +1,11 @@
 // Lab-only gateway. No provider credentials or Supabase tokens are returned to the browser.
 import { CloudClient } from '../../src/services/cloud/client.js'
+import {workspaceView,changeWorkspace,libraryView,driveCommand,COPY_MAX} from './integrations.mjs'
+import {PrivateStore,libraryCopy,fileOperation,BLOCK} from './private-storage.mjs'
+import {accessLevel} from '../../src/utils/mechanicAccess.js'
 const COOKIE='__Host-sispro-lab', TTL=30*60*1000
 const routePrefix='/api/lab/'
-const operations=new Set(['login','session','profile','logout','workspace'])
+const operations=new Set(['login','session','profile','logout','workspace','workspace-copy','library-list','library-copy','drive-read','private-file'])
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
 const randomId=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
 const encoder=new TextEncoder(), decoder=new TextDecoder()
@@ -12,11 +15,12 @@ const setCookie=(value,age)=>COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameS
 const clearCookie=()=>setCookie('',0)
 const cookieId=request=>{const values=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));return values.length===1&&/^[a-f0-9]{64}$/.test(values[0].slice(COOKIE.length+1))?values[0].slice(COOKIE.length+1):null}
 function enabled(env){try{const u=new URL(env.LAB_ORIGIN);return env.LAB_AUTH_ENABLED==='approved'&&u.protocol==='https:'&&u.origin===env.LAB_ORIGIN&&/^[a-f0-9]{64}$/.test(env.LAB_SESSION_KEY||'')&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.LAB_SUPABASE_URL||'')&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.LAB_SUPABASE_KEY||'')&&env.LAB_SESSIONS&&env.LAB_RATE}catch{return false}}
-async function json(request){
+const bodyLimit=op=>op==='workspace-copy'?COPY_MAX+4096:op==='library-copy'?900000:op==='private-file'?Math.ceil(BLOCK/3)*4+4096:4096
+async function json(request,max=4096){
  if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))throw fail(415)
  const reader=request.body?.getReader();if(!reader)throw fail(400)
  let total=0, chunks=[]
- try{for(;;){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>4096){await reader.cancel();throw fail(413)}chunks.push(value)}}finally{reader.releaseLock()}
+ try{for(;;){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>max){await reader.cancel();throw fail(413)}chunks.push(value)}}finally{reader.releaseLock()}
  const bytes=new Uint8Array(total);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length}
  let b;try{b=JSON.parse(decoder.decode(bytes))}catch{throw fail(400)}
  if(!b||typeof b!=='object'||Array.isArray(b))throw fail(400);return b
@@ -55,12 +59,14 @@ export class LabSession {
   if(!u||!c.session||c.session.uid!==r.uid||c.session.mode!==r.mode||r.expires<=Date.now()){await this.clear();throw fail(403)}
   return {c,u,expires:r.expires}
  }
+ private(id){return new PrivateStore(this.storage,this.env.LAB_SESSION_KEY,id)}
+ async copy(id){return this.private(id).read('workspace')}
  async handle(req){
   try{
    if(!enabled(this.env))throw fail(403)
    const id=req.headers.get('X-Lab-Internal-Id'),op=new URL(req.url).pathname.slice(1)
    if(!/^[a-f0-9]{64}$/.test(id||'')||req.method!=='POST'||!operations.has(op))throw fail(403)
-   const b=await json(req)
+   const b=await json(req,bodyLimit(op))
    if(op==='login'){
     if(!validLogin(b)||await this.storage.get('session'))throw fail(400)
     const c=client(this.env,this.fetcher)
@@ -84,12 +90,44 @@ export class LabSession {
    if(op==='session'&&exact(b,[]))return response(summary(u,expires))
    if(op==='profile'&&exact(b,['mode'])&&['ceo','pgm'].includes(b.mode)){
     if(c.session.user.profileMode!=='ceo'||!c.session.user.canTestPgm)throw fail(403);
-    const next=await c.switchProfile(b.mode);if(Date.now()>=expires)throw fail(401);await this.save(id,c,expires);return response(summary(next,expires))
+    const next=await c.switchProfile(b.mode);if(Date.now()>=expires)throw fail(401);await this.clear();await this.save(id,c,expires);return response(summary(next,expires))
    }
    // Data access is separately gated for stage 4. No arbitrary URL, table, RPC or target uid is accepted.
    if(op==='workspace'&&exact(b,[])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'){
     const data=await c.read();if(Date.now()>=expires)throw fail(401)
-    return response({data:data.data,revision:data.revision,levels:data.levels||u.levels||{}})
+    const view=await workspaceView(data,u,await this.copy(id));return response({data:view.data,revision:view.revision,levels:view.levels})
+   }
+   if(op==='workspace-copy'&&exact(b,['expected','changes'])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'&&this.env.LAB_COPY_ENABLED==='approved'){
+    const raw=await c.read(),copy=await changeWorkspace(raw,u,await this.copy(id),b.expected,b.changes);
+    if(Date.now()>=expires)throw fail(401);
+    await this.private(id).write('workspace',copy);return response({revision:copy.revision})
+   }
+   if(op==='library-list'&&exact(b,[])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'){
+    const result=await c.minutaLibrary('list',{});if(Date.now()>=expires)throw fail(401);
+    if(this.env.LAB_COPY_ENABLED!=='approved')return response(libraryView(result,u));
+    return response(libraryCopy(result,u,await this.private(id).read('library'),'list').view)
+   }
+   if(op==='library-copy'&&exact(b,['action','entry'])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'&&this.env.LAB_COPY_ENABLED==='approved'&&['save','delete'].includes(b.action)){
+    const result=await c.minutaLibrary('list',{}),store=this.private(id),out=libraryCopy(result,u,await store.read('library'),b.action,b.entry);
+    if(Date.now()>=expires)throw fail(401);await store.write('library',out.copy);return response(out.view)
+   }
+   if(op==='private-file'&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'&&this.env.LAB_COPY_ENABLED==='approved'&&this.env.LAB_PRIVATE_FILES_ENABLED==='approved'&&u.profileMode!=='ceo'&&accessLevel(u,'autos')>=1&&accessLevel(u,'processos')>=1){
+    if(b.action==='status'&&exact(b,['action']))return response({connected:true,configured:true,busy:false,account:'',driveAvailable:u.profileMode==='pgm'&&this.env.LAB_DRIVE_READ_ENABLED==='approved'&&/^[a-f0-9]{64}$/.test(this.env.LAB_DRIVE_GATEWAY_SECRET||'')});
+    const view=await workspaceView(await c.read(),u,await this.copy(id)),process=view.data.processos?.[b.processId];
+    if(!Object.hasOwn(view.data.processos||{},b.processId)||!process?.numero)throw fail(403);
+    const result=await fileOperation(this.private(id),b,{processId:b.processId,numero:process.numero},accessLevel(u,'autos')>=2);
+    if(Date.now()>=expires)throw fail(401);return response(result)
+   }
+   if(op==='drive-read'&&this.env.LAB_DRIVE_READ_ENABLED==='approved'&&u.profileMode==='pgm'&&/^[a-f0-9]{64}$/.test(this.env.LAB_DRIVE_GATEWAY_SECRET||'')){
+    const command=driveCommand(b);
+    // Dedicated endpoint, not spoofing the official browser origin.
+    const r=await this.fetcher(this.env.LAB_SUPABASE_URL+'/functions/v1/sispro-lab-drive-read',{method:'POST',headers:{apikey:this.env.LAB_SUPABASE_KEY,Authorization:'Bearer '+c.session.token,'X-Lab-Gateway':this.env.LAB_DRIVE_GATEWAY_SECRET,'Content-Type':'application/json'},body:JSON.stringify(command),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(120000)});
+    if(!r.ok)throw fail(r.status===401||r.status===403?403:503);
+    // Bounded response, never forwarding upstream headers or tokens.
+    const reader=r.body?.getReader();if(!reader)throw fail(503);let total=0,chunks=[];
+    try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>7*1024*1024){await reader.cancel();throw fail(413)}chunks.push(value)}}finally{reader.releaseLock()}
+    const bytes=new Uint8Array(total);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length}
+    if(Date.now()>=expires)throw fail(401);return response(JSON.parse(decoder.decode(bytes)))
    }
    throw fail(403)
   }catch(e){return deny(e)}
@@ -108,7 +146,7 @@ export function createGateway(env){
   if(!enabled(env))return response({error:'Acesso indisponível.'},503)
   if(url.origin!==env.LAB_ORIGIN||url.search||request.method!=='POST'||!operations.has(op)||request.headers.get('origin')!==env.LAB_ORIGIN||request.headers.get('X-Sispro-Lab')!=='1'||(request.headers.get('Sec-Fetch-Site')&&!['same-origin','none'].includes(request.headers.get('Sec-Fetch-Site'))))return response({error:'Acesso não autorizado.'},403)
   try{
-   const b=await json(request),old=cookieId(request)
+   const b=await json(request,bodyLimit(op)),old=cookieId(request)
    if(op==='login'){
     if(!validLogin(b))throw fail(400)
     // CF-Connecting-IP is set by Cloudflare at ingress; never trust a client-supplied forwarding chain.

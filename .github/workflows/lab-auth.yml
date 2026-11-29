@@ -4,6 +4,11 @@ on:
     branches: [develop, lab]
     paths:
       - 'lab/**'
+      - 'tests/lab-private.test.mjs'
+      - 'tests/browser/lab.spec.cjs'
+      - 'src/pages/AutosPage.jsx'
+      - 'supabase/functions/sispro-lab-drive-read/**'
+      - 'tests/lab-integrations.test.mjs'
       - 'src/services/cloud/lab-client.js'
       - 'src/contexts/AuthContext.jsx'
       - 'src/data/preview.js'
@@ -14,7 +19,7 @@ permissions:
   contents: read
 jobs:
   auth:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -23,13 +28,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/lab-auth.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund
+      - run: node --test tests/lab-auth.test.mjs tests/lab-integrations.test.mjs tests/lab-private.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1
       - run: npm test
       - run: npm run build -- --mode lab
       - name: Verify isolated Lab build
         run: |
           node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const html=fs.readFileSync('dist/index.html','utf8'); assert.ok(html.includes('<title>Lab</title>')); assert.ok(html.includes(\"connect-src 'self';\")); assert.ok(!html.includes('supabase.co'));"
+
+      - name: Browser Lab over local HTTPS, real gateway and fictitious providers
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/lab-fixture-key.pem -out /tmp/lab-fixture-cert.pem -days 1 -subj '/CN=127.0.0.1'
+          npx playwright install --with-deps chromium
+          npx playwright test tests/browser/lab.spec.cjs --workers=1 --reporter=line
 
   postgres:
     runs-on: ubuntu-latest
@@ -54,6 +65,6 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for file in tests/sql/lab-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql tests/sql/lab-auth-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql tests/sql/permission-session-regression.sql tests/sql/lab-auth-regression.sql; do
+          for file in tests/sql/lab-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql docs/sql/delete-test-role.sql docs/sql/institution-fixed-roles-and-cabinet-members.sql tests/sql/lab-auth-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql tests/sql/permission-session-regression.sql tests/sql/lab-auth-regression.sql docs/sql/minuta-library.sql docs/sql/minuta-library-context.sql tests/sql/minuta-library-regression.sql; do
             docker exec -i "$DB_CONTAINER" psql -U postgres -d sispro_lab_test -v ON_ERROR_STOP=1 < "$file"
           done
