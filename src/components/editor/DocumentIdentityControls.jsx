@@ -1,5 +1,5 @@
 
-import {useState,useRef} from 'react'
+import {useState,useRef,useLayoutEffect} from 'react'
 import {Upload,Image as ImageIcon} from 'lucide-react'
 import {encodeLocalImage} from '../../utils/minutaInsert.mjs'
 import {IDENTITY_IMAGE_LIMIT,IDENTITY_SLOTS,identityGeometry,identityVisible} from '../../utils/documentIdentity.mjs'
@@ -17,10 +17,11 @@ export function identityTextStyle(geometry,slot,index){
 }
 export function DocumentIdentityControls({value={},upstream={},rules={},onChange,disabled=false}){
  const [busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(0)
- const gate=useRef(false)
+ const gate=useRef(false),viewport=useRef(null),[scale,setScale]=useState(.32)
  const effective={...upstream,...value},margins=rules.margins?.enabled?rules.margins.value:DEFAULT_MARGINS
  const page={orientation:'portrait',paper:rules.paper?.enabled?rules.paper.value:'a4',header:'',footer:'',numbering:rules.numbering?.locked?!!rules.numbering.value:effective.numbering??(rules.numbering?.enabled?!!rules.numbering.value:false),identity:effective}
  const dim=pageDimensions(page.orientation,page.paper)
+ useLayoutEffect(()=>{const el=viewport.current;if(!el)return;const resize=()=>setScale(el.clientWidth/(dim.width*96/25.4));resize();const observer=new ResizeObserver(resize);observer.observe(el);return()=>observer.disconnect()},[dim.width])
  function inherit(k){const next={...value};delete next[k];onChange(next)}
  function put(k,v){onChange({...value,[k]:v})}
  async function choose(k,e){const file=e.target.files?.[0];e.target.value='';if(!file||gate.current)return;gate.current=true;setBusy(k);setError('');try{const image=await encodeLocalImage(file,IDENTITY_IMAGE_LIMIT);put(k,{...image,widthMm:160,heightMm:18,offsetMm:5,align:'center',pages:'all'})}catch(e){setError(e.message||'Não foi possível preparar a imagem.')}finally{setBusy('');gate.current=false}}
@@ -37,7 +38,7 @@ export function DocumentIdentityControls({value={},upstream={},rules={},onChange
  <label>Numeração de páginas<select aria-label="Numeração da identidade" value={Object.hasOwn(value,'numbering')?String(value.numbering):'inherit'} disabled={disabled||!!busy||!!rules.numbering?.locked} onChange={e=>e.target.value==='inherit'?inherit('numbering'):put('numbering',e.target.value==='true')}><option value="inherit">Herdar</option><option value="true">Numerar</option><option value="false">Não numerar</option></select></label>
  {error&&<p role="alert">{error}</p>}
  </div><aside className="identity-preview"><strong>Prévia física</strong><div className="petition-filter"><button type="button" className="secondary-button" aria-pressed={preview===0} onClick={()=>setPreview(0)}>Primeira página</button><button type="button" className="secondary-button" aria-pressed={preview===1} onClick={()=>setPreview(1)}>Página seguinte</button></div>
- <div className="identity-preview-viewport" style={{aspectRatio:dim.width+'/'+dim.height}}><div className="identity-preview-sheet" style={{width:dim.width+'mm',height:dim.height+'mm','--preview-ratio':dim.width}}>
+ <div className="identity-preview-viewport" ref={viewport} style={{aspectRatio:dim.width+'/'+dim.height}}><div className="identity-preview-sheet" style={{width:dim.width+'mm',height:dim.height+'mm',zoom:scale}}>
  {IDENTITY_SLOTS.map(k=><IdentityPageImage key={k} geometry={identityGeometry(k,page,margins,dim)} slot={k} index={preview}/>)}
  <div className="identity-preview-body" style={{top:margins.top+'mm',left:margins.left+'mm',right:margins.right+'mm',bottom:margins.bottom+'mm'}}><b>AO JUÍZO DA VARA COMPETENTE</b><p>Processo n.º 0000000-00.2026</p><div className="identity-preview-spacer"/><p>O ente público, por sua representação judicial, vem apresentar</p><b className="identity-preview-title">CONTESTAÇÃO</b><p>Exemplo fictício de petição para conferir a identidade documental.</p></div>
  {page.numbering&&<span className="identity-preview-number" style={{right:margins.right+'mm',bottom:(identityTextStyle(identityGeometry('footer',page,margins,dim),'footer',preview)?.bottom||'2mm')}}>{preview+1} / 2</span>}
