@@ -274,3 +274,14 @@ test('nova minuta abre com estrutura processual e dados pendentes, rascunho reab
  await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:'Contestação QA'}).getByRole('button',{name:'Continuar',exact:true}).click()
  await expect(editor.locator('p[data-legal-role="case"]')).toHaveCount(1);expect(db.getData().prazos.a.minuta.texto).toBe(original)
 });
+
+test('Minutas alterna cartões e linhas, conserva grupos e ações e restaura preferência',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});await fixture(page);await login(page);await page.getByRole('button',{name:'Minutas',exact:true}).click();
+ const list=page.getByRole('button',{name:'Exibir em lista'}),grid=page.getByRole('button',{name:'Exibir em grade'});
+ await expect(grid).toHaveAttribute('aria-pressed','true');await expect(page.locator('.minutas-section')).toHaveCount(2);await expect(page.locator('.minutas-shelf--grid article')).toHaveCount(2);
+ await list.click();await expect(list).toHaveAttribute('aria-pressed','true');await expect(page.locator('.minutas-shelf--list article')).toHaveCount(2);await expect(page.locator('.minutas-arrows')).toHaveCount(0);
+ const card=page.locator('article.minutas-card').filter({hasText:'Contestação QA'});await expect(card.getByRole('button',{name:'Fazer'})).toBeEnabled();await expect(card.getByRole('link',{name:'Autos'})).toBeVisible();await card.getByRole('button',{name:'Comentar'}).click();await expect(page.getByRole('dialog',{name:'Comentários'})).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).last().click();
+ await page.getByRole('textbox',{name:'Pesquisar minutas'}).fill('Contestação QA');await expect(page.locator('.minutas-card')).toHaveCount(1);await page.getByRole('textbox',{name:'Pesquisar minutas'}).fill('');
+ await page.getByRole('button',{name:'Processos',exact:true}).click();await expect(page.getByRole('button',{name:'Exibir em grade'})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'Minutas',exact:true}).click();await expect(list).toHaveAttribute('aria-pressed','true');
+ await page.reload();await expect(list).toHaveAttribute('aria-pressed','true');await expect(page.locator('.minutas-shelf--list article')).toHaveCount(2);await page.setViewportSize({width:390,height:844});await expect(card.getByRole('button',{name:'Fazer'})).toBeVisible();await grid.click();await expect(page.locator('.minutas-shelf--grid article')).toHaveCount(2);
+});

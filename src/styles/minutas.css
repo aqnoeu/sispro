@@ -3,3 +3,9 @@
 
 /* Contexto de navegação do painel, sem alterar as etiquetas de estado. */
 .minutas-card.minutas-card--focused{outline:2px solid #006b9a;outline-offset:-2px;scroll-margin:16px}
+
+/* Mesmo seletor de Processos; lista horizontal sem carrossel, com os mesmos controles. */
+.minutas-view-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}.minutas-view-controls .process-view-switch button{width:44px;height:44px}.minutas-shelf--list{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;scroll-snap-type:none;container-type:inline-size}.minutas-shelf--list .minutas-card{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1.3fr) minmax(0,1fr) minmax(180px,auto);align-items:center;gap:16px;min-height:0;max-width:none;padding:12px 16px}.minutas-shelf--list .minutas-card-top{flex-direction:column;align-items:flex-start;gap:4px}.minutas-shelf--list .minutas-card-bottom{border:0;margin:0;padding:0}.minutas-shelf--list .minutas-meta>span{min-width:0;overflow-wrap:anywhere}.minutas-shelf--list .minutas-actions{justify-content:flex-end;flex-wrap:wrap}.minutas-shelf--list .minutas-status{text-align:right}
+@container(max-width:900px){.minutas-shelf--list .minutas-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.minutas-shelf--list .minutas-card-top{grid-column:1/-1;flex-direction:row}.minutas-shelf--list .minutas-card-bottom{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e7eef3;padding-top:8px}.minutas-shelf--list .minutas-status{text-align:left}}
+@container(max-width:480px){.minutas-shelf--list .minutas-card{grid-template-columns:minmax(0,1fr)}.minutas-shelf--list .minutas-card-bottom{flex-wrap:wrap}.minutas-shelf--list .minutas-actions{justify-content:flex-start}}
+@media(max-width:620px){.minutas-view-controls{width:100%}}

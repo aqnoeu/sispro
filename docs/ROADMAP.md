@@ -1,5 +1,8 @@
 # Roteiro — Sistema Procuradorias
 
+## Candidata 1.15.1 — Minutas em cartões ou linhas
+- Seletor de visualização com os mesmos ícones e estados de Processos, preferência independente por perfil, cartões como padrão. Linhas responsivas mantêm grupos, datas, etiquetas, responsáveis e ações existentes; setas apenas no carrossel. Sem migração, alteração de permissões ou dados processuais. Regressões de preferência e navegador adicionadas; CI, homologação visual, deployment e release a confirmar.
+
 ## Candidata 1.14.0 — STJ
 - Pesquisa integrada exclusivamente dos espelhos STJ (dados abertos CC BY). Recorte inicial: extrações 31/08, 30/09 e 31/10/2026, Primeira Seção e Primeira/Segunda Turmas. Downloads oficiais fixos na compilação, deduplicação por ID dentro do órgão, busca local sem enviar termos. Ementa e decisão do espelho, não inteiro teor; citações com fonte e revisão antes de salvar. STF, TJES, BNP: links oficiais; código TJES legado preservado, sem botão de consulta. Sem mudanças no banco, nas permissões ou no acervo. CI 46202945082: 111/111 testes, 9 downloads HTTP 200, 9.697 espelhos (496/3.755/5.446), 191 ocorrências de saúde somadas, build web aprovado (29 MiB dist). Preview Vercel dpl_4vSL5XGxDYZY4D9asyJiVRymzgiz READY. Publicação oficial autorizada pelo pedido de manter apenas STJ; teste interativo da interface e release Windows ainda pendentes. Atualização mensal e expansão histórica pendentes; falha de download interrompe a compilação candidata.
 
