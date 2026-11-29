@@ -1,17 +1,17 @@
 
 import {PDFDocument} from 'pdf-lib'
-import {PAGE_GAP,pageDimensions,pageCountFromOverflow} from './minutaPages.mjs'
+import {pageDimensions,measurePageLayout} from './minutaPages.mjs'
 export function downloadBytes(bytes,name,type){
  const u=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)
 }
 export function outputName(value,ext){return (String(value||'minuta').replace(/[^a-zA-Z0-9_.-]+/g,'-').replace(/^[.-]+/,'').slice(0,100)||'minuta')+'.'+ext}
 function geometry(sheet,zoom,page){
- const editor=sheet.querySelector('.ProseMirror'),frames=[...sheet.querySelectorAll('.minuta-page-frame')],rect=editor.getBoundingClientRect(),scale=zoom/100,step=rect.width+PAGE_GAP*scale
- const count=pageCountFromOverflow(editor.scrollWidth,editor.clientWidth)
+ const editor=sheet.querySelector('.ProseMirror'),frames=[...sheet.querySelectorAll('.minuta-page-frame')],layout=measurePageLayout(editor,frames[0],zoom,sheet.classList.contains('minuta-vertical-pages'))
+ const {count}=layout
  if(count>100)throw Error('Exportação limitada a 100 páginas por documento.')
  if(frames.length!==count)throw Error('A paginação ainda está sendo atualizada. Tente novamente.')
  if(sheet.querySelector('.minuta-page-notes')&&[...sheet.querySelectorAll('.minuta-page-notes')].some(el=>el.scrollHeight>el.clientHeight+1))throw Error('Distribua as notas de rodapé antes de exportar ou imprimir.')
- return {editor,frames,rect,scale,step,count,dim:pageDimensions(page.orientation,page.paper)}
+ return {editor,frames,...layout,dim:pageDimensions(page.orientation,page.paper)}
 }
 // Print uses the actual fragmented DOM, clipped to each physical sheet. Text remains native.
 export function preparePrint(sheet,zoom,page){
@@ -21,8 +21,8 @@ export function preparePrint(sheet,zoom,page){
  const style=getComputedStyle(sheet)
  for(const k of vars)root.style.setProperty(k,style.getPropertyValue(k))
  for(let i=0;i<g.count;i++){
-  const el=document.createElement('div');el.className='minuta-print-page minuta-paged-layout';const frame=g.frames[i].cloneNode(true);frame.style.left='0';el.append(frame)
-  const body=document.createElement('div');body.className='minuta-print-body minuta-paper';body.style.left='calc(-'+i+' * (var(--page-width) + var(--page-gap)))'
+  const el=document.createElement('div');el.className='minuta-print-page minuta-paged-layout'+(g.vertical?' minuta-vertical-pages':'');const frame=g.frames[i].cloneNode(true);frame.style.left='0';frame.style.top='0';el.append(frame)
+  const body=document.createElement('div');body.className='minuta-print-body minuta-paper';body.style.left=g.vertical?'0':'calc(-'+i+' * (var(--page-width) + var(--page-gap)))';body.style.top=g.vertical?'calc(-'+i+' * (var(--page-height) + var(--page-gap)))':'0'
   const clone=g.editor.cloneNode(true);clone.removeAttribute('contenteditable');clone.querySelectorAll('[contenteditable]').forEach(n=>n.removeAttribute('contenteditable'));clone.querySelectorAll('.ProseMirror-selectednode,.selectedCell').forEach(n=>n.classList.remove('ProseMirror-selectednode','selectedCell'));body.append(clone);el.append(body);root.append(el)
  }
  document.body.append(root);return root
@@ -40,9 +40,9 @@ export async function exportPdf(sheet,zoom,page){
  await document.fonts?.ready
  const g=geometry(sheet,zoom,page),pdf=await PDFDocument.create(),range=document.createRange(),factor=2
  const operations=g.frames.map(()=>[])
- const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(g.rect.width/g.scale*factor);c.height=Math.round(g.rect.height/g.scale*factor);const ctx=c.getContext('2d');if(!ctx)throw Error('Memória insuficiente para gerar o PDF.');ctx.scale(factor,factor);ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width/factor,c.height/factor);return {c,ctx}}
- const xy=(r,i)=>({x:(r.left-g.rect.left-i*g.step)/g.scale,y:(r.top-g.rect.top)/g.scale,w:r.width/g.scale,h:r.height/g.scale})
- const pageOf=r=>Math.max(0,Math.min(g.count-1,Math.floor((r.left-g.rect.left+1)/g.step)))
+ const makeCanvas=()=>{const c=document.createElement('canvas');c.width=Math.round(g.width/g.scale*factor);c.height=Math.round(g.height/g.scale*factor);const ctx=c.getContext('2d');if(!ctx)throw Error('Memória insuficiente para gerar o PDF.');ctx.scale(factor,factor);ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width/factor,c.height/factor);return {c,ctx}}
+ const xy=(r,i)=>({x:(r.left-g.rect.left-(g.vertical?0:i*g.step))/g.scale,y:(r.top-g.rect.top-(g.vertical?i*g.step:0))/g.scale,w:r.width/g.scale,h:r.height/g.scale})
+ const pageOf=r=>g.pageIndex(r)
  function box(r,draw){if(!r.width||!r.height)return;const i=pageOf(r);const q=xy(r,i);operations[i].push(ctx=>draw(ctx,q))}
  function text(s,r,style){if(!s.trim())return;box(r,(ctx,q)=>{
   const size=parseFloat(style.fontSize)||16;ctx.font=style.fontStyle+' '+style.fontWeight+' '+size+'px '+style.fontFamily;ctx.fillStyle=style.color;ctx.textBaseline='alphabetic'

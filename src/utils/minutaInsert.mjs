@@ -93,11 +93,11 @@ export function tableInfo(state){const {$from}=state.selection;for(let d=$from.d
 export const tableCommands={row:(state,dispatch)=>{const t=tableInfo(state);return !!t&&t.rows<20&&addRowAfter(state,dispatch)},column:(state,dispatch)=>{const t=tableInfo(state);return !!t&&t.cols<8&&addColumnAfter(state,dispatch)},deleteRow,deleteColumn,deleteTable}
 export const nextCell=goToNextCell(1),previousCell=goToNextCell(-1)
 // Referências são agrupadas pela geometria da coluna efetivamente renderizada.
-export function collectPageNotes(editor,count,gap,zoom){
+export function collectPageNotes(editor,count,gap,zoom,layout=null){
  const rect=editor.getBoundingClientRect(),step=rect.width+gap*zoom/100
  const notes=Array.from({length:count},()=>[])
  Array.from(editor.querySelectorAll('sup[data-minuta-note]')).forEach((el,i)=>{
-  const at=Math.max(0,Math.min(count-1,Math.floor((el.getBoundingClientRect().left-rect.left)/step)))
+  const at=Math.max(0,Math.min(count-1,(layout?layout.pageIndex(el.getBoundingClientRect()):Math.floor((el.getBoundingClientRect().left-rect.left)/step))))
   notes[at].push({number:i+1,text:el.getAttribute('data-minuta-note')})
  })
  return notes

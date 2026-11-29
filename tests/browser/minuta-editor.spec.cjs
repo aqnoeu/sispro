@@ -76,9 +76,26 @@ test('paginação real de parágrafo longo, quebra manual, cabeçalho, rodapé, 
  await editor.fill(long);
  await expect.poll(()=>page.locator('.minuta-page-frame').count()).toBeGreaterThan(1);
  const initial=await page.locator('.minuta-page-frame').count();
- const geometry=await editor.evaluate(el=>{const text=el.querySelector('p').firstChild;const a=document.createRange(),b=document.createRange();a.setStart(text,0);a.setEnd(text,7);b.setStart(text,text.length-8);b.setEnd(text,text.length);return {first:a.getBoundingClientRect().left,last:b.getBoundingClientRect().left,width:el.clientWidth,height:el.clientHeight,scroll:el.scrollWidth}});
- expect(geometry.last-geometry.first).toBeGreaterThan(geometry.width/2);
- expect(geometry.scroll).toBeGreaterThan(geometry.width);expect(geometry.height).toBeCloseTo(1123,0);
+ const geometry=await editor.evaluate(el=>{const text=el.querySelector('p').firstChild;const a=document.createRange(),b=document.createRange();a.setStart(text,0);a.setEnd(text,7);b.setStart(text,text.length-8);b.setEnd(text,text.length);const frames=[...el.closest('.minuta-sheet-layout').querySelectorAll('.minuta-page-frame')].map(x=>x.getBoundingClientRect().toJSON());return {vertical:el.closest('.minuta-sheet-layout').classList.contains('minuta-vertical-pages'),first:a.getBoundingClientRect().toJSON(),last:b.getBoundingClientRect().toJSON(),width:el.clientWidth,height:el.clientHeight,scroll:el.scrollWidth,frames}});
+ if(process.env.REQUIRE_VERTICAL_PAGES==='1')expect(geometry.vertical).toBe(true);
+ if(geometry.vertical){
+  expect(geometry.last.top-geometry.first.top).toBeGreaterThan(geometry.frames[0].height/2);
+  expect(geometry.frames[1].left).toBeCloseTo(geometry.frames[0].left,0);
+  expect(geometry.frames[1].top-geometry.frames[0].bottom).toBeCloseTo(24,0);
+  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+2);
+  const scroll=page.locator('.minuta-editor-scroll');
+  await scroll.evaluate(el=>{el.scrollTop=0});
+  await expect(page.getByTestId('page-count')).toHaveText('Página 1 de '+initial);
+  await page.getByRole('button',{name:'Próxima página'}).click();
+  await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(100);
+  await expect(page.getByTestId('page-count')).toHaveText('Página 2 de '+initial);
+  await page.getByRole('button',{name:'Página anterior'}).click();
+  await expect(page.getByTestId('page-count')).toHaveText('Página 1 de '+initial);
+ }else{
+  expect(geometry.last.left-geometry.first.left).toBeGreaterThan(geometry.width/2);
+  expect(geometry.scroll).toBeGreaterThan(geometry.width);
+  expect(geometry.height).toBeCloseTo(1123,0);
+ }
  await editor.press('Control+End');await editor.press('Control+Enter');await page.keyboard.type('Fim da petição');
  await expect.poll(()=>page.locator('.minuta-page-frame').count()).toBeGreaterThanOrEqual(initial+1);
  await page.getByRole('button',{name:'Página',exact:true}).click();
@@ -171,11 +188,10 @@ test('biblioteca pessoal: modelo de minuta, variável ausente, revisão, cancela
 test('Configurações: criar modelo independente, regras herdadas, aplicar padrão sem trocar texto',async({page})=>{
  await fixture(page);await login(page);await page.goto(origin+'/#/configuracoes')
  await page.getByRole('button',{name:'Peticionamento',exact:true}).click()
- await page.getByRole('button',{name:'Novo modelo'}).click();await page.getByLabel('Nome do modelo').fill('Padrão QA')
- await page.getByLabel('Modelo geral deste nível',{exact:false}).check()
- await page.getByRole('button',{name:'Regras de formatação',exact:true}).click();await page.getByRole('button',{name:'Carregar padrão PGM AMUR'}).click()
+ await page.getByRole('button',{name:/Padrão geral de petições/}).click();await page.getByRole('button',{name:'Novo padrão'}).click();await page.getByLabel('Nome do modelo').fill('Padrão QA')
+ await expect(page.getByText('Prévia do padrão',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Carregar padrão PGM AMUR'}).click()
  await page.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(page.getByText('Padrão QA',{exact:true})).toBeVisible()
- await page.getByRole('button',{name:'Novo modelo'}).click();await page.getByLabel('Nome do modelo').fill('Modelo independente')
+ await page.getByRole('button',{name:'Peticionamento',exact:true}).last().click();await page.getByRole('button',{name:/Modelos de petições/}).click();await page.getByRole('button',{name:'Novo modelo'}).click();await page.getByRole('button',{name:/Criar documento/}).click();await page.getByLabel('Nome do modelo').fill('Modelo independente')
  await page.getByRole('textbox',{name:'Documento do modelo'}).fill('Texto {{processo}}')
  await page.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(page.getByText('Modelo independente',{exact:true})).toBeVisible()
  await openCard(page,'Contestação QA','Fazer');const ed=page.getByRole('textbox',{name:'Texto da minuta'});await ed.fill('Conteúdo jurídico fictício')
