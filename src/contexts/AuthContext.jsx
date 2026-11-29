@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AuthContext } from './auth-context'
 import { setDemoMode, initializePreview, configureCloud } from '../services/local/database'
-import { isCloud, isPreview, createPreviewData } from '../data/preview'
+import { isCloud, isPreview, isLab, createPreviewData } from '../data/preview'
 import { CloudClient } from '../services/cloud/client.js'
+import { LabClient } from '../services/cloud/lab-client.js'
 function tabStorage(){try{return globalThis.sessionStorage}catch{return null}}
-const cloud = isCloud ? new CloudClient({url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,storage:tabStorage()}) : null
+const cloud = isLab ? new LabClient() : isCloud ? new CloudClient({url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,storage:tabStorage()}) : null
 let restoring=null
 function restoreOnce(){if(!restoring)restoring=cloud.restoreSession().finally(()=>{restoring=null});return restoring}
 if (cloud) configureCloud(cloud)
