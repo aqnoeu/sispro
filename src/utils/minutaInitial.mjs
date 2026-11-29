@@ -1,32 +1,44 @@
 
 import {minutaSchema as s,readMinutaDocument,documentPayload} from './minutaDocument.mjs'
 import {formatPetition,effectiveRules,presetRules} from './petitionRules.mjs'
+import {effectiveOpening,formalAddress,normalizePiece,GENERIC_OPENING,substituteOpening} from './petitionOpening.mjs'
 const clean=v=>typeof v==='string'?v.trim():''
-export function representedEntity(loaded,context){
- const explicit=clean(loaded.processo?.enteRepresentado)||clean(loaded.prazo?.enteRepresentado)
+export function representedEntity(loaded,context,opening={}){
+ const explicit=clean(loaded.processo?.enteRepresentado)||clean(loaded.prazo?.enteRepresentado)||clean(opening.entity)
  if(explicit)return explicit
  const name=clean(context?.institution)
  if(/^(município|municipio|estado)\s+d[eo]\s+\S/i.test(name))return name
  const match=name.match(/^procuradoria(?:\s+geral)?\s+(d[eo]\s+(?:município|municipio|estado)\s+d[eo]\s+.+)$/i)
  return match?match[1].replace(/^d[eo]\s+/i,''):''
 }
+function entityText(name){if(!name)return '{{ente_representado}}';return (/^(município|municipio|estado)\b/i.test(name)?'O ':'')+name.toLocaleUpperCase('pt-BR')}
+function representation(name){return /^(o\s+)?munic[ií]pio\b/i.test(name)?'por seu Procurador Municipal':/^(o\s+)?estado\b/i.test(name)?'por seu Procurador do Estado':'por sua representação judicial'}
 export function initialMinuta(loaded,catalog={entries:[],context:{}}){
  if(loaded.prazo.minuta!=null||!loaded.canWrite)return readMinutaDocument(loaded.prazo.minuta)
- const p=loaded.processo||{},r=loaded.prazo||{},context=catalog.context||{}
+ const p=loaded.processo||{},r=loaded.prazo||{},context=catalog.context||{},opening=effectiveOpening(catalog.entries||[])
  const field=(v,key)=>clean(v)||'{{'+key+'}}'
- const org=field(p.orgao,'orgao'),number=field(p.numero||r.processo||r.numeroProcesso,'processo'),party=field(r.parte||p.parte,'parte'),entity=field(representedEntity(loaded,context),'ente_representado'),piece=field(r.item,'peca')
- const address=/^ao ju[ií]zo\b|^excelent[ií]ssim|^merit[ií]ssim/i.test(org)?org:'AO JUÍZO DE '+org
- const paragraph=(role,text,attrs={})=>s.nodes.paragraph.create({legalRole:role,...attrs},text?s.text(text):null)
+ const org=clean(p.orgao)||clean(r.orgao),number=field(clean(p.numero)||clean(r.processo)||clean(r.numeroProcesso),'processo'),party=field(clean(r.parte)||clean(p.parte),'parte'),name=representedEntity(loaded,context,opening),piece=field(r.item,'peca')
+ const selected=Object.hasOwn(opening.pieces,normalizePiece(piece))?opening.pieces[normalizePiece(piece)]:GENERIC_OPENING
+ const address=formalAddress(org,number,piece)
+ const values={orgao:field(org,'orgao'),enderecamento:address,processo:number,parte:party,peca:piece,ente_representado:entityText(name),representacao:opening.representation||representation(name),fundamento:selected.basis?', com fundamento no '+selected.basis:'',id_decisao:'{{id_decisao}}',id_documento:'{{id_documento}}'}
+ const text=t=>substituteOpening(t,values)
+ const paragraph=(role,content,attrs={})=>s.nodes.paragraph.create({legalRole:role,...attrs},content?s.text(content):null)
+ function body(template){
+  const content=[]
+  for(const part of template.split(/(\{\{ente_representado\}\}|\{\{parte\}\})/g)){
+   if(!part)continue
+   const v=text(part);if(v)content.push(s.text(v,/^\{\{(?:ente_representado|parte)\}\}$/.test(part)?[s.marks.strong.create()]:[]))
+  }
+  return s.nodes.paragraph.create({legalRole:'body',align:'justify'},content)
+ }
  const doc=s.nodes.doc.create(null,[
-  paragraph('address',address),
+  paragraph('address',opening.address?text(opening.address):address),
   paragraph('case','Processo n.º '+number),
-  paragraph('body',entity+', por sua representação judicial, vem, respeitosamente, apresentar a presente peça:',{align:'justify'}),
-  paragraph('title',piece),
-  paragraph('body','Parte contrária/interessada: '+party,{align:'justify'}),
-  paragraph('body','')
+  body(selected.before),paragraph('body',''),
+  paragraph('title',piece),paragraph('body',''),
+  body(selected.after),paragraph('body','')
  ])
- // A default opening exists for every institution; configured rules override defaults, including disabled rules.
- const preset=presetRules(),defaults=Object.fromEntries(['addressBold','caseBold','caseGap','titleBox'].map(k=>[k,preset[k]]))
+ const preset=presetRules(),defaults=Object.fromEntries(['addressBold','caseBold','caseGap','titleBox','align','first','line','before','after'].map(k=>[k,preset[k]]))
  const rules={...defaults,...effectiveRules(catalog.entries||[]).rules}
  const result=formatPetition(doc,rules);documentPayload(result);return result
 }
