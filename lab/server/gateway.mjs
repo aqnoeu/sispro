@@ -1,9 +1,11 @@
 // Lab-only gateway. No provider credentials or Supabase tokens are returned to the browser.
 import { CloudClient } from '../../src/services/cloud/client.js'
 import {workspaceView,changeWorkspace,libraryView,driveCommand,COPY_MAX} from './integrations.mjs'
+import {PrivateStore,libraryCopy,fileOperation,BLOCK} from './private-storage.mjs'
+import {accessLevel} from '../../src/utils/mechanicAccess.js'
 const COOKIE='__Host-sispro-lab', TTL=30*60*1000
 const routePrefix='/api/lab/'
-const operations=new Set(['login','session','profile','logout','workspace','workspace-copy','library-list','drive-read'])
+const operations=new Set(['login','session','profile','logout','workspace','workspace-copy','library-list','library-copy','drive-read','private-file'])
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
 const randomId=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
 const encoder=new TextEncoder(), decoder=new TextDecoder()
@@ -13,6 +15,7 @@ const setCookie=(value,age)=>COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameS
 const clearCookie=()=>setCookie('',0)
 const cookieId=request=>{const values=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));return values.length===1&&/^[a-f0-9]{64}$/.test(values[0].slice(COOKIE.length+1))?values[0].slice(COOKIE.length+1):null}
 function enabled(env){try{const u=new URL(env.LAB_ORIGIN);return env.LAB_AUTH_ENABLED==='approved'&&u.protocol==='https:'&&u.origin===env.LAB_ORIGIN&&/^[a-f0-9]{64}$/.test(env.LAB_SESSION_KEY||'')&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.LAB_SUPABASE_URL||'')&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.LAB_SUPABASE_KEY||'')&&env.LAB_SESSIONS&&env.LAB_RATE}catch{return false}}
+const bodyLimit=op=>op==='workspace-copy'?COPY_MAX+4096:op==='library-copy'?900000:op==='private-file'?Math.ceil(BLOCK/3)*4+4096:4096
 async function json(request,max=4096){
  if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))throw fail(415)
  const reader=request.body?.getReader();if(!reader)throw fail(400)
@@ -56,13 +59,14 @@ export class LabSession {
   if(!u||!c.session||c.session.uid!==r.uid||c.session.mode!==r.mode||r.expires<=Date.now()){await this.clear();throw fail(403)}
   return {c,u,expires:r.expires}
  }
- async copy(id){const s=await this.storage.get('copy');if(!s)return null;try{return await unseal(this.env,s,id+':copy')}catch{throw fail(409)}}
+ private(id){return new PrivateStore(this.storage,this.env.LAB_SESSION_KEY,id)}
+ async copy(id){return this.private(id).read('workspace')}
  async handle(req){
   try{
    if(!enabled(this.env))throw fail(403)
    const id=req.headers.get('X-Lab-Internal-Id'),op=new URL(req.url).pathname.slice(1)
    if(!/^[a-f0-9]{64}$/.test(id||'')||req.method!=='POST'||!operations.has(op))throw fail(403)
-   const b=await json(req,op==='workspace-copy'?COPY_MAX+4096:4096)
+   const b=await json(req,bodyLimit(op))
    if(op==='login'){
     if(!validLogin(b)||await this.storage.get('session'))throw fail(400)
     const c=client(this.env,this.fetcher)
@@ -86,7 +90,7 @@ export class LabSession {
    if(op==='session'&&exact(b,[]))return response(summary(u,expires))
    if(op==='profile'&&exact(b,['mode'])&&['ceo','pgm'].includes(b.mode)){
     if(c.session.user.profileMode!=='ceo'||!c.session.user.canTestPgm)throw fail(403);
-    const next=await c.switchProfile(b.mode);if(Date.now()>=expires)throw fail(401);await this.storage.put('copy',null);await this.save(id,c,expires);return response(summary(next,expires))
+    const next=await c.switchProfile(b.mode);if(Date.now()>=expires)throw fail(401);await this.clear();await this.save(id,c,expires);return response(summary(next,expires))
    }
    // Data access is separately gated for stage 4. No arbitrary URL, table, RPC or target uid is accepted.
    if(op==='workspace'&&exact(b,[])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'){
@@ -96,10 +100,23 @@ export class LabSession {
    if(op==='workspace-copy'&&exact(b,['expected','changes'])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'&&this.env.LAB_COPY_ENABLED==='approved'){
     const raw=await c.read(),copy=await changeWorkspace(raw,u,await this.copy(id),b.expected,b.changes);
     if(Date.now()>=expires)throw fail(401);
-    await this.storage.put('copy',await seal(this.env,{...copy,expires},id+':copy'));return response({revision:copy.revision})
+    await this.private(id).write('workspace',copy);return response({revision:copy.revision})
    }
    if(op==='library-list'&&exact(b,[])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'){
-    const result=libraryView(await c.minutaLibrary('list',{}),u);if(Date.now()>=expires)throw fail(401);return response(result)
+    const result=await c.minutaLibrary('list',{});if(Date.now()>=expires)throw fail(401);
+    if(this.env.LAB_COPY_ENABLED!=='approved')return response(libraryView(result,u));
+    return response(libraryCopy(result,u,await this.private(id).read('library'),'list').view)
+   }
+   if(op==='library-copy'&&exact(b,['action','entry'])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'&&this.env.LAB_COPY_ENABLED==='approved'&&['save','delete'].includes(b.action)){
+    const result=await c.minutaLibrary('list',{}),store=this.private(id),out=libraryCopy(result,u,await store.read('library'),b.action,b.entry);
+    if(Date.now()>=expires)throw fail(401);await store.write('library',out.copy);return response(out.view)
+   }
+   if(op==='private-file'&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'&&this.env.LAB_COPY_ENABLED==='approved'&&this.env.LAB_PRIVATE_FILES_ENABLED==='approved'&&u.profileMode!=='ceo'&&accessLevel(u,'autos')>=1&&accessLevel(u,'processos')>=1){
+    if(b.action==='status'&&exact(b,['action']))return response({connected:true,configured:true,busy:false,account:''});
+    const view=await workspaceView(await c.read(),u,await this.copy(id)),process=view.data.processos?.[b.processId];
+    if(!Object.hasOwn(view.data.processos||{},b.processId)||!process?.numero)throw fail(403);
+    const result=await fileOperation(this.private(id),b,{processId:b.processId,numero:process.numero},accessLevel(u,'autos')>=2);
+    if(Date.now()>=expires)throw fail(401);return response(result)
    }
    if(op==='drive-read'&&this.env.LAB_DRIVE_READ_ENABLED==='approved'&&u.profileMode==='pgm'&&/^[a-f0-9]{64}$/.test(this.env.LAB_DRIVE_GATEWAY_SECRET||'')){
     const command=driveCommand(b);
@@ -129,7 +146,7 @@ export function createGateway(env){
   if(!enabled(env))return response({error:'Acesso indisponível.'},503)
   if(url.origin!==env.LAB_ORIGIN||url.search||request.method!=='POST'||!operations.has(op)||request.headers.get('origin')!==env.LAB_ORIGIN||request.headers.get('X-Sispro-Lab')!=='1'||(request.headers.get('Sec-Fetch-Site')&&!['same-origin','none'].includes(request.headers.get('Sec-Fetch-Site'))))return response({error:'Acesso não autorizado.'},403)
   try{
-   const b=await json(request,op==='workspace-copy'?COPY_MAX+4096:4096),old=cookieId(request)
+   const b=await json(request,bodyLimit(op)),old=cookieId(request)
    if(op==='login'){
     if(!validLogin(b))throw fail(400)
     // CF-Connecting-IP is set by Cloudflare at ingress; never trust a client-supplied forwarding chain.

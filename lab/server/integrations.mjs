@@ -1,6 +1,6 @@
 // Never calls a production write API. Session-bound, fail closed on permission or source change.
 import {accessLevel} from '../../src/utils/mechanicAccess.js'
-export const COPY_MAX=750*1024
+export const COPY_MAX=4*1024*1024
 const encoder=new TextEncoder()
 const denied=(status=403)=>Object.assign(new Error('Operação não autorizada.'),{status})
 export const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
