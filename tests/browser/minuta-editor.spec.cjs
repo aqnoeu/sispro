@@ -3,10 +3,10 @@ const {test,expect}=require('@playwright/test');
 const origin=process.env.EDITOR_TEST_ORIGIN||'http://127.0.0.1:4173';
 const uid='00000000-0000-4000-8000-000000000001';
 const numero='0000001-00.2026.8.08.0011';
-async function fixture(page,level=2,jurisprudencia=0){
+async function fixture(page,level=2,jurisprudencia=0,autos=0){
  let library=[],fail=false,revision=1,data={processos:{p:{numero,parte:'Parte fictícia',ownerUid:uid}},prazos:{a:{processo:numero,item:'Contestação QA',vencimento:'2026-12-10',status:'Planejado',ownerUid:uid},b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}};
  if(jurisprudencia)data.precedentes={mine:{ementa:'Saúde: precedente pessoal fictício.\nSegundo parágrafo pessoal.',tribunal:'TJES',numeroProcesso:'QA-001',relator:'Relator fictício',createdByUid:uid,createdBy:'QA fictício',setorId:'web',createdAtTs:2},other:{ementa:'Saúde: precedente coletivo fictício.',tribunal:'STJ',numeroProcesso:'QA-002',createdByUid:'outro',setorId:'web',createdAtTs:1},foreign:{ementa:'Saúde: outro setor',tribunal:'STJ',numeroProcesso:'QA-003',createdByUid:uid,setorId:'outro-setor',createdAtTs:3}};
- const levels={processos:level,prazos:level,jurisprudencia};
+ const levels={processos:level,prazos:level,jurisprudencia,autos};
  await page.route('https://ntvxipvivhhjaebnnvcq.supabase.co/**',async route=>{
   const p=new URL(route.request().url()).pathname,method=route.request().method();
   const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET,POST,PATCH,PUT,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'};
@@ -299,3 +299,16 @@ test('configuração da abertura é salva e aplicada automaticamente com fundame
  await expect(ed).toContainText('AO JUÍZO DA VARA FICTÍCIA')
  await expect(page.getByRole('button',{name:'Preencher campos pendentes'})).toHaveCount(0)
 });
+
+test('Minutas alterna cartões e linhas, conserva grupos e ações e restaura preferência',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});await fixture(page,2,0,1);await login(page);await page.getByRole('button',{name:'Minutas',exact:true}).click();
+ const list=page.getByRole('button',{name:'Exibir em lista'}),grid=page.getByRole('button',{name:'Exibir em grade'});
+ await expect(grid).toHaveAttribute('aria-pressed','true');await expect(page.locator('.minutas-section')).toHaveCount(2);await expect(page.locator('.minutas-shelf--grid article')).toHaveCount(2);
+ await list.click();await expect(list).toHaveAttribute('aria-pressed','true');await expect(page.locator('.minutas-shelf--list article')).toHaveCount(2);await expect(page.locator('.minutas-arrows')).toHaveCount(0);
+ const card=page.locator('article.minutas-card').filter({hasText:'Contestação QA'});await expect(card.getByRole('button',{name:'Fazer'})).toBeEnabled();await expect(card.getByRole('link',{name:'Autos'})).toBeVisible();await card.getByRole('button',{name:'Comentar'}).click();await expect(page.getByRole('dialog',{name:'Comentários'})).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).last().click();
+ await page.getByRole('textbox',{name:'Pesquisar minutas'}).fill('Contestação QA');await expect(page.locator('.minutas-card')).toHaveCount(1);await page.getByRole('textbox',{name:'Pesquisar minutas'}).fill('');
+ await page.getByRole('button',{name:'Processos',exact:true}).click();await expect(page.getByRole('button',{name:'Exibir em grade'})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'Minutas',exact:true}).click();await expect(list).toHaveAttribute('aria-pressed','true');
+ await page.reload();await expect(list).toHaveAttribute('aria-pressed','true');await expect(page.locator('.minutas-shelf--list article')).toHaveCount(2);await page.setViewportSize({width:390,height:844});await expect(card.getByRole('button',{name:'Fazer'})).toBeVisible();await grid.click();await expect(page.locator('.minutas-shelf--grid article')).toHaveCount(2);
+});
+
+test('alternância de Minutas não libera Autos sem permissão',async({page})=>{await fixture(page,2,0,0);await login(page);await page.getByRole('button',{name:'Minutas',exact:true}).click();await expect(page.locator('.minutas-card').first()).toBeVisible();await expect(page.locator('.minutas-card').getByRole('link',{name:'Autos'})).toHaveCount(0);await page.getByRole('button',{name:'Exibir em lista'}).click();await expect(page.locator('.minutas-shelf--list article')).toHaveCount(2);await expect(page.locator('.minutas-card').getByRole('link',{name:'Autos'})).toHaveCount(0)});

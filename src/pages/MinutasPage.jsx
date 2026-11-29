@@ -1,7 +1,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, FolderOpen, MessageSquare, Search, UserRound, X } from 'lucide-react'
+import { CalendarDays, LayoutGrid, List, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, FolderOpen, MessageSquare, Search, UserRound, X } from 'lucide-react'
+import { useAppearance } from '../components/layout/AppearanceContext'
 import { useAuth } from '../contexts/useAuth'
 import { useCollectionData } from '../services/local/useCollectionData'
 import { updateCollectionDocument } from '../services/local/localCrud'
@@ -23,6 +24,8 @@ export function MinutasPage(){
 
 function MinutasWorkspace({user}){
   const navigate=useNavigate()
+  const {appearance,update}=useAppearance()
+  const view=appearance.minutasView
   const [params,setParams]=useSearchParams()
   const focusId=params.get('prazo')||''
   const canWrite=canAccess(user,'prazos',2)
@@ -51,15 +54,18 @@ function MinutasWorkspace({user}){
     {showCreate&&<MinutasDeadlineForm key={params.get('vencimento')||''} vencimento={params.get('vencimento')||''}/>}
     <div className="minutas-controls">
       <nav aria-label="Estado da minuta" className="minutas-tabs">{MINUTA_FILTERS.map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f} <small>{counts[f]}</small></button>)}</nav>
-      <label className="minutas-search"><Search size={18}/><input aria-label="Pesquisar minutas" placeholder="Pesquisar minutas…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      <div className="minutas-view-controls"><div className="process-view-switch" role="group" aria-label="Modo de visualização">
+        <button type="button" aria-label="Exibir em lista" title="Lista" aria-pressed={view==='list'} onClick={()=>update({minutasView:'list'})}><List size={19}/></button>
+        <button type="button" aria-label="Exibir em grade" title="Grade" aria-pressed={view==='grid'} onClick={()=>update({minutasView:'grid'})}><LayoutGrid size={19}/></button>
+      </div><label className="minutas-search"><Search size={18}/><input aria-label="Pesquisar minutas" placeholder="Pesquisar minutas…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
     </div>
-    {!ready?<CollectionStatus loading={prazos.loading||processos.loading} error={prazos.error||processos.error} source={prazos.source} empty={false} label="minutas"/>:groups.length===0?<div className="panel-card">Nenhuma minuta para os filtros selecionados.</div>:groups.map(group=><DayShelf key={group.key||'undated'} group={group} focusId={focusId} today={today} assignments={assignments} user={user} canWrite={canWrite} open={(item,mode)=>mode==='Comentar'?setDialog({id:item.prazo.documentId,mode}):navigate('/minutas/'+encodeURIComponent(item.prazo.documentId)+'/editor')}/>)}
+    {!ready?<CollectionStatus loading={prazos.loading||processos.loading} error={prazos.error||processos.error} source={prazos.source} empty={false} label="minutas"/>:groups.length===0?<div className="panel-card">Nenhuma minuta para os filtros selecionados.</div>:groups.map(group=><DayShelf key={group.key||'undated'} group={group} view={view} focusId={focusId} today={today} assignments={assignments} user={user} canWrite={canWrite} open={(item,mode)=>mode==='Comentar'?setDialog({id:item.prazo.documentId,mode}):navigate('/minutas/'+encodeURIComponent(item.prazo.documentId)+'/editor')}/>)}
     {dialog&&<MinutaComments key={dialog.id} prazo={current} user={user} canWrite={canWrite&&ready} onClose={()=>setDialog(null)} onSave={save}/>}
   </div>
 }
-function DayShelf({group,focusId,today,assignments,user,canWrite,open}){
+function DayShelf({group,view,focusId,today,assignments,user,canWrite,open}){
   const shelf=useRef(null),focusedCard=useRef(null)
-  useEffect(()=>{focusedCard.current?.scrollIntoView({block:'center',inline:'center',behavior:'auto'})},[focusId])
+  useEffect(()=>{focusedCard.current?.scrollIntoView({block:'center',inline:'center',behavior:'auto'})},[focusId,view])
   const info=dayInfo(group.key,today)
   const pending=group.items.some(x=>!prazoEncerrado(x.prazo))
   const finished=group.items.filter(x=>x.status==='Feitas').length
@@ -69,9 +75,9 @@ function DayShelf({group,focusId,today,assignments,user,canWrite,open}){
       <CalendarDays size={23} strokeWidth={1.7}/>
       <div><h2>{info.date}</h2><small>{info.weekday?info.weekday+' · ':''}{pending?info.hint:'Prazos encerrados'}</small></div>
       <div className="minutas-day-count"><strong>{group.items.length} {group.items.length===1?'prazo':'prazos'}</strong><small>{finished} de {group.items.length} minutas concluídas</small></div>
-      <div className="minutas-arrows"><button type="button" aria-label={'Voltar cartões '+info.date} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button type="button" aria-label={'Avançar cartões '+info.date} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>
+      {view==='grid'&&<div className="minutas-arrows"><button type="button" aria-label={'Voltar cartões '+info.date} onClick={()=>scroll(-1)}><ChevronLeft size={20}/></button><button type="button" aria-label={'Avançar cartões '+info.date} onClick={()=>scroll(1)}><ChevronRight size={20}/></button></div>}
     </header>
-    <div className="minutas-shelf" ref={shelf} tabIndex={0} aria-label={'Cartões de '+info.date}>
+    <div className={'minutas-shelf minutas-shelf--'+view} ref={shelf} tabIndex={view==='grid'?0:undefined} aria-label={(view==='grid'?'Cartões de ':'Lista de ')+info.date}>
       {group.items.map(item=>{
         const {prazo,processo,numero,status}=item
         const editable=canWrite&&!prazoEncerrado(prazo)
