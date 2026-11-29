@@ -67,7 +67,7 @@ export class LabSession {
     try{
      const u=await c.signIn(b.email,b.password)
      const authUser=await c.request('/auth/v1/user',{token:c.session.token})
-     if(authUser?.id!==u.uid||authUser.is_anonymous!==false&&authUser.is_anonymous!==undefined)throw fail(403)
+     if(authUser?.id!==u.uid||authUser.is_anonymous!==false)throw fail(403)
      const expires=Math.min(c.session.expires,Date.now()+TTL)
      if(expires<=Date.now())throw fail(401)
      await this.save(id,c,expires);return response(summary(u,expires))
@@ -83,6 +83,7 @@ export class LabSession {
    const {c,u,expires}=await this.restore(id)
    if(op==='session'&&exact(b,[]))return response(summary(u,expires))
    if(op==='profile'&&exact(b,['mode'])&&['ceo','pgm'].includes(b.mode)){
+    if(c.session.user.profileMode!=='ceo'||!c.session.user.canTestPgm)throw fail(403);
     const next=await c.switchProfile(b.mode);if(Date.now()>=expires)throw fail(401);await this.save(id,c,expires);return response(summary(next,expires))
    }
    // Data access is separately gated for stage 4. No arbitrary URL, table, RPC or target uid is accepted.
@@ -97,7 +98,7 @@ export class LabSession {
 export class LabRateLimit {
  constructor(state){this.storage=state.storage;this.tail=Promise.resolve()}
  fetch(){const p=this.tail.then(async()=>{const now=Date.now(),old=await this.storage.get('rate');const entry=old&&old.until>now?old:{count:0,until:now+60000};if(entry.count>=5)return response({error:'Limite de tentativas.'},429);entry.count++;await this.storage.put('rate',entry);await this.storage.setAlarm(entry.until);return response({ok:true})});this.tail=p.catch(()=>{});return p}
- async alarm(){await this.storage.deleteAll();await this.storage.deleteAlarm()}
+ alarm(){const p=this.tail.then(async()=>{const entry=await this.storage.get('rate');if(entry&&entry.until>Date.now()){await this.storage.setAlarm(entry.until);return}await this.storage.deleteAll();await this.storage.deleteAlarm()});this.tail=p.catch(()=>{});return p}
 }
 export function createGateway(env){
  return async request=>{
@@ -130,5 +131,6 @@ export default {async fetch(request,env){
  const path=new URL(request.url).pathname
  if(path.startsWith('/api/'))return createGateway(env)(request)
  // Static assets only; do not provision or enable a real origin before explicit approval.
+ if(!enabled(env)||new URL(request.url).origin!==env.LAB_ORIGIN)return response({error:'Acesso indisponível.'},503)
  return env.ASSETS?env.ASSETS.fetch(request):response({error:'Não localizado.'},404)
 }}
