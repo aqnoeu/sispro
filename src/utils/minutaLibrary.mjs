@@ -55,3 +55,24 @@ export function applyLibraryHeader(text){return(state,dispatch)=>{
 }}
 
 export function unresolvedVariables(doc){const missing=new Set();for(const s of [plainText(doc),doc.attrs.page.header,doc.attrs.page.footer])for(const m of s.matchAll(pattern))missing.add(m[1]);return [...missing]}
+
+// A legal citation is a block of real paragraphs, not a set of hard line breaks.
+// Keep existing paragraphs and their content unchanged. Reuse an empty paragraph
+// at the cursor, including its manual page break, rather than leaving a blank sheet.
+export function insertJurisprudence(text){return (state,dispatch)=>{
+ const sel=state.selection
+ if(!(sel instanceof TextSelection)||!sel.empty||sel.$from.depth!==1||sel.$from.parent.type!==schema.nodes.paragraph||typeof text!=='string')return false
+ const lines=text.split(/\r\n|\r|\n/).map(x=>x.trim()).filter(Boolean)
+ if(!lines.length)return false
+ const current=sel.$from.parent,empty=current.content.size===0
+ const {line,before,after}=current.attrs
+ const nodes=lines.map((lineText,i)=>schema.nodes.paragraph.create({align:'justify',legalRole:'quote',line,before,after,pageBreakBefore:empty&&i===0&&current.attrs.pageBreakBefore},schema.text(lineText)))
+ const fragment=Fragment.fromArray(nodes),pos=empty?sel.$from.before(1):sel.$from.after(1)
+ if(dispatch){
+  const tr=empty?state.tr.replaceWith(pos,sel.$from.after(1),fragment):state.tr.insert(pos,fragment)
+  tr.setSelection(Selection.near(tr.doc.resolve(pos+fragment.size-1),-1))
+  documentPayload(tr.doc)
+  dispatch(closeHistory(tr).scrollIntoView())
+ }
+ return true
+}}
