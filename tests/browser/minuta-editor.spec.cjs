@@ -4,6 +4,7 @@ const origin=process.env.EDITOR_TEST_ORIGIN||'http://127.0.0.1:4173';
 const uid='00000000-0000-4000-8000-000000000001';
 const numero='0000001-00.2026.8.08.0011';
 async function fixture(page,level=2,jurisprudencia=0,autos=0){
+ let professional={profile:{},contextKey:'standard:'+uid+':fixture',revision:null,canSign:false,canProtocol:false,operationsEnabled:false},professionalRequests=[];
  let library=[],fail=false,revision=1,data={processos:{p:{numero,parte:'Parte fictícia',ownerUid:uid}},prazos:{a:{processo:numero,item:'Contestação QA',vencimento:'2026-12-10',status:'Planejado',ownerUid:uid},b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}};
  if(jurisprudencia)data.precedentes={mine:{ementa:'Saúde: precedente pessoal fictício.\nSegundo parágrafo pessoal.',tribunal:'TJES',numeroProcesso:'QA-001',relator:'Relator fictício',createdByUid:uid,createdBy:'QA fictício',setorId:'web',createdAtTs:2},other:{ementa:'Saúde: precedente coletivo fictício.',tribunal:'STJ',numeroProcesso:'QA-002',createdByUid:'outro',setorId:'web',createdAtTs:1},foreign:{ementa:'Saúde: outro setor',tribunal:'STJ',numeroProcesso:'QA-003',createdByUid:uid,setorId:'outro-setor',createdAtTs:3}};
  const levels={processos:level,prazos:level,jurisprudencia,autos};
@@ -16,11 +17,12 @@ async function fixture(page,level=2,jurisprudencia=0,autos=0){
   if(p==='/auth/v1/user')return respond({id:uid,email:'qa@example.invalid'});
   if(p.endsWith('/sispro_profiles'))return respond([{user_id:uid,display_name:'QA fictício',role:'user',active:true}]);
   if(p.endsWith('/sispro_read_workspace'))return respond({data,revision,levels});
+  if(p.endsWith('/sispro_professional_profile')){const body=route.request().postDataJSON();professionalRequests.push(body);if(level<1)return respond({},403);if(body.action_arg==='read')return respond(professional);if(body.action_arg==='save'){const e=body.entry_arg;if(e.contextKey!==professional.contextKey||e.revision!==professional.revision)return respond({},409);professional={...professional,profile:e.profile,revision:String(Date.now())};return respond(professional)}return respond({},400)}
   if(p.endsWith('/sispro_minuta_library')){const {action_arg,entry_arg}=route.request().postDataJSON();if(action_arg==='list')return respond({entries:library,context:{key:'fixture:'+uid,name:'QA fictício',role:'Procurador',institution:'Procuradoria fictícia',uid,canWrite:level>=2,canShare:level>=3,canCabinet:level>=3}});if(level<2)return respond({},403);if(action_arg==='save'){if(entry_arg.scope!=='personal'&&level<3)return respond({},403);const item={...entry_arg,id:entry_arg.id||'model-'+(library.length+1),owner_uid:uid,revision:String(Date.now())};library=[...library.filter(x=>x.id!==item.id),item];return respond(item)}if(action_arg==='delete'){library=library.filter(x=>x.id!==entry_arg.id);return respond({deleted:true})}}
   if(p.endsWith('/sispro_write_workspace')){const body=route.request().postDataJSON();if(fail)return respond({code:'failure'},500);if(body.expected_revision!==revision)return respond({},409);data={...data,...body.changes};revision++;return respond(revision)}
   return respond([]);
  });
- return {getData:()=>data,fail:()=>{fail=true},recover:()=>{fail=false}};
+ return {getData:()=>data,fail:()=>{fail=true},recover:()=>{fail=false},getProfessionalRequests:()=>professionalRequests};
 }
 async function login(page){await page.goto(origin);await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('qa-password');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page.getByRole('button',{name:'Menu do usuário'})).toBeVisible();}
 async function openCard(page,name,action,keepOpening=false){await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:name}).getByRole('button',{name:action,exact:true}).click();await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toBeVisible();if(action==='Fazer'&&!keepOpening){const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.fill('');await page.getByRole('button',{name:'Limpar formatação'}).click();await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByLabel('Classificar parágrafo').selectOption('body');await page.getByRole('button',{name:'Classificar',exact:true}).click();await page.getByRole('button',{name:'Texto',exact:true}).click();}}
@@ -366,4 +368,42 @@ test('consulta lateral lê PDF fictício do processo correto sem alterações',a
  await expect(pane.locator('iframe[title="Documento fictício QA.pdf"]')).toHaveAttribute('src',/^blob:/);await expect(pane.getByRole('link',{name:'Baixar documento'})).toBeVisible();await expect(pane.getByRole('button',{name:'Remover PDF local'})).toHaveCount(0);await expect(pane.getByRole('button',{name:'Editar informações do documento'})).toHaveCount(0);
  const divider=page.getByRole('separator',{name:'Ajustar divisão entre minuta e autos'}),b=await divider.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+100,b.y+b.height/2,{steps:5});await page.mouse.up();expect(Number(await divider.getAttribute('aria-valuenow'))).toBeGreaterThan(50);
  await pane.getByRole('button',{name:'Inverter lados'}).click();const editor=page.locator('.minuta-editor-scroll');expect((await pane.boundingBox()).x).toBeLessThan((await editor.boundingBox()).x);await pane.getByRole('button',{name:'Fechar autos'}).click();await page.getByRole('button',{name:'Abrir autos ao lado'}).click();await expect(page.locator('.minuta-editor-workspace--left')).toBeVisible();await expect(pane.locator('iframe')).toHaveAttribute('src',/^blob:/);
+});
+
+test('perfil profissional, cofre local e assinatura somente em nova minuta',async({page})=>{
+ const db=await fixture(page);await login(page);await page.goto(origin+'/#/perfil');
+ await page.getByLabel('Nome para assinatura',{exact:true}).fill('Pessoa Fictícia');
+ await page.getByLabel('Cargo profissional',{exact:true}).fill('Procurador');
+ await page.getByLabel('Número OAB',{exact:true}).fill('12345');
+ await page.getByLabel('UF da OAB',{exact:true}).selectOption('ES');
+ await page.getByLabel('Inserir assinatura textual nas novas minutas').check();
+ await page.getByRole('button',{name:'Salvar perfil profissional'}).click();
+ await expect(page.getByText('Perfil salvo. A assinatura será aplicada somente às novas minutas.')).toBeVisible();
+ await page.getByLabel('Usuário judicial',{exact:true}).fill('usuario-judicial-qa');
+ await page.getByLabel('Senha judicial',{exact:true}).fill('senha-judicial-ficticia');
+ await page.getByLabel('Frase secreta do cofre',{exact:true}).fill('frase secreta longa QA');
+ await page.getByLabel('Confirmar frase secreta',{exact:true}).fill('frase secreta longa QA');
+ await page.getByRole('button',{name:'Salvar credencial criptografada'}).click();
+ await expect(page.getByText('Credencial criptografada neste dispositivo. Não foi consultado o tribunal.')).toBeVisible();
+ const stored=await page.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('sispro-judicial-v1:')));
+ expect(stored).toHaveLength(1);expect(stored[0][1]).not.toContain('senha-judicial-ficticia');expect(stored[0][1]).not.toContain('usuario-judicial-qa');expect(stored[0][1]).not.toContain('frase secreta longa QA');
+ expect(JSON.stringify(db.getProfessionalRequests())).not.toContain('senha-judicial-ficticia');
+ expect(JSON.stringify(db.getProfessionalRequests())).not.toContain('usuario-judicial-qa');
+ await expect(page.getByLabel('Senha judicial',{exact:true})).toHaveValue('');
+ await page.getByLabel('Tribunal',{exact:true}).selectOption('STJ');
+ await expect(page.getByText('Nenhuma credencial cadastrada neste dispositivo.')).toBeVisible();
+ await page.getByLabel('Tribunal',{exact:true}).selectOption('TJES');
+ await expect(page.getByText('Credencial criptografada cadastrada neste dispositivo.')).toBeVisible();
+ await page.getByLabel('Tipo de certificado previsto').selectOption('A3');
+ await page.reload();await expect(page.getByLabel('Nome para assinatura')).toHaveValue('Pessoa Fictícia');
+ await expect(page.getByLabel('Tipo de certificado previsto')).toHaveValue('A3');
+ await expect(page.getByText('Operações reais bloqueadas até homologação.',{exact:false})).toBeVisible();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Excluir credencial local'}).click();
+ await expect(page.getByText('Nenhuma credencial cadastrada neste dispositivo.')).toBeVisible();
+ await openCard(page,'Contestação QA','Fazer',true);
+ await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toContainText('OAB/ES 12345');
+ await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toContainText('Pessoa Fictícia');
+ await page.getByRole('button',{name:'Minutas',exact:true}).click();
+ await page.locator('article.minutas-card').filter({hasText:'Manifestação legada QA'}).getByRole('button',{name:'Continuar',exact:true}).click();
+ await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toHaveText('Texto antigo');
 });

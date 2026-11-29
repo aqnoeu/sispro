@@ -2,7 +2,7 @@ import {useEffect,useState,useRef} from 'react'
 import {UserRound,LockKeyhole,ShieldCheck,KeyRound} from 'lucide-react'
 import {professionalOperation} from '../../services/local/database.js'
 import {BRAZIL_UFS,normalizeProfessional,signatureLines} from '../../utils/professionalProfile.mjs'
-import {COURTS,hasCredential,storeCredential,removeCredential} from '../../utils/judicialVault.mjs'
+import {COURTS,hasCredential,sealCredential,removeCredential} from '../../utils/judicialVault.mjs'
 const empty={name:'',position:'',oab:'',uf:'',autoSignature:false}
 const fields=[['name','Nome para assinatura',160],['position','Cargo profissional',120],['oab','Número OAB',20]]
 export function ProfessionalProfile({user}){
@@ -19,7 +19,12 @@ export function ProfessionalProfile({user}){
   if(secret!==confirm.current.value)throw Error('As frases secretas não coincidem.')
   const current=await professionalOperation(user,'read')
   if(!alive.current||current.contextKey!==state.contextKey)throw Error('Contexto alterado. Reabra o perfil.')
-  await storeCredential(globalThis.localStorage,state.contextKey,court,login.current.value,password.current.value,secret)
+  const sealed=await sealCredential(state.contextKey,court,login.current.value,password.current.value,secret)
+  clearSecrets()
+  if(!alive.current)throw Error('Sessão encerrada.')
+  const verified=await professionalOperation(user,'read')
+  if(!alive.current||verified.contextKey!==state.contextKey)throw Error('Contexto alterado.')
+  globalThis.localStorage.setItem('sispro-judicial-v1:'+encodeURIComponent(state.contextKey)+':'+court,sealed)
   if(alive.current){setStored(true);setNotice('Credencial criptografada neste dispositivo. Não foi consultado o tribunal.')}
  }catch{if(alive.current)setError('Não foi possível salvar. Confira os campos, a frase secreta e a sessão.')}finally{clearSecrets();if(alive.current)setVaultBusy(false)}}
  function erase(){if(!real||!state||!globalThis.confirm('Excluir a credencial criptografada deste tribunal neste dispositivo?'))return;try{removeCredential(globalThis.localStorage,state.contextKey,court);setStored(false);setNotice('Credencial local excluída.')}catch{setError('Não foi possível excluir a credencial.')}}

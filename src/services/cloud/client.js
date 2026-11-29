@@ -124,7 +124,9 @@ export class CloudClient {
     const s=this.requireSession()
     if(!['standard','pgm'].includes(s.mode))throw new Error('Perfil profissional não autorizado.')
     const result=await this.request('/rest/v1/rpc/sispro_professional_profile',{token:s.token,method:'POST',body:{mode_arg:s.mode,action_arg:action,entry_arg:entry}})
-    this.assertSession(s);return result
+    this.assertSession(s)
+    if(!result||typeof result.contextKey!=='string'||!result.profile||typeof result.profile!=='object'||Array.isArray(result.profile)||result.operationsEnabled!==false)throw Error('Resposta inválida do perfil profissional.')
+    return result
   }
   async minutaLibrary(action,entry={}) {
     const s=this.requireSession()
