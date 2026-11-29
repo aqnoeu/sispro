@@ -76,9 +76,9 @@ test('paginação real de parágrafo longo, quebra manual, cabeçalho, rodapé, 
  await editor.fill(long);
  await expect.poll(()=>page.locator('.minuta-page-frame').count()).toBeGreaterThan(1);
  const initial=await page.locator('.minuta-page-frame').count();
- const geometry=await editor.evaluate(el=>{const text=el.querySelector('p').firstChild;const a=document.createRange(),b=document.createRange();a.setStart(text,0);a.setEnd(text,7);b.setStart(text,text.length-8);b.setEnd(text,text.length);return {first:a.getBoundingClientRect().left,last:b.getBoundingClientRect().left,width:el.clientWidth,height:el.clientHeight,scroll:el.scrollWidth}});
- expect(geometry.last-geometry.first).toBeGreaterThan(geometry.width/2);
- expect(geometry.scroll).toBeGreaterThan(geometry.width);expect(geometry.height).toBeCloseTo(1123,0);
+ const geometry=await editor.evaluate(el=>{const text=el.querySelector('p').firstChild;const a=document.createRange(),b=document.createRange();a.setStart(text,0);a.setEnd(text,7);b.setStart(text,text.length-8);b.setEnd(text,text.length);const frames=[...el.closest('.minuta-sheet-layout').querySelectorAll('.minuta-page-frame')].map(x=>x.getBoundingClientRect().toJSON());return {vertical:el.closest('.minuta-sheet-layout').classList.contains('minuta-vertical-pages'),first:a.getBoundingClientRect().toJSON(),last:b.getBoundingClientRect().toJSON(),width:el.clientWidth,height:el.clientHeight,scroll:el.scrollWidth,frames}});
+ if(process.env.REQUIRE_VERTICAL_PAGES==='1')expect(geometry.vertical).toBe(true);
+ if(geometry.vertical){expect(geometry.last.top-geometry.first.top).toBeGreaterThan(geometry.frames[0].height/2);expect(geometry.frames[1].left).toBeCloseTo(geometry.frames[0].left,0);expect(geometry.frames[1].top-geometry.frames[0].bottom).toBeCloseTo(24,0);expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+2);await page.getByRole('button',{name:'Próxima página'}).click();await expect.poll(()=>page.locator('.minuta-editor-scroll').evaluate(el=>el.scrollTop)).toBeGreaterThan(100)}else{expect(geometry.last.left-geometry.first.left).toBeGreaterThan(geometry.width/2);expect(geometry.scroll).toBeGreaterThan(geometry.width);expect(geometry.height).toBeCloseTo(1123,0);}
  await editor.press('Control+End');await editor.press('Control+Enter');await page.keyboard.type('Fim da petição');
  await expect.poll(()=>page.locator('.minuta-page-frame').count()).toBeGreaterThanOrEqual(initial+1);
  await page.getByRole('button',{name:'Página',exact:true}).click();

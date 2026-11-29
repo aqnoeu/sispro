@@ -185,3 +185,20 @@
 .minuta-juris-sidebar .primary-button{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:900px){.minuta-juris-sidebar{position:absolute;inset:0 0 0 auto;width:min(100%,460px);z-index:5;box-shadow:-6px 0 18px #16324f16}}
 @media print{.minuta-juris-sidebar{display:none!important}.minuta-editor-workspace{display:block;overflow:visible}}
+
+/* Native wrapped fragmentation: one column per physical sheet, vertically stacked.
+   The row gap includes both neighboring margins, the footnote reserve and the visible gap.
+   No change to the stored document, selection or transaction history. */
+@supports (column-wrap: wrap) and (column-height: 100px){
+ .minuta-vertical-pages{width:calc(var(--page-width) + 32px);min-width:calc(var(--page-width) + 32px);grid-template-columns:26px var(--page-width);grid-template-rows:36px var(--stack-height)}
+ .minuta-vertical-pages .minuta-page-frames{width:var(--page-width);height:var(--stack-height)}
+ .minuta-vertical-pages .minuta-paper .ProseMirror{
+   height:auto;min-height:var(--page-height);
+   column-height:calc(var(--page-height) - var(--margin-top) - var(--margin-bottom) - var(--notes-reserve,0mm));
+   column-wrap:wrap;row-gap:calc(var(--margin-top) + var(--margin-bottom) + var(--notes-reserve,0mm) + var(--page-gap));
+ }
+ @media print{
+  #minuta-print-root .minuta-print-page.minuta-vertical-pages{width:var(--page-width);min-width:0;height:var(--page-height);overflow:hidden}
+  #minuta-print-root .minuta-print-page.minuta-vertical-pages .minuta-print-body .ProseMirror{height:auto;min-height:var(--page-height)}
+ }
+}

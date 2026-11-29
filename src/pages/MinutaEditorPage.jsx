@@ -17,7 +17,7 @@ import {history,undo,redo,closeHistory} from 'prosemirror-history'
 import {splitListItem,liftListItem} from 'prosemirror-schema-list'
 import {MinutaRulers,ParagraphTools} from '../components/editor/MinutaLayoutTools'
 import {PageTools,PageFrames,PageNavigation} from '../components/editor/MinutaPageTools'
-import {pageDimensions,pageCountFromOverflow,PAGE_GAP} from '../utils/minutaPages.mjs'
+import {pageDimensions,measurePageLayout,supportsVerticalPages,PAGE_GAP} from '../utils/minutaPages.mjs'
 import {DEFAULT_PARAGRAPH,setMargin,setParagraphProperty,clearFormatting,insertTab,insertPageBreak,removePageBreak,splitMinutaParagraph} from '../utils/minutaDocument.mjs'
 import {useAuth} from '../contexts/useAuth'
 import {canAccess,canOpenRoute} from '../utils/mechanicAccess.js'
@@ -57,6 +57,7 @@ function EditorWorkspace({id,user,loaded}){
   const [saved,setSaved]=useState(loaded.prazo.minuta),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[toolbar,setToolbar]=useState(null),[words,setWords]=useState(plainText(loaded.document).trim().split(/\s+/).filter(Boolean).length)
   const [tab,setTab]=useState('Texto'),[zoom,setZoom]=useState(100),[pageCount,setPageCount]=useState(1),[activePage,setActivePage]=useState(1)
   const scroller=useRef(null),sheet=useRef(null)
+  const [vertical]=useState(supportsVerticalPages)
   const [jurisOpen,setJurisOpen]=useState(false)
   const showJuris=jurisOpen&&canAccess(user,'jurisprudencia',1)
   const [notes,setNotes]=useState([]),[noteOverflow,setNoteOverflow]=useState(false)
@@ -122,16 +123,16 @@ function EditorWorkspace({id,user,loaded}){
     const editor=viewRef.current?.dom
     if(!editor)return
     let frame=0,live=true
-    function measure(){if(!live)return;const count=pageCountFromOverflow(editor.scrollWidth,editor.clientWidth);setPageCount(n=>n===count?n:count);setActivePage(n=>Math.min(n,count));const grouped=collectPageNotes(editor,count,PAGE_GAP,zoom);setNotes(old=>JSON.stringify(old)===JSON.stringify(grouped)?old:grouped)}
+    function measure(){if(!live)return;const layout=measurePageLayout(editor,sheet.current?.querySelector('.minuta-page-frame'),zoom,vertical),count=layout.count;setPageCount(n=>n===count?n:count);setActivePage(n=>Math.min(n,count));const grouped=collectPageNotes(editor,count,PAGE_GAP,zoom,layout);setNotes(old=>JSON.stringify(old)===JSON.stringify(grouped)?old:grouped)}
     function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(measure)}
     measure();schedule()
     const observer=new ResizeObserver(schedule);observer.observe(editor);editor.addEventListener('load',schedule,true)
     document.fonts?.ready.then(schedule)
     return()=>{live=false;cancelAnimationFrame(frame);observer.disconnect();editor.removeEventListener('load',schedule,true)}
-  },[toolbar,zoom,dimensions.width,dimensions.height])
+  },[toolbar,zoom,dimensions.width,dimensions.height,vertical])
   useLayoutEffect(()=>{const elements=sheet.current?.querySelectorAll('.minuta-page-notes')||[];const overflow=Array.from(elements).some(el=>el.scrollHeight>el.clientHeight+1);noteOverflowRef.current=overflow;setNoteOverflow(overflow)},[notes,zoom,dimensions.width,dimensions.height,margins,pageCount])
-  function updatePage(){const editor=viewRef.current?.dom,scroll=scroller.current;if(!editor||!scroll)return;const viewport=scroll.getBoundingClientRect(),first=editor.getBoundingClientRect();const step=first.width+PAGE_GAP*zoom/100;setActivePage(Math.max(1,Math.min(pageCount,1+Math.round((viewport.left-first.left)/step))))}
-  function jumpPage(n){const scroll=scroller.current,editor=viewRef.current?.dom;if(!scroll||!editor)return;const target=Math.max(1,Math.min(pageCount,n));const first=editor.getBoundingClientRect(),viewport=scroll.getBoundingClientRect();scroll.scrollLeft+=first.left-viewport.left-32+(target-1)*(first.width+PAGE_GAP*zoom/100);setActivePage(target)}
+  function updatePage(){const editor=viewRef.current?.dom,scroll=scroller.current;if(!editor||!scroll)return;const viewport=scroll.getBoundingClientRect(),layout=measurePageLayout(editor,sheet.current?.querySelector('.minuta-page-frame'),zoom,vertical),offset=vertical?viewport.top-layout.rect.top:viewport.left-layout.rect.left;setActivePage(Math.max(1,Math.min(pageCount,1+Math.floor((offset+layout.step*.3)/layout.step))))}
+  function jumpPage(n){const scroll=scroller.current,editor=viewRef.current?.dom;if(!scroll||!editor)return;const target=Math.max(1,Math.min(pageCount,n));const layout=measurePageLayout(editor,sheet.current?.querySelector('.minuta-page-frame'),zoom,vertical),viewport=scroll.getBoundingClientRect();if(vertical)scroll.scrollTop+=layout.rect.top-viewport.top-16+(target-1)*layout.step;else scroll.scrollLeft+=layout.rect.left-viewport.left-32+(target-1)*layout.step;setActivePage(target)}
   const change=(kind,value)=>run(['left','right','top','bottom'].includes(kind)?setMargin(kind,value):setParagraphProperty({indent:'leftMm',first:'firstMm',rightIndent:'rightMm'}[kind],value))
   return <main className="minuta-editor-screen">
     <header className="minuta-editor-brand"><img src={import.meta.env.BASE_URL+'logo-branca.svg'} alt=""/><strong>Sistema Procuradorias</strong><span>Editor de minutas</span></header>
@@ -150,7 +151,7 @@ function EditorWorkspace({id,user,loaded}){
       <ParagraphTools disabled={disabled||!toolbar} paragraph={paragraph} margins={margins} run={run} />
     </div>{tab==="Inserir"&&<InsertTools disabled={disabled||!toolbar} toolbar={toolbar} run={run}/>}{tab==="Arquivo"&&<MinutaFileTools disabled={busy||!toolbar} readOnly={readOnly} getDoc={()=>viewRef.current.state.doc} replaceDoc={document=>run((state,dispatch)=>{const tr=state.tr.replaceWith(0,state.doc.content.size,document.content).setDocAttribute("margins",document.attrs.margins).setDocAttribute("page",document.attrs.page);tr.setSelection(Selection.atStart(tr.doc));dispatch(closeHistory(tr).scrollIntoView());return true})} sheet={sheet} zoom={zoom} page={page} name={loaded.prazo.processo??loaded.prazo.numeroProcesso??"minuta"}/>}{tab==="Modelos"&&<MinutaLibraryTools user={user} loaded={loaded} getDoc={()=>viewRef.current.state.doc} run={run} disabled={disabled||!toolbar} readOnly={readOnly} jurisOpen={showJuris} onToggleJuris={()=>setJurisOpen(v=>!v)}/>}{tab==="Página"&&<PageTools page={page} run={run} disabled={disabled||!toolbar} canBreak={toolbar?.canBreak} canRemoveBreak={toolbar?.canRemoveBreak}/>}</section>
     {noteOverflow&&<div className="minuta-editor-error" role="alert">Há notas além do espaço reservado de uma página. Distribua-as com quebras manuais ou ajuste as margens. O rascunho permanece salvável.</div>}
-    <div className="minuta-editor-workspace"><div className="minuta-editor-scroll" ref={scroller} onScroll={updatePage}><div ref={sheet} className="minuta-sheet-layout minuta-paged-layout" style={{'--margin-top':margins.top+'mm','--margin-right':margins.right+'mm','--margin-bottom':margins.bottom+'mm','--margin-left':margins.left+'mm','--page-width':dimensions.width+'mm','--page-height':dimensions.height+'mm','--page-gap':PAGE_GAP+'px','--notes-reserve':toolbar?.hasNotes?'42mm':'0mm','--spread-width':'calc('+dimensions.width*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)',zoom:zoom/100}}><MinutaRulers dimensions={dimensions} margins={margins} paragraph={paragraph} disabled={disabled||!toolbar} change={change}/><PageFrames count={pageCount} page={page} notes={notes}/><div className="minuta-paper" ref={mount}/></div></div>
+    <div className="minuta-editor-workspace"><div className="minuta-editor-scroll" ref={scroller} onScroll={updatePage}><div ref={sheet} className={"minuta-sheet-layout minuta-paged-layout"+(vertical?" minuta-vertical-pages":"")} style={{'--margin-top':margins.top+'mm','--margin-right':margins.right+'mm','--margin-bottom':margins.bottom+'mm','--margin-left':margins.left+'mm','--page-width':dimensions.width+'mm','--page-height':dimensions.height+'mm','--page-gap':PAGE_GAP+'px','--notes-reserve':toolbar?.hasNotes?'42mm':'0mm','--spread-width':'calc('+dimensions.width*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)','--stack-height':'calc('+dimensions.height*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)',zoom:zoom/100}}><MinutaRulers dimensions={dimensions} margins={margins} paragraph={paragraph} disabled={disabled||!toolbar} change={change}/><PageFrames count={pageCount} page={page} notes={notes} vertical={vertical}/><div className="minuta-paper" ref={mount}/></div></div>
     {showJuris&&<aside id="minuta-juris-sidebar" className="minuta-juris-sidebar" aria-label="Pesquisa de jurisprudência" onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setJurisOpen(false)}}}>
       <header className="minuta-juris-sidebar__header"><div><Scale size={18} aria-hidden="true"/><strong>Jurisprudência</strong></div><button type="button" aria-label="Fechar pesquisa de jurisprudência" title="Fechar pesquisa" onClick={()=>setJurisOpen(false)}><X size={19} aria-hidden="true"/></button></header>
       <div className="minuta-juris-sidebar__scroll"><JurisprudenciaPesquisa key={user?.uid+':'+user?.sectorId} user={user} disabled={disabled||!toolbar} onInsert={text=>!disabled&&!!toolbar&&run(insertLibraryText(text))}/></div>
