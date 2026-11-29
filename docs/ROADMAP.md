@@ -1,8 +1,5 @@
 # Roteiro — Sistema Procuradorias
 
-## Candidata 1.15.1 — Minutas em cartões ou linhas
-- Seletor de visualização com os mesmos ícones e estados de Processos, preferência independente por perfil, cartões como padrão. Linhas responsivas mantêm grupos, datas, etiquetas, responsáveis e ações existentes; setas apenas no carrossel. Sem migração, alteração de permissões ou dados processuais. Regressões de preferência e navegador adicionadas; CI, homologação visual, deployment e release a confirmar.
-
 ## Candidata 1.14.0 — STJ
 - Pesquisa integrada exclusivamente dos espelhos STJ (dados abertos CC BY). Recorte inicial: extrações 31/08, 30/09 e 31/10/2026, Primeira Seção e Primeira/Segunda Turmas. Downloads oficiais fixos na compilação, deduplicação por ID dentro do órgão, busca local sem enviar termos. Ementa e decisão do espelho, não inteiro teor; citações com fonte e revisão antes de salvar. STF, TJES, BNP: links oficiais; código TJES legado preservado, sem botão de consulta. Sem mudanças no banco, nas permissões ou no acervo. CI 46202945082: 111/111 testes, 9 downloads HTTP 200, 9.697 espelhos (496/3.755/5.446), 191 ocorrências de saúde somadas, build web aprovado (29 MiB dist). Preview Vercel dpl_4vSL5XGxDYZY4D9asyJiVRymzgiz READY. Publicação oficial autorizada pelo pedido de manter apenas STJ; teste interativo da interface e release Windows ainda pendentes. Atualização mensal e expansão histórica pendentes; falha de download interrompe a compilação candidata.
 
@@ -230,3 +227,22 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - Aplicar padrão geral e Pesquisar jurisprudência movidos para a aba Texto, somente ícones com title e aria-label. Pesquisa lateral com STJ, Acervo (precedentes salvos autorizados) e Meus cadastros (createdByUid exato). Reutiliza coleção precedentes e filtro de setor da página de jurisprudência, sem migração; busca local por termos, destaque, paginação, cópia e inserção justificada. Preserva parágrafos de registros manuais e normaliza quebras de STJ importado. Sem inventar metadados. Testes incluídos e aprovados no CI integrado.
 
 - Nova minuta: inicialização automática exclusivamente quando não existe registro de minuta e há permissão de edição. Endereçamento, processo, apresentação do ente representado, título e parte contrária/interessada, parágrafo livre. Regras gerais autorizadas aplicadas na abertura, respeitando desabilitações e bloqueios; fallback estrutural com aviso se catálogo indisponível. Campos ausentes permanecem variáveis editáveis e impedem conclusão até revisão. Não presume município a partir do nome genérico da procuradoria. Minutas existentes intactas, sem migração ou gravação automática. Corrigida fixture do acervo para setor web efetivo e teste de exclusão de outro setor. CI 46208966427 aprovado (123/123 unitários, 16/16 editor, 26/26 gerais e build); inclui estrutura inicial, variáveis pendentes, salvamento e reabertura sem duplicação, atalhos, pesquisa de acervo e filtro de autoria. PR 12 integrado no commit e7989b44004f05df757c13e231feaeb3c88fed47; Vercel READY em produção no domínio sispro-eight.vercel.app (dpl_2dazJaHp4gNmJBsnMAKD5M6sZCKk). CI pós-publicação 46209366720 e Windows 46209366731 em execução na última consulta. Homologação manual autenticada pendente.
+
+
+## Ciclo de peticionamento eletrônico — oito etapas
+1. Abertura jurídica automática e configurável (v1.16.0 publicada; CI aprovado).
+2. Identidade documental: imagens privadas de cabeçalho/rodapé, herança, editor e exportação.
+3. Perfil profissional, credenciais e autorização individual.
+4. Cliente MNI SOAP, contratos oficiais, consulta e envio, sem protocolo real habilitado.
+5. PDF pesquisável e assinatura A1/A3 conforme contrato homologado.
+6. Tribunal Simulado isolado, SOAP, protocolo, recibos, falhas e duplicidade.
+7. Minutas: revisão, assinatura, envio, recibo, auditoria e encerramento após confirmação.
+8. Homologação TJES autorizada, segurança, desempenho, web/Windows e publicação controlada.
+- Carregamento sob demanda, preservar plano gratuito e dados existentes, sem IA obrigatória ou aplicativo intermediário. Protocolo real desabilitado até homologação expressa.
+
+### v1.16.0 — Etapa 1
+- Endereçamento formal para padrões reconhecidos de órgão, revisão quando ambíguo; identificação do ente por configuração autorizada ou dado explícito, sem inferência por comarca. Aberturas exatas por tipo, fundamento sugerido do CPC (Lei 13.105/2015, arts. 335, 1.009, 1.010 §1, 1.015, 1.019 II, 1.021, 1.022 e 1.023 §2; https://www2.camara.leg.br/legin/fed/lei/2015/lei-13105-16-marco-2015-780273-normaatualizada-pl.html), revisão de rito; nenhuma atribuição automática por aproximação. Estruturas editáveis em Padrão geral > Estrutura inicial, herança procuradoria/gabinete/pessoal, reutiliza payload privado existente. Campos pendentes com preenchimento assistido, preservação de documentos existentes e conclusão bloqueada enquanto faltam variáveis. Fonte de estilo: parâmetros e modelo PGM AMUR consultados; imagens na etapa 2. Sem migração, dependência externa adicional ou consulta de rede extra na abertura. CI final 46221032635 (commit c59558ea5b1f590f51885b0781c5a52e9233f886, job 141215547547) aprovado: 124/124 unitários, 17/17 editor, 26/26 gerais, build aprovado. Teste adicional confirma cadastro, persistência e aplicação automática da abertura com fundamento editável. PR 13 integrado no commit 7ecbe1561b3c4c9475b2ed7d4eea9d32f35a88d8; deployment Vercel dpl_3HujvNCEdMRThHLEsozmc7LehcjK READY em produção, confirmado pelo domínio sispro-eight.vercel.app. CI pós-publicação: homologação visual web 46224705983, prévia 46224706001 e Windows 46224705976 em execução na última consulta. Homologação manual autenticada e comparação quantitativa de desempenho pendentes. Etapa 2 liberada para desenvolvimento após CI e publicação web confirmados.
+
+
+## Candidata 1.16.1 — Minutas em cartões ou linhas
+- Seletor com os mesmos ícones de Processos; preferência independente por perfil, cartões como padrão. Linhas responsivas mantêm grupos, datas, etiquetas, responsáveis e ações; setas apenas no carrossel. Sem migração ou mudança de permissões. CI 46224591403 aprovado na candidata anterior 1.15.1; revalidação sobre a versão 1.16.0 (peticionamento preservado), deployment e release a confirmar.

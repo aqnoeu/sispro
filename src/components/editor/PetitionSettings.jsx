@@ -14,6 +14,8 @@ import {insertionPlugin} from '../../utils/minutaInsert.mjs'
 import {importDocx} from '../../utils/minutaDocx.mjs'
 import {VARIABLES,insertLibraryText} from '../../utils/minutaLibrary.mjs'
 import {RULES,ROLES,presetRules,validateRules,modelMeta,effectiveRules,scopeLabel,classifyParagraph,applyPetitionRules,formatPetition} from '../../utils/petitionRules.mjs'
+import {PetitionOpeningControls} from './PetitionOpeningControls'
+import {effectiveOpening,validateOpening} from '../../utils/petitionOpening.mjs'
 import {callLibrary} from '../../services/local/minutaLibraryStore'
 import 'prosemirror-view/style/prosemirror.css'
 import '../../styles/minuta-editor.css'
@@ -46,7 +48,7 @@ function ModelEditor({initial,onChange,rules}){
 }
 
 const sections=[
- {id:'general',title:'Padrão geral de petições',description:'Defina a aparência e as orientações comuns às suas peças.',Icon:Settings2},
+ {id:'general',title:'Padrão geral de petições',description:'Defina a aparência, a estrutura inicial e as orientações comuns às suas peças.',Icon:Settings2},
  {id:'models',title:'Modelos de petições',description:'Crie documentos do zero ou aproveite um arquivo Word.',Icon:Files},
  {id:'snippets',title:'Biblioteca jurídica',description:'Organize fundamentos e trechos reutilizáveis.',Icon:BookOpen},
  {id:'identity',title:'Identidade documental',description:'Gerencie cabeçalhos e assinaturas textuais.',Icon:Signature}
@@ -87,7 +89,7 @@ export function PetitionSettings({user}){
   if(dirty.current&&!confirm('Descartar alterações do modelo?'))return
   const meta=entry?.kind==='model'?modelMeta(entry.payload):{general:false,rules:{},guidance:''}
   const d=entry?.kind==='model'?readMinutaDocument({documento:entry.payload.documento}):emptyDoc()
-  setInitial(d);setDoc(d);setWarnings([]);setSection(general||meta.general&&!duplicate?'rules':'document');setAdvanced(false);setChooser(false);setForm({...(!duplicate&&entry?{id:entry.id,revision:entry.revision}:{}),title:entry?(duplicate?'Cópia de '+entry.title:entry.title):general?'Padrão geral de petições':'',kind:entry?.kind||kind,scope:duplicate?'personal':entry?.scope||'personal',general:duplicate?false:general||meta.general,rules:meta.rules,guidance:meta.guidance,text:entry?.payload.text||'',ack:false,contextKey:ctx.key});dirty.current=false
+  setInitial(d);setDoc(d);setWarnings([]);setSection(general||meta.general&&!duplicate?'rules':'document');setAdvanced(false);setChooser(false);setForm({...(!duplicate&&entry?{id:entry.id,revision:entry.revision}:{}),title:entry?(duplicate?'Cópia de '+entry.title:entry.title):general?'Padrão geral de petições':'',kind:entry?.kind||kind,scope:duplicate?'personal':entry?.scope||'personal',general:duplicate?false:general||meta.general,rules:meta.rules,guidance:meta.guidance,opening:!duplicate&&entry?.payload?.petition?.general?entry.payload.petition.opening||{}:{},text:entry?.payload.text||'',ack:false,contextKey:ctx.key});dirty.current=false
  }
  useEffect(()=>{if(importOnOpen&&form&&file.current){setImportOnOpen(false);file.current.click()}},[importOnOpen,form])
  function go(next){if(dirty.current&&!confirm('Descartar alterações do modelo?'))return;dirty.current=false;setForm(null);setChooser(false);setArea(next);setScope('all')}
@@ -95,10 +97,11 @@ export function PetitionSettings({user}){
  function cancel(){if(dirty.current&&!confirm('Descartar alterações do modelo?'))return;dirty.current=false;setForm(null)}
  async function importFile(e){const selected=e.target.files?.[0];e.target.value='';if(!selected)return;await task(async()=>{if(!/\.docx$/i.test(selected.name)||selected.size>12*1024*1024)throw Error('Selecione DOCX de até 12 MB.');const result=await importDocx(await selected.arrayBuffer());if(!confirm('Substituir o documento-base por '+selected.name+'? Nenhuma minuta será alterada.'))return;setInitial(result.doc);setDoc(result.doc);setWarnings(result.warnings);dirty.current=true;setSection('document')})}
  const hierarchy={institution:0,cabinet:1,personal:2}
- let inherited={},effective={},ruleError=''
+ let inherited={},effective={},inheritedOpening={},ruleError=''
  if(form?.kind==='model')try{
   const parents=entries.filter(e=>e.id!==form.id&&hierarchy[e.scope]<=hierarchy[form.scope]&&(!form.general||e.scope!==form.scope))
   inherited=effectiveRules(parents).rules
+  inheritedOpening=effectiveOpening(parents)
   const virtual={kind:'model',scope:form.scope,title:form.title,payload:{petition:{general:false,rules:form.rules,guidance:form.guidance}}}
   effective=effectiveRules(parents,virtual).rules
  }catch(e){ruleError=e.message}
@@ -111,9 +114,10 @@ export function PetitionSettings({user}){
   if(form.kind==='model'){
    if(form.general&&latest.entries.some(e=>e.id!==form.id&&e.kind==='model'&&e.scope===form.scope&&e.payload?.petition?.general))throw Error('Já existe um modelo geral neste nível.')
    validateRules(form.rules)
+   if(form.general)validateOpening(form.opening)
    if(ruleError)throw Error(ruleError)
    if(!plainText(doc).trim()&&!form.general)throw Error('O documento-base está vazio.')
-   payload={documento:documentPayload(doc),petition:{general:form.general,rules:form.rules,guidance:form.guidance}}
+   payload={documento:documentPayload(doc),petition:{general:form.general,rules:form.rules,guidance:form.guidance,...(form.general?{opening:form.opening}:{})}}
   }else{if(!form.text.trim())throw Error('Informe o conteúdo.');if(form.kind==='header'&&(form.text.length>80||/[\r\n]/.test(form.text)))throw Error('Cabeçalho: até 80 caracteres em uma linha.');payload={text:form.text.trim()}}
   await callLibrary(user,'save',{contextKey:form.contextKey,id:form.id,revision:form.revision,title:form.title.trim(),kind:form.kind,scope:form.scope,payload});dirty.current=false;setForm(null);await refresh();setMessage('Modelo salvo na biblioteca.')
  })}
@@ -127,9 +131,10 @@ export function PetitionSettings({user}){
  {chooser&&<section className="petition-choice" role="dialog" aria-label="Novo modelo"><button type="button" className="petition-section-card" onClick={()=>start(null)}><FilePlus2 size={25}/><span><strong>Criar documento</strong><small>Começar do zero, usando o padrão geral.</small></span></button><button type="button" className="petition-section-card" onClick={()=>{start(null);setImportOnOpen(true)}}><Upload size={25}/><span><strong>Importar documento</strong><small>Usar um arquivo Word existente.</small></span></button><button type="button" className="secondary-button" onClick={()=>setChooser(false)}>Cancelar</button></section>}
  {listed.filter(e=>scope==='all'||e.scope===scope).map(e=><article className="petition-entry" key={e.id}><span className="petition-section-icon"><FileText size={21}/></span><div><strong>{e.title}</strong><small>{scopeLabel[e.scope]} · {kinds[e.kind]}</small></div><button type="button" className="secondary-button" disabled={!canWrite} onClick={()=>{if(area==='general'){go('models');start(e,true)}else start(e,true)}}><Copy size={16}/> Duplicar</button>{editable(e)&&<><button type="button" className="secondary-button" disabled={busy} onClick={()=>start(e)}>Editar</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>{if(confirm('Excluir este item? Minutas existentes serão preservadas.'))task(async()=>{await callLibrary(user,'delete',{id:e.id,revision:e.revision,contextKey:ctx.key});await refresh()})}}>Excluir</button></>}</article>)}{!listed.filter(e=>scope==='all'||e.scope===scope).length&&!busy&&<div className="petition-empty"><FileText size={27}/><strong>{area==='general'?'Nenhum padrão próprio neste escopo':'Nenhum item neste escopo'}</strong><small>{area==='general'?'Você pode criar um padrão ou continuar com as regras herdadas.':'Use o botão acima para adicionar um item.'}</small></div>}</>:<>
  <div className="petition-form-grid"><label>Nome<input aria-label="Nome do modelo" maxLength={120} value={form.title} onChange={e=>patch({title:e.target.value})}/></label>{area==='identity'&&<label>Tipo<select aria-label="Tipo do modelo" disabled={!!form.id} value={form.kind} onChange={e=>patch({kind:e.target.value})}>{Object.entries(kinds).filter(([k])=>['header','signature'].includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}<label>Escopo<select aria-label="Escopo do modelo" value={form.scope} disabled={!!form.id} onChange={e=>patch({scope:e.target.value,ack:false})}><option value="personal">Pessoal</option>{ctx.canCabinet&&<option value="cabinet">Gabinete</option>}{ctx.canShare&&<option value="institution">Procuradoria</option>}</select></label></div>
- {form.kind==='model'?<>{!form.general&&<p>Este modelo usa as regras gerais automaticamente. Personalize apenas se precisar de uma exceção.</p>}{!form.general&&!advanced&&<button type="button" className="petition-back" onClick={()=>setAdvanced(true)}><Settings2 size={16}/> Personalizar regras deste modelo</button>}{(form.general||advanced)&&<nav className="settings-tabs" aria-label="Configuração do modelo">{(form.general?[['rules','Regras de formatação'],['guidance','Manual de redação'],['document','Documento-base (opcional)']]:[['document','Documento-base'],['rules','Regras de formatação'],['guidance','Manual de redação']]).map(([k,v])=><button type="button" className={section===k?'primary-button':'secondary-button'} key={k} onClick={()=>setSection(k)}>{v}</button>)}</nav>}
+ {form.kind==='model'?<>{!form.general&&<p>Este modelo usa as regras gerais automaticamente. Personalize apenas se precisar de uma exceção.</p>}{!form.general&&!advanced&&<button type="button" className="petition-back" onClick={()=>setAdvanced(true)}><Settings2 size={16}/> Personalizar regras deste modelo</button>}{(form.general||advanced)&&<nav className="settings-tabs" aria-label="Configuração do modelo">{(form.general?[['rules','Regras de formatação'],['opening','Estrutura inicial'],['guidance','Manual de redação'],['document','Documento-base (opcional)']]:[['document','Documento-base'],['rules','Regras de formatação'],['guidance','Manual de redação']]).map(([k,v])=><button type="button" className={section===k?'primary-button':'secondary-button'} key={k} onClick={()=>setSection(k)}>{v}</button>)}</nav>}
  <div hidden={section!=='document'}><div className="petition-filter"><button type="button" className="secondary-button" disabled={busy} onClick={()=>file.current.click()}><Upload size={17}/> Importar DOCX</button><input ref={file} hidden type="file" accept=".docx" aria-label="Importar documento-base" onChange={importFile}/></div>{warnings.map(w=><p key={w}>{w}</p>)}<ModelEditor initial={initial} onChange={d=>{setDoc(d);dirty.current=true}} rules={effective}/></div>
  {section==='rules'&&<><div className="petition-filter"><button type="button" className="secondary-button" onClick={()=>patch({rules:presetRules()})}>Carregar padrão PGM AMUR</button><button type="button" className="secondary-button" onClick={()=>patch({rules:{}})}>Restaurar regras herdadas</button></div><div className="petition-rules-workspace"><div className="petition-rule-groups">{ruleGroups.map(g=><details key={g.title} open={g.open}><summary>{g.title}</summary><RuleControls keys={g.keys} rules={form.rules} setRules={rules=>patch({rules})} shared={form.scope!=='personal'} upstream={inherited}/></details>)}</div><RulePreview rules={effective}/></div></>}
+ {section==='opening'&&form.general&&<PetitionOpeningControls value={form.opening} upstream={inheritedOpening} onChange={opening=>patch({opening})}/>}
  {section==='guidance'&&<><p>Orientações jurídicas para revisão humana; não geram jurisprudência nem alteram a redação automaticamente.</p><textarea aria-label="Manual de redação" rows={8} maxLength={12000} value={form.guidance} onChange={e=>patch({guidance:e.target.value})}/><button type="button" className="secondary-button" onClick={()=>patch({guidance:'Transcrever literalmente o dispositivo legal citado e os trechos relevantes dos autos. Identificar o dispositivo; nos autos, indicar ID e página quando disponíveis. Sinalizar supressões com […]. Revisar endereçamento, apresentação do Município e assinatura.'})}>Carregar orientações PGM AMUR</button></>}
  </>:<label>Conteúdo<textarea aria-label="Conteúdo do modelo" maxLength={form.kind==='header'?80:20000} rows={6} value={form.text} onChange={e=>patch({text:e.target.value})}/></label>}
  {ruleError&&<p role="alert">{ruleError}</p>}{form.scope!=='personal'&&<label className="petition-check"><input type="checkbox" checked={form.ack} onChange={e=>patch({ack:e.target.checked})}/> Revisei o documento e autorizo o compartilhamento sem dados sigilosos.</label>}

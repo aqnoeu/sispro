@@ -1,10 +1,10 @@
 
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Navigate,useNavigate,useParams} from 'react-router-dom'
 import {ArrowLeft,AlignLeft,AlignCenter,AlignRight,AlignJustify,Bold,Italic,Underline,List,ListOrdered,IndentDecrease,IndentIncrease,Undo2,Redo2,Save,CheckCircle2,X,Scale} from 'lucide-react'
 import {EditorState,Selection} from 'prosemirror-state'
 import {JurisprudenciaPesquisa} from '../components/ui/JurisprudenciaPesquisa'
-import {unresolvedVariables,insertJurisprudence} from '../utils/minutaLibrary.mjs'
+import {unresolvedVariables,insertJurisprudence,VARIABLES,resolveEntry,replaceModel} from '../utils/minutaLibrary.mjs'
 import {initialMinuta} from '../utils/minutaInitial.mjs'
 import {callLibrary} from '../services/local/minutaLibraryStore'
 import {MinutaQuickTools} from '../components/editor/MinutaQuickTools'
@@ -26,7 +26,7 @@ import {useAuth} from '../contexts/useAuth'
 import {canAccess,canOpenRoute} from '../utils/mechanicAccess.js'
 import {formatDateLabel} from '../utils/dates'
 import {loadMinuta,saveMinuta} from '../services/local/minutaStore'
-import {minutaSchema as schema,FONTS,SIZES,readMinutaDocument,plainText,minutaRevision,currentMark,setFormattingMark,alignParagraph,changeIndent,toggleList,insideList,hardBreak} from '../utils/minutaDocument.mjs'
+import {minutaSchema as schema,FONTS,SIZES,readMinutaDocument,documentPayload,plainText,minutaRevision,currentMark,setFormattingMark,alignParagraph,changeIndent,toggleList,insideList,hardBreak} from '../utils/minutaDocument.mjs'
 import 'prosemirror-view/style/prosemirror.css'
 import '../styles/minuta-editor.css'
 
@@ -123,6 +123,9 @@ function EditorWorkspace({id,user,loaded}){
     function shortcut(event){if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();if(!locked.current)persist(false)}}
     globalThis.addEventListener('keydown',shortcut);return()=>globalThis.removeEventListener('keydown',shortcut)
   })
+  const pendingDoc=viewRef.current?.state.doc||loaded.document
+  const pending=useMemo(()=>unresolvedVariables(pendingDoc),[pendingDoc])
+  const [fieldDialog,setFieldDialog]=useState(false),[fieldValues,setFieldValues]=useState({})
   const status=busy?'Salvando…':error?'Não salvo':dirty?'Alterações não salvas':saved?.status==='concluida'?'Minuta concluída':saved?'Rascunho salvo':'Minuta nova'
   const tool=(Icon,label,command,active,available=true)=><button type="button" title={label} aria-label={label} aria-pressed={active==null?undefined:active} disabled={disabled||!toolbar||!available} onMouseDown={e=>e.preventDefault()} onClick={()=>run(command)}><Icon size={18} strokeWidth={1.8}/></button>
   const margins=toolbar?.margins||loaded.document.attrs.margins
@@ -151,6 +154,8 @@ function EditorWorkspace({id,user,loaded}){
       <div className="minuta-editor-identity"><h1>{loaded.prazo.item||'Minuta'}</h1><small>{loaded.prazo.processo??loaded.prazo.numeroProcesso} {loaded.prazo.vencimento?'· '+formatDateLabel(loaded.prazo.vencimento):''}</small></div>
       <div className="minuta-editor-save"><span role="status" className={error?'minuta-save-error':dirty?'minuta-save-dirty':''}>{status}</span>{!readOnly&&<><button className="secondary-button" type="button" disabled={busy} onClick={()=>persist(false)}><Save size={17}/> Salvar rascunho</button><button className="primary-button" type="button" disabled={busy||words===0} onClick={()=>persist(true)}><CheckCircle2 size={17}/> Concluir minuta</button></>}{readOnly&&<span>Somente leitura</span>}</div>
     </section>
+    {!readOnly&&pending.length>0&&<div className="minuta-pending-fields"><span>{pending.length} campo(s) pendente(s)</span><button type="button" className="secondary-button" onClick={()=>{setFieldValues({});setFieldDialog(true)}}>Preencher campos pendentes</button></div>}
+    {fieldDialog&&!readOnly&&<section className="minuta-pending-dialog" role="dialog" aria-label="Preencher campos pendentes"><strong>Preencha apenas os dados confirmados</strong>{pending.map(k=><label key={k}>{VARIABLES[k]||k}<input aria-label={VARIABLES[k]||k} value={fieldValues[k]||''} maxLength={500} onChange={e=>setFieldValues(v=>({...v,[k]:e.target.value}))}/></label>)}<div className="petition-filter"><button type="button" className="primary-button" disabled={disabled} onClick={()=>{try{const doc=viewRef.current.state.doc;const resolved=resolveEntry({kind:'model',payload:{documento:documentPayload(doc)}},fieldValues);if(run(replaceModel(resolved.doc)))setFieldDialog(false)}catch(e){setError(e.message)}}}>Aplicar campos</button><button type="button" className="secondary-button" onClick={()=>setFieldDialog(false)}>Cancelar</button></div></section>}
     {loaded.initialWarning&&<div className="minuta-editor-initial-warning" role="status">{loaded.initialWarning}</div>}
     {error&&<div className="minuta-editor-error" role="alert">{error} {dirty?'Suas alterações continuam nesta tela.':''}</div>}
     <section className="minuta-editor-controls"><div className="minuta-editor-tabs" role="group" aria-label="Abas do editor">{["Texto","Inserir","Página","Arquivo","Modelos"].map(name=><button type="button" key={name} aria-pressed={tab===name} onMouseDown={e=>e.preventDefault()} onClick={()=>setTab(name)}>{name}</button>)}</div><div hidden={tab!=="Texto"} className="minuta-toolbar" role="toolbar" aria-label="Formatação de texto">
