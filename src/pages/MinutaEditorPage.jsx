@@ -4,7 +4,7 @@ import {Navigate,useNavigate,useParams} from 'react-router-dom'
 import {ArrowLeft,AlignLeft,AlignCenter,AlignRight,AlignJustify,Bold,Italic,Underline,List,ListOrdered,IndentDecrease,IndentIncrease,Undo2,Redo2,Save,CheckCircle2,X,Scale} from 'lucide-react'
 import {EditorState,Selection} from 'prosemirror-state'
 import {JurisprudenciaPesquisa} from '../components/ui/JurisprudenciaPesquisa'
-import {unresolvedVariables,insertLibraryText} from '../utils/minutaLibrary.mjs'
+import {unresolvedVariables,insertJurisprudence} from '../utils/minutaLibrary.mjs'
 import {MinutaLibraryTools} from '../components/editor/MinutaLibraryTools'
 import {MinutaFileTools} from '../components/editor/MinutaFileTools'
 import {tableEditing} from 'prosemirror-tables'
@@ -154,7 +154,7 @@ function EditorWorkspace({id,user,loaded}){
     <div className="minuta-editor-workspace"><div className="minuta-editor-scroll" ref={scroller} onScroll={updatePage}><div ref={sheet} className={"minuta-sheet-layout minuta-paged-layout"+(vertical?" minuta-vertical-pages":"")} style={{'--margin-top':margins.top+'mm','--margin-right':margins.right+'mm','--margin-bottom':margins.bottom+'mm','--margin-left':margins.left+'mm','--page-width':dimensions.width+'mm','--page-height':dimensions.height+'mm','--page-gap':PAGE_GAP+'px','--notes-reserve':toolbar?.hasNotes?'42mm':'0mm','--spread-width':'calc('+dimensions.width*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)','--stack-height':'calc('+dimensions.height*pageCount+'mm + '+PAGE_GAP*(pageCount-1)+'px)',zoom:zoom/100}}><MinutaRulers dimensions={dimensions} margins={margins} paragraph={paragraph} disabled={disabled||!toolbar} change={change}/><PageFrames count={pageCount} page={page} notes={notes} vertical={vertical}/><div className="minuta-paper" ref={mount}/></div></div>
     {showJuris&&<aside id="minuta-juris-sidebar" className="minuta-juris-sidebar" aria-label="Pesquisa de jurisprudência" onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setJurisOpen(false)}}}>
       <header className="minuta-juris-sidebar__header"><div><Scale size={18} aria-hidden="true"/><strong>Jurisprudência</strong></div><button type="button" aria-label="Fechar pesquisa de jurisprudência" title="Fechar pesquisa" onClick={()=>setJurisOpen(false)}><X size={19} aria-hidden="true"/></button></header>
-      <div className="minuta-juris-sidebar__scroll"><JurisprudenciaPesquisa key={user?.uid+':'+user?.sectorId} user={user} disabled={disabled||!toolbar} onInsert={text=>!disabled&&!!toolbar&&run(insertLibraryText(text))}/></div>
+      <div className="minuta-juris-sidebar__scroll"><JurisprudenciaPesquisa key={user?.uid+':'+user?.sectorId} user={user} disabled={disabled||!toolbar} onInsert={text=>!disabled&&!!toolbar&&run(insertJurisprudence(text))}/></div>
     </aside>}
     </div>
     <footer className="minuta-editor-footer"><span>{words} {words===1?'palavra':'palavras'}</span><PageNavigation count={pageCount} active={activePage} jump={jumpPage} zoom={zoom} setZoom={setZoom}/><span>Português (Brasil)</span></footer>

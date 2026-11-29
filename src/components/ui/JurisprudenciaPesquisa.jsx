@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {Search,ExternalLink,Copy,BookmarkPlus,Scale,UserRound,CalendarDays,FileText} from 'lucide-react'
-import {PORTAL,DATA_PORTAL,citation,draftRecord,searchSTJ} from '../../utils/stjSearch.mjs'
+import {PORTAL,DATA_PORTAL,formattedCitation,draftRecord,searchSTJ} from '../../utils/stjSearch.mjs'
 import {highlightSTJ,stjParagraphs} from '../../utils/stjHighlight.mjs'
 import '../../styles/stj-results.css'
 import sources from '../../data/stj-sources.json'
@@ -36,7 +36,7 @@ export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
   catch(e){setResult(null);setError(e?.message||'Falha na pesquisa STJ.')}
   finally{lock.current=false;setBusy(false)}
  }
- async function copy(row){try{await navigator.clipboard.writeText(citation(row));setNotice('Citação copiada. Confira o julgamento antes do protocolo.')}catch(e){setNotice(e?.message||'Não foi possível copiar.')}}
+ async function copy(row){try{await navigator.clipboard.writeText(formattedCitation(row));setNotice('Citação copiada. Confira o julgamento antes do protocolo.')}catch(e){setNotice(e?.message||'Não foi possível copiar.')}}
  function save(row){if(!canSave||disabled)return;navigate('/jurisprudencia/cadastro',{state:{tjesDraft:draftRecord(row)}})}
  if(!allowed)return null
  return <section className="form-panel">
@@ -68,7 +68,7 @@ export function JurisprudenciaPesquisa({user,onInsert,disabled=false}){
     {row.decisao&&<details className="stj-result__decision"><summary>Decisão constante do espelho (não é o inteiro teor)</summary><LegalText value={row.decisao} query={query}/></details>}
     <div className="process-card__footer stj-result__footer"><small>Espelho {row.id}</small><div className="stj-result__actions"><button type="button" className="secondary-button" onClick={()=>copy(row)}><Copy size={15}/> Copiar citação</button>
      {!onInsert&&canSave&&<button type="button" className="secondary-button" disabled={disabled} onClick={()=>save(row)}><BookmarkPlus size={15}/> Revisar e salvar</button>}
-     {onInsert&&<button type="button" className="secondary-button" disabled={disabled} onClick={()=>{try{if(!onInsert(citation(row)))throw Error('Posicione o cursor em um parágrafo editável.');setNotice('Citação inserida. Revise antes de salvar.')}catch(e){setNotice(e.message)}}}>Inserir na minuta</button>}
+     {onInsert&&<button type="button" className="secondary-button" disabled={disabled} onClick={()=>{try{if(!onInsert(formattedCitation(row)))throw Error('Posicione o cursor em um parágrafo editável.');setNotice('Citação inserida. Revise antes de salvar.')}catch(e){setNotice(e.message)}}}>Inserir na minuta</button>}
     </div></div></article>)}
    <div className="stj-results__pagination"><button type="button" className="secondary-button" disabled={busy||result.page===1} onClick={()=>search(result.page-1)}>Anterior</button><button type="button" className="secondary-button" disabled={busy||result.page*10>=result.total} onClick={()=>search(result.page+1)}>Próxima</button></div>
   </div>}

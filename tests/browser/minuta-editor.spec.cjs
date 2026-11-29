@@ -227,3 +227,21 @@ test('Sem acesso à jurisprudência, editor não oferece pesquisa',async({page})
  await page.getByRole('button',{name:'Modelos',exact:true}).click();
  await expect(page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true})).toHaveCount(0);
 });
+
+test('STJ insere ementa como parágrafos contínuos iguais aos exibidos, com origem e desfazer',async({page})=>{
+ await fixture(page,2,1);await login(page);await openCard(page,'Manifestação legada QA','Continuar');
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.press('End');
+ await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Pesquisar jurisprudência',exact:true}).click()
+ const sidebar=page.getByRole('complementary',{name:'Pesquisa de jurisprudência'})
+ await sidebar.getByRole('searchbox').fill('saude');await sidebar.getByRole('button',{name:'Pesquisar',exact:true}).click()
+ const card=sidebar.locator('.stj-result').first();await expect(card).toBeVisible({timeout:30000})
+ const paragraphs=await card.locator('.stj-result__body').first().locator('p').allTextContents()
+ const source=await card.getByRole('link',{name:/Arquivo oficial/}).getAttribute('href')
+ await card.getByRole('button',{name:'Inserir na minuta'}).click()
+ await expect(sidebar.getByRole('status')).toContainText('Citação inserida')
+ const inserted=editor.locator('p[data-legal-role="quote"]')
+ await expect(inserted).toHaveCount(paragraphs.length+1)
+ for(let i=0;i<paragraphs.length;i++){await expect(inserted.nth(i)).toHaveText(paragraphs[i]);await expect(inserted.nth(i)).toHaveCSS('text-align','justify')}
+ await expect(inserted.last()).toContainText(source);await expect(inserted.last()).toContainText('CC BY');await expect(editor.locator('p').first()).toHaveText('Texto antigo')
+ await page.getByRole('button',{name:'Texto',exact:true}).click();await page.getByRole('button',{name:'Desfazer',exact:true}).click();await expect(editor).toHaveText('Texto antigo')
+});
