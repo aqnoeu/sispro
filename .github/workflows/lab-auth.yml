@@ -6,6 +6,13 @@ on:
       - 'lab/**'
       - 'tests/lab-private.test.mjs'
       - 'tests/browser/lab.spec.cjs'
+      - 'tests/browser/lab-visual.spec.cjs'
+      - 'src/components/ui/WebDriveSettings.jsx'
+      - 'src/components/layout/**'
+      - 'src/styles/**'
+      - 'src/pages/**'
+      - 'src/components/editor/**'
+      - 'src/utils/appearance.js'
       - 'src/pages/AutosPage.jsx'
       - 'supabase/functions/sispro-lab-drive-read/**'
       - 'tests/lab-integrations.test.mjs'
@@ -20,7 +27,7 @@ permissions:
 jobs:
   auth:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -29,7 +36,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/lab-auth.test.mjs tests/lab-integrations.test.mjs tests/lab-private.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1 pngjs@7.0.0
       - run: npm test
       - run: npm run build -- --mode lab
       - name: Verify isolated Lab build
@@ -41,6 +48,25 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/lab-fixture-key.pem -out /tmp/lab-fixture-cert.pem -days 1 -subj '/CN=127.0.0.1'
           npx playwright install --with-deps chromium
           npx playwright test tests/browser/lab.spec.cjs --workers=1 --reporter=line
+
+      - name: Compare Lab and official web builds at four viewports
+        env:
+          VITE_SUPABASE_URL: https://ntvxipvivhhjaebnnvcq.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+        run: |
+          set -euo pipefail
+          npx vite build --mode web --outDir dist-web
+          npx vite preview --outDir dist-web --host 127.0.0.1 --port 4173 > /tmp/lab-web-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          npx playwright test tests/browser/lab-visual.spec.cjs --workers=1 --reporter=line
+      - name: Visual evidence (synthetic data only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-visual-evidence
+          path: lab-visual-evidence/
+          retention-days: 7
+          if-no-files-found: warn
 
   postgres:
     runs-on: ubuntu-latest
