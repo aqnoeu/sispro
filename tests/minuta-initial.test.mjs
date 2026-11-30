@@ -35,3 +35,13 @@ test('dados ausentes explícitos, regra desabilitada e preservação de document
  const doc=initialMinuta(loaded);assert.ok(initialMinuta({...loaded,prazo:{minuta:{documento:documentPayload(doc)}}}).eq(doc))
  assert.equal(plainText(initialMinuta({...loaded,canWrite:false})),'')
 })
+
+test('assinatura profissional automática só em documento novo',()=>{
+ const professional={name:'Pessoa Fictícia',position:'Procurador',oab:'12345',uf:'ES',autoSignature:true}
+ const catalog={entries:[],context:{},professional}
+ const doc=initialMinuta(loaded,catalog)
+ assert.match(plainText(doc),/Pessoa Fictícia\nProcurador\nOAB\/ES 12345$/)
+ assert.equal(doc.lastChild.attrs.legalRole,'signature')
+ assert.equal(plainText(initialMinuta({...loaded,prazo:{minuta:{texto:'Texto anterior'}}},catalog)),'Texto anterior')
+ assert.doesNotMatch(plainText(initialMinuta(loaded,{...catalog,professional:{...professional,autoSignature:false}})),/Pessoa Fictícia/)
+})
