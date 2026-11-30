@@ -263,3 +263,5 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 - Base concorrente v1.18.0 (autos lado a lado, 38b725da06311082b7e4f532b28fb9959739d360) incorporada. CI final e SQL pendentes.
 
 - Revisão adicional: revalidação do contexto após criptografar e antes de persistir, limpeza dos campos de segredo, validação da resposta RPC e teste navegador de cadastro, persistência, isolamento por tribunal, exclusão e assinatura apenas em documento novo. Segredos fictícios verificados no armazenamento e no corpo das requisições de perfil. Homologação final pendente.
+
+- Em 30/11/2026, run 46227410125 (70b3f1e8) confirmado: unitários e build aprovados; 23/24 testes do editor, inclusive todos os de autos laterais; falha única no nome acessível exato do seletor UF da OAB (timeout). Corrigidos rótulos explícitos dos três selects do mesmo formulário, sem alterar testes. SQL isolado 46227410134 aprovado. Produção anterior v1.18.0 READY no deployment dpl_4zYbUMunmfFic1DX5i9kHwBjxWLY, SHA 38b725da06311082b7e4f532b28fb9959739d360 e domínio oficial. Novas tabelas ainda ausentes; migração e publicação v1.19.0 condicionadas ao CI final.

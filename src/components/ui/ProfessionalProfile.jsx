@@ -36,7 +36,7 @@ export function ProfessionalProfile({user}){
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {state?<><form onSubmit={save} style={{display:'grid',gap:12,maxWidth:620}}>
    {fields.map(([key,label,max])=><label className="form-field" key={key}>{label}<input value={form[key]} maxLength={max} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}
-   <label className="form-field">UF da OAB<select value={form.uf} onChange={e=>setForm({...form,uf:e.target.value})}><option value="">Não informada</option>{BRAZIL_UFS.map(uf=><option key={uf}>{uf}</option>)}</select></label>
+   <label className="form-field">UF da OAB<select aria-label="UF da OAB" value={form.uf} onChange={e=>setForm({...form,uf:e.target.value})}><option value="">Não informada</option>{BRAZIL_UFS.map(uf=><option key={uf}>{uf}</option>)}</select></label>
    <label className="appearance-switch"><input type="checkbox" checked={form.autoSignature} onChange={e=>setForm({...form,autoSignature:e.target.checked})}/> Inserir assinatura textual nas novas minutas</label>
    {!!lines.length&&<div className="profile-card" style={{textAlign:'center',whiteSpace:'pre-line'}}>{lines.join('\n')}</div>}
    <button className="primary-button" disabled={busy}>Salvar perfil profissional</button>
@@ -46,7 +46,7 @@ export function ProfessionalProfile({user}){
   <p>Assinatura: {state.canSign?'Concedida (inativa)':'Não concedida'} · Protocolo: {state.canProtocol?'Concedida (inativa)':'Não concedido'}. Operações reais bloqueadas até homologação.</p>
   <h3 style={{display:'flex',alignItems:'center',gap:8}}><LockKeyhole size={20}/> Credenciais por tribunal</h3>
   {real?<><p>O cofre é local e criptografado com frase secreta independente. Não sincroniza entre dispositivos; sem recuperação da frase. Não use a senha de acesso ao sistema como frase secreta. Nenhuma credencial será enviada ao tribunal nesta etapa.</p>
-   <label className="form-field">Tribunal<select disabled={vaultBusy} value={court} onChange={e=>{clearSecrets();setCourt(e.target.value);setNotice('')}}>{COURTS.map(c=><option key={c}>{c}</option>)}</select></label>
+   <label className="form-field">Tribunal<select aria-label="Tribunal" disabled={vaultBusy} value={court} onChange={e=>{clearSecrets();setCourt(e.target.value);setNotice('')}}>{COURTS.map(c=><option key={c}>{c}</option>)}</select></label>
    <p role="status">{stored?'Credencial criptografada cadastrada neste dispositivo.':'Nenhuma credencial cadastrada neste dispositivo.'}</p>
    <form onSubmit={saveCredential} autoComplete="off" style={{display:'grid',gap:12,maxWidth:480}}>
     <label className="form-field">Usuário judicial<input ref={login} autoComplete="off" required maxLength={256} disabled={vaultBusy}/></label>
@@ -57,7 +57,7 @@ export function ProfessionalProfile({user}){
     {stored&&<button className="secondary-button" type="button" onClick={erase} disabled={vaultBusy}>Excluir credencial local</button>}
    </form>
    <h3 style={{display:'flex',alignItems:'center',gap:8}}><KeyRound size={20}/> Certificado digital</h3>
-   <label className="form-field">Tipo de certificado previsto<select value={certificate} onChange={e=>chooseCertificate(e.target.value)}><option value="">Não selecionado</option><option value="A1">A1 — arquivo</option><option value="A3">A3 — dispositivo ou token</option></select></label>
+   <label className="form-field">Tipo de certificado previsto<select aria-label="Tipo de certificado previsto" value={certificate} onChange={e=>chooseCertificate(e.target.value)}><option value="">Não selecionado</option><option value="A1">A1 — arquivo</option><option value="A3">A3 — dispositivo ou token</option></select></label>
    <p>Seleção preparatória. Importação de chave, PIN e assinatura criptográfica permanecem indisponíveis.</p>
   </>:<p>Credenciais judiciais e certificados indisponíveis neste ambiente de teste ou local.</p>}
   </>:!error&&<p role="status">Carregando perfil profissional…</p>}
