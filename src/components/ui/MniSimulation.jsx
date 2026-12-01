@@ -18,10 +18,10 @@ export function MniSimulation({user,profile}){
   try{
    const current=await professionalOperation(user,'read')
    if(!mounted.current)return
-   if(current?.contextKey!==profile.contextKey||current?.operationsEnabled!==false){setResult({code:'context'});return}
+   if(current?.contextKey!==profile.contextKey||current?.operationsEnabled!==false){setHistory([]);setResult({code:'context'});return}
    const r=simulate(current,op,config,scenario)
    setResult(r);setHistory(h=>appendAudit(h,r.event))
-  }catch{if(mounted.current)setResult({code:'context'})}
+  }catch{if(mounted.current){setHistory([]);setResult({code:'context'})}}
   finally{if(mounted.current)setBusy(false)}
  }
  return <div style={{display:'grid',gap:12,maxWidth:680,minWidth:0}}>

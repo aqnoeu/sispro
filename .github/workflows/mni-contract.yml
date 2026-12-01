@@ -21,3 +21,4 @@ jobs:
           node-version: '22'
       - run: python3 -m venv /tmp/mni-contract && /tmp/mni-contract/bin/pip install lxml==6.0.2
       - run: /tmp/mni-contract/bin/python tests/mni/validate-contract.py
+      - run: /tmp/mni-contract/bin/python tests/mni/test-local-inspector.py
