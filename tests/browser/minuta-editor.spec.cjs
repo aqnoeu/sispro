@@ -407,3 +407,28 @@ test('perfil profissional, cofre local e assinatura somente em nova minuta',asyn
  await page.locator('article.minutas-card').filter({hasText:'Manifestação legada QA'}).getByRole('button',{name:'Continuar',exact:true}).click();
  await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toHaveText('Texto antigo');
 });
+
+test('MNI simulado: contexto, quatro operações, falhas e negação de protocolo',async({page})=>{
+ const db=await fixture(page);await login(page);await page.goto(origin+'/#/perfil');
+ await page.getByRole('button',{name:'Abrir preparação MNI'}).click();
+ await expect(page.getByText('Referência CNJ 2.2.2.',{exact:false})).toBeVisible();
+ await page.getByLabel('Grau MNI',{exact:true}).selectOption('2');
+ const run=async()=>page.getByRole('button',{name:'Executar simulação MNI'}).click();
+ for(const op of ['consultarAvisosPendentes','consultarTeorComunicacao','consultarProcesso']){
+  await page.getByLabel('Operação MNI',{exact:true}).selectOption(op);await run();
+  await expect(page.getByText('Simulação concluída. Nenhuma operação judicial real.',{exact:true})).toBeVisible();
+ }
+ for(const [scenario,msg] of [['refused','Operação simulada recusada.'],['fault','Falha SOAP simulada.'],['timeout','Tempo limite simulado.'],['malformed','Resposta SOAP simulada inválida.']]){
+  await page.getByLabel('Cenário simulado',{exact:true}).selectOption(scenario);await run();
+  await expect(page.getByText(msg,{exact:true})).toBeVisible();
+ }
+ await page.getByLabel('Cenário simulado',{exact:true}).selectOption('success');
+ await page.getByLabel('Operação MNI',{exact:true}).selectOption('entregarManifestacaoProcessual');await run();
+ await expect(page.getByText('Autorização individual de protocolo não concedida.',{exact:true})).toBeVisible();
+ await page.getByText('Histórico local da simulação (8)',{exact:true}).click();
+ await expect(page.getByText('Sucesso simulado',{exact:false}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Limpar histórico de simulação'}).click();
+ await expect(page.getByText('Histórico local da simulação',{exact:false})).toHaveCount(0);
+ expect(JSON.stringify(db.getProfessionalRequests())).not.toContain('FIXTURE-NOT-A-CREDENTIAL');
+ expect(db.getData().prazos.a.status).toBe('Planejado');
+});
