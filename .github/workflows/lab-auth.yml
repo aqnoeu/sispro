@@ -2,32 +2,14 @@ name: Lab — autenticação isolada
 on:
   pull_request:
     branches: [develop, lab]
-    paths:
-      - 'lab/**'
-      - 'tests/lab-private.test.mjs'
-      - 'tests/browser/lab.spec.cjs'
-      - 'tests/browser/lab-visual.spec.cjs'
-      - 'src/components/ui/WebDriveSettings.jsx'
-      - 'src/components/layout/**'
-      - 'src/styles/**'
-      - 'src/pages/**'
-      - 'src/components/editor/**'
-      - 'src/utils/appearance.js'
-      - 'src/pages/AutosPage.jsx'
-      - 'supabase/functions/sispro-lab-drive-read/**'
-      - 'tests/lab-integrations.test.mjs'
-      - 'src/services/cloud/lab-client.js'
-      - 'src/contexts/AuthContext.jsx'
-      - 'src/data/preview.js'
-      - 'scripts/web-csp.mjs'
-      - 'tests/lab-auth.test.mjs'
-      - '.github/workflows/lab-auth.yml'
+  push:
+    branches: [lab]
 permissions:
   contents: read
 jobs:
   auth:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -35,8 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/lab-auth.test.mjs tests/lab-integrations.test.mjs tests/lab-private.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1 pngjs@7.0.0
+      - run: node --test tests/lab-deployment.test.mjs tests/lab-auth.test.mjs tests/lab-integrations.test.mjs tests/lab-private.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1 pngjs@7.0.0 esbuild@0.25.12
       - run: npm test
       - run: npm run build -- --mode lab
       - name: Verify isolated Lab build
@@ -59,6 +41,31 @@ jobs:
           npx vite preview --outDir dist-web --host 127.0.0.1 --port 4173 > /tmp/lab-web-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           npx playwright test tests/browser/lab-visual.spec.cjs --workers=1 --reporter=line
+      - name: Full web regression, same isolated web build
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/sispro-docx-qa
+          /tmp/sispro-docx-qa/bin/pip install python-docx==1.2.0 Pillow==11.3.0
+          sudo apt-get install -y poppler-utils
+          export DOCX_TEST_PYTHON=/tmp/sispro-docx-qa/bin/python
+          export OFFICIAL_TEST_ORIGIN=http://127.0.0.1:4173
+          REQUIRE_VERTICAL_PAGES=1 npx playwright test tests/browser/minuta-editor.spec.cjs --workers=1 --reporter=line
+          npx playwright test tests/browser/official.spec.cjs --workers=1 --reporter=line
+      - name: Package exact tested Lab assets and Worker (no deployment)
+        run: |
+          set -euo pipefail
+          mkdir -p .lab-build
+          ./node_modules/.bin/esbuild lab/server/gateway.mjs --bundle --format=esm --platform=browser --target=es2022 --outfile=.lab-build/worker.mjs
+          export LAB_BUILD_SHA="$(git rev-parse HEAD)"
+          export LAB_BUILD_TREE="$(git rev-parse HEAD^{tree})"
+          node lab/deploy/candidate.mjs pack lab-candidate
+      - name: Upload unapproved candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-build-unapproved
+          path: lab-candidate/
+          retention-days: 7
+          if-no-files-found: error
       - name: Visual evidence (synthetic data only)
         if: always()
         uses: actions/upload-artifact@v4
@@ -94,3 +101,41 @@ jobs:
           for file in tests/sql/lab-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql docs/sql/delete-test-role.sql docs/sql/institution-fixed-roles-and-cabinet-members.sql tests/sql/lab-auth-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql tests/sql/permission-session-regression.sql tests/sql/lab-auth-regression.sql docs/sql/minuta-library.sql docs/sql/minuta-library-context.sql tests/sql/minuta-library-regression.sql; do
             docker exec -i "$DB_CONTAINER" psql -U postgres -d sispro_lab_test -v ON_ERROR_STOP=1 < "$file"
           done
+
+  candidate:
+    name: Lab — candidate gate (no deployment)
+    needs: [auth, postgres]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-build-unapproved
+          path: lab-candidate
+      - name: Verify candidate digests after all test jobs
+        run: |
+          set -euo pipefail
+          export LAB_BUILD_SHA="$(git rev-parse HEAD)"
+          export LAB_BUILD_TREE="$(git rev-parse HEAD^{tree})"
+          node lab/deploy/candidate.mjs verify lab-candidate
+      - name: Require current official base before promotion to lab
+        if: github.event_name == 'push' && github.ref == 'refs/heads/lab'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main lab
+          test "$(git rev-parse origin/lab)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor origin/main "$GITHUB_SHA"
+      - name: Validated package (not authorization)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-candidate-validated-${{ github.sha }}
+          path: lab-candidate/
+          retention-days: 7
+          if-no-files-found: error
