@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/lab-deployment.test.mjs tests/lab-auth.test.mjs tests/lab-integrations.test.mjs tests/lab-private.test.mjs tests/cloud-client.test.mjs tests/web-csp.test.mjs
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1 pngjs@7.0.0 esbuild@0.25.12
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1 pngjs@7.0.0 esbuild@0.28.2
       - run: npm test
       - run: npm run build -- --mode lab
       - name: Verify isolated Lab build
@@ -47,6 +47,11 @@ jobs:
           python3 -m venv /tmp/sispro-docx-qa
           /tmp/sispro-docx-qa/bin/pip install python-docx==1.2.0 Pillow==11.3.0
           sudo apt-get install -y poppler-utils
+          if ! curl -fsS http://127.0.0.1:4173/ >/dev/null; then
+            npx vite preview --outDir dist-web --host 127.0.0.1 --port 4173 > /tmp/lab-web-regression.log 2>&1 &
+            for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          fi
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
           export DOCX_TEST_PYTHON=/tmp/sispro-docx-qa/bin/python
           export OFFICIAL_TEST_ORIGIN=http://127.0.0.1:4173
           REQUIRE_VERTICAL_PAGES=1 npx playwright test tests/browser/minuta-editor.spec.cjs --workers=1 --reporter=line
@@ -129,7 +134,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/lab'
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main lab
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main +refs/heads/lab:refs/remotes/origin/lab
           test "$(git rev-parse origin/lab)" = "$GITHUB_SHA"
           git merge-base --is-ancestor origin/main "$GITHUB_SHA"
       - name: Validated package (not authorization)
