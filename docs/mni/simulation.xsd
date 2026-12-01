@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic subset, NOT the CNJ official contract. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:m="urn:sispro:mni:simulado:2.2.2" targetNamespace="urn:sispro:mni:simulado:2.2.2" elementFormDefault="qualified">
+<xs:element name="consultarAvisosPendentes"><xs:complexType><xs:sequence><xs:element name="idConsultante" type="xs:string"/><xs:element name="senhaConsultante" type="xs:string"/></xs:sequence></xs:complexType></xs:element>
+<xs:element name="consultarAvisosPendentesResposta"><xs:complexType><xs:sequence><xs:element name="sucesso" type="xs:boolean"/></xs:sequence></xs:complexType></xs:element>
+<xs:element name="consultarTeorComunicacao"><xs:complexType><xs:sequence><xs:element name="idConsultante" type="xs:string"/><xs:element name="senhaConsultante" type="xs:string"/><xs:element name="idComunicacao" type="xs:string"/></xs:sequence></xs:complexType></xs:element>
+<xs:element name="consultarTeorComunicacaoResposta"><xs:complexType><xs:sequence><xs:element name="sucesso" type="xs:boolean"/></xs:sequence></xs:complexType></xs:element>
+<xs:element name="consultarProcesso"><xs:complexType><xs:sequence><xs:element name="idConsultante" type="xs:string"/><xs:element name="senhaConsultante" type="xs:string"/><xs:element name="numeroProcesso" type="xs:string"/></xs:sequence></xs:complexType></xs:element>
+<xs:element name="consultarProcessoResposta"><xs:complexType><xs:sequence><xs:element name="sucesso" type="xs:boolean"/></xs:sequence></xs:complexType></xs:element>
+<xs:element name="entregarManifestacaoProcessual"><xs:complexType><xs:sequence><xs:element name="idConsultante" type="xs:string"/><xs:element name="senhaConsultante" type="xs:string"/><xs:element name="numeroProcesso" type="xs:string"/><xs:element name="documento" type="xs:base64Binary"/></xs:sequence></xs:complexType></xs:element>
+<xs:element name="entregarManifestacaoProcessualResposta"><xs:complexType><xs:sequence><xs:element name="sucesso" type="xs:boolean"/><xs:element name="protocolo" type="xs:string" minOccurs="0"/></xs:sequence></xs:complexType></xs:element>
+</xs:schema>
