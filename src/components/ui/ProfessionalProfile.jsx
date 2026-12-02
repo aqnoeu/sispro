@@ -1,4 +1,5 @@
-import {useEffect,useState,useRef} from 'react'
+import {useEffect,useState,useRef,lazy,Suspense} from 'react'
+const MniSimulation=lazy(()=>import('./MniSimulation.jsx').then(m=>({default:m.MniSimulation})))
 import {UserRound,LockKeyhole,ShieldCheck,KeyRound} from 'lucide-react'
 import {professionalOperation} from '../../services/local/database.js'
 import {BRAZIL_UFS,normalizeProfessional,signatureLines} from '../../utils/professionalProfile.mjs'
@@ -8,6 +9,7 @@ const fields=[['name','Nome para assinatura',160],['position','Cargo profissiona
 export function ProfessionalProfile({user}){
  const [state,setState]=useState(null),[form,setForm]=useState(empty),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false)
  const [court,setCourt]=useState('TJES'),[stored,setStored]=useState(false),[certificate,setCertificate]=useState(''),[vaultBusy,setVaultBusy]=useState(false)
+ const [showMni,setShowMni]=useState(false)
  const login=useRef(null),password=useRef(null),pass=useRef(null),confirm=useRef(null),alive=useRef(true)
  const real=user.isCloud&&user.profileMode==='standard'&&!user.isDemo
  useEffect(()=>{let active=true;alive.current=true;professionalOperation(user,'read').then(r=>{if(active){setState(r);setForm({...empty,...r.profile})}}).catch(()=>{if(active)setError('Perfil profissional indisponível. Nenhuma alteração foi efetuada.')});return()=>{active=false;alive.current=false}},[user])
@@ -60,6 +62,9 @@ export function ProfessionalProfile({user}){
    <label className="form-field">Tipo de certificado previsto<select aria-label="Tipo de certificado previsto" value={certificate} onChange={e=>chooseCertificate(e.target.value)}><option value="">Não selecionado</option><option value="A1">A1 — arquivo</option><option value="A3">A3 — dispositivo ou token</option></select></label>
    <p>Seleção preparatória. Importação de chave, PIN e assinatura criptográfica permanecem indisponíveis.</p>
   </>:<p>Credenciais judiciais e certificados indisponíveis neste ambiente de teste ou local.</p>}
+   <hr/>
+   <button className="secondary-button" type="button" aria-expanded={showMni} onClick={()=>setShowMni(v=>!v)}>{showMni?'Fechar preparação MNI':'Abrir preparação MNI'}</button>
+   {showMni&&<Suspense fallback={<p role="status">Carregando preparação MNI…</p>}><MniSimulation key={state.contextKey} user={user} profile={state}/></Suspense>}
   </>:!error&&<p role="status">Carregando perfil profissional…</p>}
  </section>
 }

@@ -22,7 +22,7 @@ async function fixture(page,level=2,jurisprudencia=0,autos=0){
   if(p.endsWith('/sispro_write_workspace')){const body=route.request().postDataJSON();if(fail)return respond({code:'failure'},500);if(body.expected_revision!==revision)return respond({},409);data={...data,...body.changes};revision++;return respond(revision)}
   return respond([]);
  });
- return {getData:()=>data,fail:()=>{fail=true},recover:()=>{fail=false},getProfessionalRequests:()=>professionalRequests};
+ return {getData:()=>data,fail:()=>{fail=true},recover:()=>{fail=false},getProfessionalRequests:()=>professionalRequests,setProfessional:patch=>{professional={...professional,...patch}}};
 }
 async function login(page){await page.goto(origin);await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('qa-password');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page.getByRole('button',{name:'Menu do usuário'})).toBeVisible();}
 async function openCard(page,name,action,keepOpening=false){await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:name}).getByRole('button',{name:action,exact:true}).click();await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toBeVisible();if(action==='Fazer'&&!keepOpening){const editor=page.getByRole('textbox',{name:'Texto da minuta'});await editor.fill('');await page.getByRole('button',{name:'Limpar formatação'}).click();await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByLabel('Classificar parágrafo').selectOption('body');await page.getByRole('button',{name:'Classificar',exact:true}).click();await page.getByRole('button',{name:'Texto',exact:true}).click();}}
@@ -406,4 +406,46 @@ test('perfil profissional, cofre local e assinatura somente em nova minuta',asyn
  await page.getByRole('button',{name:'Minutas',exact:true}).click();
  await page.locator('article.minutas-card').filter({hasText:'Manifestação legada QA'}).getByRole('button',{name:'Continuar',exact:true}).click();
  await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toHaveText('Texto antigo');
+});
+
+test('MNI simulado: contexto, quatro operações, falhas e negação de protocolo',async({page})=>{
+ const db=await fixture(page);await login(page);await page.goto(origin+'/#/perfil');
+ await page.getByRole('button',{name:'Abrir preparação MNI'}).click();
+ await expect(page.getByText('Referência CNJ 2.2.2.',{exact:false})).toBeVisible();
+ await page.getByLabel('Grau MNI',{exact:true}).selectOption('2');
+ const run=async()=>page.getByRole('button',{name:'Executar simulação MNI'}).click();
+ for(const op of ['consultarAvisosPendentes','consultarTeorComunicacao','consultarProcesso']){
+  await page.getByLabel('Operação MNI',{exact:true}).selectOption(op);await run();
+  await expect(page.getByText('Simulação concluída. Nenhuma operação judicial real.',{exact:true})).toBeVisible();
+ }
+ for(const [scenario,msg] of [['refused','Operação simulada recusada.'],['fault','Falha SOAP simulada.'],['timeout','Tempo limite simulado.'],['malformed','Resposta SOAP simulada inválida.']]){
+  await page.getByLabel('Cenário simulado',{exact:true}).selectOption(scenario);await run();
+  await expect(page.getByText(msg,{exact:true})).toBeVisible();
+ }
+ await page.getByLabel('Cenário simulado',{exact:true}).selectOption('success');
+ await page.getByLabel('Operação MNI',{exact:true}).selectOption('entregarManifestacaoProcessual');await run();
+ await expect(page.getByText('Autorização individual de protocolo não concedida.',{exact:true})).toBeVisible();
+ await page.getByText('Histórico local da simulação (8)',{exact:true}).click();
+ await expect(page.getByText('Sucesso simulado',{exact:false}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Limpar histórico de simulação'}).click();
+ await expect(page.getByText('Histórico local da simulação',{exact:false})).toHaveCount(0);
+ expect(JSON.stringify(db.getProfessionalRequests())).not.toContain('FIXTURE-NOT-A-CREDENTIAL');
+ expect(db.getData().prazos.a.status).toBe('Planejado');
+});
+
+test('MNI simulado: envio autorizado, revogação imediata, troca de contexto e ausência de tráfego judicial',async({page})=>{
+ const db=await fixture(page);db.setProfessional({canProtocol:true,canSign:false});await login(page);await page.goto(origin+'/#/perfil');
+ await page.getByRole('button',{name:'Abrir preparação MNI'}).click();
+ await page.getByLabel('Operação MNI',{exact:true}).selectOption('entregarManifestacaoProcessual');
+ const requests=[];page.on('request',r=>requests.push(r.url()));
+ const run=async()=>page.getByRole('button',{name:'Executar simulação MNI'}).click();
+ await run();await expect(page.getByText('Recibo fictício sem valor jurídico.',{exact:false})).toBeVisible();
+ db.setProfessional({canProtocol:false});await run();
+ await expect(page.getByText('Autorização individual de protocolo não concedida.',{exact:true})).toBeVisible();
+ db.setProfessional({contextKey:'standard:fixture:outro-vinculo'});await run();
+ await expect(page.getByText('Contexto profissional indisponível ou alterado.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Histórico local da simulação',{exact:false})).toHaveCount(0);
+ expect(requests.every(url=>url.startsWith(origin+'/')||url.startsWith('https://ntvxipvivhhjaebnnvcq.supabase.co/'))).toBeTruthy();
+ expect(JSON.stringify(db.getProfessionalRequests())).not.toMatch(/FIXTURE-NOT-A-CREDENTIAL|SIMULADO-001/);
+ expect(db.getData().prazos.a.status).toBe('Planejado');
 });

@@ -1,0 +1,18 @@
+{
+  "source": "intercomunicacao-2.2.2.zip fornecido pelo responsável em 02/12/2026 após solicitação do catálogo oficial CNJ; origem criptográfica independente não verificada",
+  "archiveSha256": "929b39b92521d78dc16fb7abf19990063f3ad095c4f46305f6898321a6ea630a",
+  "files": {
+    "cda-2.2.2.xsd": "38b5a1e73b5b5663f92de10c0c9c50ebdf3142fa0b3c07a8752988f135d0a23f",
+    "intercomunicacao-2.2.2.xsd": "267e47b0b1b6ddc71c49f0a370b08fd9cae607609f05c6e435b1720dd58fe10b",
+    "servico-intercomunicacao-2.2.2.wsdl": "db2ea851c35d89c5675a76128c97832699fe070ef05cf22c394d66aee7e4ab3f",
+    "tipos-servico-intercomunicacao-2.2.2.xsd": "c3d148781221eb25582b4dc7a71c0fe750d00586c1df908670662da300370ee4"
+  },
+  "samplesSha256": "6ffbf9e9d0f0402651614a8841cda050564121285d50d875a7f548a86a2ac2e0",
+  "validPayloads": 12,
+  "rejectedWrongNamespace": 12,
+  "limitations": [
+    "Entrega apenas fixture CDA, sem assinatura nem validade jurídica; tipoDocumento exige wildcard externo no XSD recebido.",
+    "Manifestação comum sem extensão rejeitada pelo XSD. Não alterar XSD nem acrescentar CDA a petições comuns.",
+    "Requisitos vigentes específicos do TJES e origem independente do ZIP ainda não confirmados."
+  ]
+}
