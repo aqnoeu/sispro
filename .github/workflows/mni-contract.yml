@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/utils/mniSimulation.mjs'
+      - 'src/utils/mniSimulation222.mjs'
+      - 'src/utils/mniContract222.mjs'
       - 'docs/mni/**'
       - 'tests/mni/**'
       - '.github/workflows/mni-contract.yml'
@@ -22,3 +24,4 @@ jobs:
       - run: python3 -m venv /tmp/mni-contract && /tmp/mni-contract/bin/pip install lxml==6.0.2
       - run: /tmp/mni-contract/bin/python tests/mni/validate-contract.py
       - run: /tmp/mni-contract/bin/python tests/mni/test-local-inspector.py
+      - run: node --test tests/mni-contract222.test.mjs
