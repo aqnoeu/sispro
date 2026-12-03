@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {productivityFixture, productivityFixtureAllowed} from '../lab/server/productivity-fixture.mjs'
 import {makeSheetXml, makeReportPdf, workbookBytes} from '../src/utils/productivity-files.mjs'
+import {canOpenRoute} from '../src/utils/mechanicAccess.js'
 import {PDFDocument} from 'pdf-lib'
 import {strFromU8, unzipSync} from 'fflate'
 const env={LAB_PRODUCTIVITY_FIXTURE_ENABLED:'approved',LAB_ORIGIN:'https://127.0.0.1:4175',LAB_SUPABASE_URL:'https://fixture.supabase.co',LAB_SUPABASE_KEY:'sb_publishable_fixture'}
@@ -52,4 +53,9 @@ test('XLSX writes inline strings safely; PDF report is a parseable PDF',async()=
  assert.match(strFromU8(payload['xl/workbook.xml']),/Produtividade/)
  const pdf=await PDFDocument.load(await makeReportPdf('2026-12',{judicial:1,extrajudicial:0,total:1,activities:[['Manifestação',1]]}))
  assert.equal(pdf.getPageCount(),1)
+})
+
+test('navigation fails closed for ordinary Web, Desktop and non-enabled Lab sessions',()=>{
+ for(const candidate of [null,{...user,productivityFixture:false},{...user,isCloud:false,productivityFixture:true},{...user,profileMode:'ceo',productivityFixture:true},{...user,profileMode:'pgm',productivityFixture:true},{...user,productivityFixture:true,levels:{processos:3,prazos:0}}])assert.equal(canOpenRoute(candidate,'/produtividade'),false)
+ assert.equal(canOpenRoute({...user,productivityFixture:true},'/produtividade'),true)
 })
