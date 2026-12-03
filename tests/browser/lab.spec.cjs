@@ -9,7 +9,7 @@ test.beforeAll(async()=>{
  const {createGateway,LabSession,LabRateLimit}=await import('../../lab/server/gateway.mjs')
  data={processos:{p:{numero,parte:'Parte fictícia QA',ownerUid:uid,assunto:'Saúde'}},prazos:{b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}}
  library=[{id:'model',revision:'r1',owner_uid:uid,scope:'personal',kind:'snippet',title:'Modelo original',payload:{text:'Texto modelo'}}]
- const env={LAB_ORIGIN:origin,LAB_AUTH_ENABLED:'approved',LAB_SESSION_KEY:'a'.repeat(64),LAB_SUPABASE_URL:'https://fixture.supabase.co',LAB_SUPABASE_KEY:'sb_publishable_fixture',LAB_WORKSPACE_READ_ENABLED:'approved',LAB_COPY_ENABLED:'approved',LAB_PRIVATE_FILES_ENABLED:'approved'}
+ const env={LAB_ORIGIN:origin,LAB_AUTH_ENABLED:'approved',LAB_SESSION_KEY:'a'.repeat(64),LAB_SUPABASE_URL:'https://fixture.supabase.co',LAB_SUPABASE_KEY:'sb_publishable_fixture',LAB_WORKSPACE_READ_ENABLED:'approved',LAB_COPY_ENABLED:'approved',LAB_PRIVATE_FILES_ENABLED:'approved',LAB_PRODUCTIVITY_FIXTURE_ENABLED:'approved'}
  const out=(v,s=200)=>new Response(s===204?null:JSON.stringify(v),{status:s})
  const fetcher=async(url,opt)=>{const u=new URL(url),body=opt.body?JSON.parse(opt.body):null;upstream.push({path:u.pathname,method:opt.method,body});if(u.origin!==env.LAB_SUPABASE_URL)throw Error('network forbidden')
  if(u.pathname==='/auth/v1/token')return body.email==='qa@example.invalid'&&body.password==='qa-password'?out({access_token:'fixture-token-private',expires_in:300,user:{id:uid,email:'qa@example.invalid'}}):out({error_code:'invalid_credentials'},400)
@@ -51,4 +51,42 @@ test('compiled Lab: login, editing existing draft, private library and autos imp
  expect(upstream.some(x=>x.path.includes('write_workspace')||x.body?.action_arg==='save')).toBe(false)
  expect(await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}))).not.toContain('fixture-token-private')
  active=false;expect((await api(page,'private-file',{action:'read',processId:'p',fileId,offset:0})).status).toBe(403);await page.reload();await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible()
+})
+
+test('Produtividade: registro, XLSX e fechamento em sessão isolada',async({page})=>{
+ active=true
+ await page.route('**/*',route=>{const u=new URL(route.request().url());return u.origin===origin||u.protocol==='blob:'?route.continue():route.abort()})
+ await login(page)
+ await page.getByRole('button',{name:'Produtividade',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Produtividade',exact:true})).toBeVisible()
+ await page.getByLabel('Competência').fill('2026-12')
+ await page.getByRole('button',{name:'Planilha',exact:true}).click()
+ await page.getByRole('button',{name:'Novo lançamento'}).click()
+ await page.getByLabel('Data',{exact:true}).fill('2026-12-03')
+ await page.getByLabel('Atividade',{exact:true}).fill('Manifestação fictícia QA')
+ await page.getByRole('button',{name:'Salvar lançamento'}).click()
+ await expect(page.getByRole('cell',{name:'Manifestação fictícia QA'})).toBeVisible()
+ await page.reload()
+ await page.getByLabel('Competência').fill('2026-12')
+ await page.getByRole('button',{name:'Planilha',exact:true}).click()
+ await expect(page.getByRole('cell',{name:'Manifestação fictícia QA'})).toBeVisible()
+ const {workbookBytes}=await import('../../src/utils/productivity-files.mjs')
+ const source=[{data:'2026-12-04',categoria:'Extrajudicial',processo:'QA',parte:'Parte fictícia',atividade:'Parecer importado QA'}]
+ await page.locator('input[type=file]').setInputFiles({name:'produtividade-qa.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await workbookBytes(source))})
+ await expect(page.getByRole('heading',{name:'Confirmar importação'})).toBeVisible()
+ await page.getByRole('button',{name:'Confirmar',exact:true}).click()
+ await expect(page.getByRole('cell',{name:'Parecer importado QA'})).toBeVisible()
+ await page.getByRole('button',{name:'Relatórios',exact:true}).click()
+ const downloaded=page.waitForEvent('download')
+ await page.getByRole('button',{name:'Exportar XLSX'}).click()
+ expect((await downloaded).suggestedFilename()).toBe('produtividade-2026-12.xlsx')
+ await page.getByRole('button',{name:'Fechar competência'}).click()
+ await page.getByRole('button',{name:'Confirmar',exact:true}).click()
+ await expect(page.locator('.productivity-status')).toHaveText('Competência fechada')
+ await page.getByRole('button',{name:'Planilha',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Novo lançamento'})).toHaveCount(0)
+ expect(upstream.some(x=>x.path.includes('write_workspace')||x.path.includes('drive'))).toBe(false)
+ active=false
+ expect((await api(page,'productivity',{action:'list'})).status).toBe(403)
+ active=true
 })

@@ -1,3 +1,4 @@
+import {lazy, Suspense} from 'react'
 import { MinutaEditorPage } from '../pages/MinutaEditorPage'
 import { MinutasPage } from '../pages/MinutasPage'
 import { AutosPage } from '../pages/AutosPage'
@@ -16,6 +17,8 @@ import { SettingsPage } from '../pages/SettingsPage'
 import { PerfilPage } from '../pages/PerfilPage'
 import { PrazosBatchPage } from '../pages/PrazosBatchPage'
 import { ProcessosPage } from '../pages/ProcessosPage'
+
+const ProductivityPage=lazy(()=>import('../pages/ProductivityPage.jsx').then(module=>({default:module.ProductivityPage})))
 
 export function AppRouter() {
   const location = useLocation()
@@ -46,6 +49,7 @@ export function AppRouter() {
           <Route path="setores" element={<AdminPreviewPage kind="sectors" />} />
           <Route path="minutas" element={<MinutasPage />} />
           <Route path="minutas/lote" element={<PrazosBatchPage />} />
+          <Route path="produtividade" element={<Suspense fallback={<p role="status">Carregando produtividade…</p>}><ProductivityPage /></Suspense>} />
           <Route path="agenda" element={<AgendaPage />} />
         </Route>
       </Route>

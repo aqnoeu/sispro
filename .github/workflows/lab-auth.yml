@@ -4,6 +4,9 @@ on:
     branches: [develop, lab]
     paths:
       - 'lab/**'
+      - 'docs/sql/productivity-context.sql'
+      - 'tests/sql/productivity-context-regression.sql'
+      - 'tests/productivity*.test.mjs'
       - 'tests/lab-private.test.mjs'
       - 'tests/browser/lab.spec.cjs'
       - 'tests/browser/lab-visual.spec.cjs'
@@ -91,6 +94,6 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for file in tests/sql/lab-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql docs/sql/delete-test-role.sql docs/sql/institution-fixed-roles-and-cabinet-members.sql tests/sql/lab-auth-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql tests/sql/permission-session-regression.sql tests/sql/lab-auth-regression.sql docs/sql/minuta-library.sql docs/sql/minuta-library-context.sql tests/sql/minuta-library-regression.sql; do
+          for file in tests/sql/lab-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql docs/sql/delete-test-role.sql docs/sql/institution-fixed-roles-and-cabinet-members.sql tests/sql/lab-auth-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql tests/sql/permission-session-regression.sql tests/sql/lab-auth-regression.sql docs/sql/minuta-library.sql docs/sql/minuta-library-context.sql tests/sql/minuta-library-regression.sql docs/sql/productivity-context.sql tests/sql/productivity-context-regression.sql; do
             docker exec -i "$DB_CONTAINER" psql -U postgres -d sispro_lab_test -v ON_ERROR_STOP=1 < "$file"
           done

@@ -22,6 +22,10 @@ export class LabClient {
  async read(){const s=this.session;if(!s)throw denied();const r=await this.request('workspace');if(this.session!==s)throw denied();return {...r,original:structuredClone(r.data),session:s}}
  async write(state,data){const s=this.session;if(!s||state?.session!==s)throw denied();const changes=Object.fromEntries(Object.entries(data).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(state.original?.[k])));if(!Object.keys(changes).length)return;await this.request('workspace-copy',{expected:state.revision,changes});if(this.session!==s)throw denied()}
  async minutaLibrary(action,entry={}){const s=this.session;if(!s||!['list','save','delete'].includes(action)||action==='list'&&Object.keys(entry).length)throw denied();const r=await this.request(action==='list'?'library-list':'library-copy',action==='list'?{}:{action,entry});if(this.session!==s)throw denied();return r}
+ async productivity(body){
+  const s=this.session;if(!s?.user?.productivityFixture)throw denied();
+  const r=await this.request('productivity',body);if(this.session!==s)throw denied();return r
+ }
  async adminTable(){throw denied()}
  async listProfiles(){throw denied()}
  async manageAccount(){throw denied()}
