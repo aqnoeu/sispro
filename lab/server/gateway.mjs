@@ -3,9 +3,10 @@ import { CloudClient } from '../../src/services/cloud/client.js'
 import {workspaceView,changeWorkspace,libraryView,driveCommand,COPY_MAX} from './integrations.mjs'
 import {PrivateStore,libraryCopy,fileOperation,BLOCK} from './private-storage.mjs'
 import {accessLevel} from '../../src/utils/mechanicAccess.js'
+import {productivityFixtureAllowed, productivityFixture} from './productivity-fixture.mjs'
 const COOKIE='__Host-sispro-lab', TTL=30*60*1000
 const routePrefix='/api/lab/'
-const operations=new Set(['login','session','profile','logout','workspace','workspace-copy','library-list','library-copy','drive-read','private-file'])
+const operations=new Set(['login','session','profile','logout','workspace','workspace-copy','library-list','library-copy','drive-read','private-file','productivity'])
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
 const randomId=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
 const encoder=new TextEncoder(), decoder=new TextDecoder()
@@ -15,7 +16,7 @@ const setCookie=(value,age)=>COOKIE+'='+value+'; Path=/; Secure; HttpOnly; SameS
 const clearCookie=()=>setCookie('',0)
 const cookieId=request=>{const values=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));return values.length===1&&/^[a-f0-9]{64}$/.test(values[0].slice(COOKIE.length+1))?values[0].slice(COOKIE.length+1):null}
 function enabled(env){try{const u=new URL(env.LAB_ORIGIN);return env.LAB_AUTH_ENABLED==='approved'&&u.protocol==='https:'&&u.origin===env.LAB_ORIGIN&&/^[a-f0-9]{64}$/.test(env.LAB_SESSION_KEY||'')&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.LAB_SUPABASE_URL||'')&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.LAB_SUPABASE_KEY||'')&&env.LAB_SESSIONS&&env.LAB_RATE}catch{return false}}
-const bodyLimit=op=>op==='workspace-copy'?COPY_MAX+4096:op==='library-copy'?900000:op==='private-file'?Math.ceil(BLOCK/3)*4+4096:4096
+const bodyLimit=op=>op==='workspace-copy'?COPY_MAX+4096:op==='library-copy'?900000:op==='productivity'?200*1024:op==='private-file'?Math.ceil(BLOCK/3)*4+4096:4096
 async function json(request,max=4096){
  if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))throw fail(415)
  const reader=request.body?.getReader();if(!reader)throw fail(400)
@@ -31,7 +32,7 @@ async function cryptKey(env){return crypto.subtle.importKey('raw',keyBytes(env.L
 async function seal(env,record,id){const iv=crypto.getRandomValues(new Uint8Array(12));const key=await cryptKey(env);const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(id)},key,encoder.encode(JSON.stringify(record)));return {iv:hex(iv),cipher:hex(new Uint8Array(encrypted)),expires:record.expires}}
 async function unseal(env,record,id){const key=await cryptKey(env);return JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:keyBytes(record.iv),additionalData:encoder.encode(id)},key,keyBytes(record.cipher))))}
 const safeUser=u=>({uid:u.uid,email:u.email,displayName:u.displayName,isAdmin:u.isAdmin,role:u.role,workspace:u.workspace,sectorId:u.sectorId,sectorName:u.sectorName,sectorSigla:u.sectorSigla,isCloud:true,profileMode:u.profileMode,canTestPgm:u.canTestPgm,isTestPgm:u.isTestPgm,accessLevel:u.accessLevel,levels:Object.fromEntries(Object.entries(u.levels||{}).filter(([,v])=>Number.isInteger(v)&&v>=0&&v<=3))})
-const summary=(u,expires)=>({user:safeUser(u),expires})
+const summary=(u,expires,env)=>({user:{...safeUser(u),...(env.LAB_COPY_ENABLED==='approved'&&productivityFixtureAllowed(env,u)?{productivityFixture:true}:{})},expires})
 function client(env,fetcher,record){
  const storage=record?{getItem:()=>JSON.stringify(record),setItem(){},removeItem(){}}:null
  return new CloudClient({url:env.LAB_SUPABASE_URL,key:env.LAB_SUPABASE_KEY,fetcher,storage})
@@ -76,7 +77,7 @@ export class LabSession {
      if(authUser?.id!==u.uid||authUser.is_anonymous!==false)throw fail(403)
      const expires=Math.min(c.session.expires,Date.now()+TTL)
      if(expires<=Date.now())throw fail(401)
-     await this.save(id,c,expires);return response(summary(u,expires))
+     await this.save(id,c,expires);return response(summary(u,expires,this.env))
     }catch(e){await this.clear();if(c.session)await c.signOut().catch(()=>{});throw e}
    }
    if(op==='logout'){
@@ -87,10 +88,18 @@ export class LabSession {
     return response({ok:true})
    }
    const {c,u,expires}=await this.restore(id)
-   if(op==='session'&&exact(b,[]))return response(summary(u,expires))
+   if(op==='session'&&exact(b,[]))return response(summary(u,expires,this.env))
    if(op==='profile'&&exact(b,['mode'])&&['ceo','pgm'].includes(b.mode)){
     if(c.session.user.profileMode!=='ceo'||!c.session.user.canTestPgm)throw fail(403);
-    const next=await c.switchProfile(b.mode);if(Date.now()>=expires)throw fail(401);await this.clear();await this.save(id,c,expires);return response(summary(next,expires))
+    const next=await c.switchProfile(b.mode);if(Date.now()>=expires)throw fail(401);await this.clear();await this.save(id,c,expires);return response(summary(next,expires,this.env))
+   }
+   if(op==='productivity'&&productivityFixtureAllowed(this.env,u)&&this.env.LAB_COPY_ENABLED==='approved'){
+    const store=this.private(id);
+    const workspace=['suggest','capture'].includes(b.action)?(await workspaceView(await c.read(),u,await this.copy(id))).data:undefined;
+    const out=productivityFixture(await store.read('productivity'),b,workspace,Math.min(accessLevel(u,'prazos'),accessLevel(u,'processos')));
+    if(Date.now()>=expires)throw fail(401);
+    if(out.write)await store.write('productivity',out.write);
+    return response(out.view)
    }
    // Data access is separately gated for stage 4. No arbitrary URL, table, RPC or target uid is accepted.
    if(op==='workspace'&&exact(b,[])&&this.env.LAB_WORKSPACE_READ_ENABLED==='approved'){
