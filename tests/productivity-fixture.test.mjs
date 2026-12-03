@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {productivityFixture, productivityFixtureAllowed} from '../lab/server/productivity-fixture.mjs'
-import {makeSheetXml, makeReportPdf, workbookBytes} from '../src/utils/productivity-files.mjs'
+import {makeSheetXml, makeReportPdf, spreadsheetDate, workbookBytes} from '../src/utils/productivity-files.mjs'
 import {canOpenRoute} from '../src/utils/mechanicAccess.js'
 import {PDFDocument} from 'pdf-lib'
 import {strFromU8, unzipSync} from 'fflate'
@@ -58,4 +58,13 @@ test('XLSX writes inline strings safely; PDF report is a parseable PDF',async()=
 test('navigation fails closed for ordinary Web, Desktop and non-enabled Lab sessions',()=>{
  for(const candidate of [null,{...user,productivityFixture:false},{...user,isCloud:false,productivityFixture:true},{...user,profileMode:'ceo',productivityFixture:true},{...user,profileMode:'pgm',productivityFixture:true},{...user,productivityFixture:true,levels:{processos:3,prazos:0}}])assert.equal(canOpenRoute(candidate,'/produtividade'),false)
  assert.equal(canOpenRoute({...user,productivityFixture:true},'/produtividade'),true)
+})
+
+test('XLSX understands string dates and both spreadsheet date systems',()=>{
+ assert.equal(spreadsheetDate('03/12/2026'),'2026-12-03')
+ assert.equal(spreadsheetDate('1'),'1900-01-01')
+ assert.equal(spreadsheetDate('61'),'1900-03-01')
+ assert.equal(spreadsheetDate('0',true),'1904-01-01')
+ assert.equal(spreadsheetDate('2026-12-03'),'2026-12-03')
+ assert.throws(()=>spreadsheetDate('60'))
 })

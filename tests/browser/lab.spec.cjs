@@ -70,6 +70,12 @@ test('Produtividade: registro, XLSX e fechamento em sessão isolada',async({page
  await page.getByLabel('Competência').fill('2026-12')
  await page.getByRole('button',{name:'Planilha',exact:true}).click()
  await expect(page.getByRole('cell',{name:'Manifestação fictícia QA'})).toBeVisible()
+ const {workbookBytes}=await import('../../src/utils/productivity-files.mjs')
+ const source=[{data:'2026-12-04',categoria:'Extrajudicial',processo:'QA',parte:'Parte fictícia',atividade:'Parecer importado QA'}]
+ await page.locator('input[type=file]').setInputFiles({name:'produtividade-qa.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(await workbookBytes(source))})
+ await expect(page.getByRole('heading',{name:'Confirmar importação'})).toBeVisible()
+ await page.getByRole('button',{name:'Confirmar',exact:true}).click()
+ await expect(page.getByRole('cell',{name:'Parecer importado QA'})).toBeVisible()
  await page.getByRole('button',{name:'Relatórios',exact:true}).click()
  const downloaded=page.waitForEvent('download')
  await page.getByRole('button',{name:'Exportar XLSX'}).click()
