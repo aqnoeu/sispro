@@ -25,6 +25,9 @@ export class LabClient {
  async adminTable(){throw denied()}
  async listProfiles(){throw denied()}
  async manageAccount(){throw denied()}
+ // Official-only operations; do not forward them to the Lab gateway.
+ async professionalProfile(){throw denied()}
+ async judicialGrants(){throw denied()}
  async savePermissions(){throw denied()}
  async driveRequest(b){
   const s=this.session;if(!s||!b)throw denied();const call=async(op,body)=>{if(this.session!==s)throw denied();const r=await this.request(op,body);if(this.session!==s)throw denied();return r}
