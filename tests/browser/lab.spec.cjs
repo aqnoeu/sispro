@@ -7,7 +7,7 @@ let server,active=true,upstream=[],data,library,objects
 test.use({ignoreHTTPSErrors:true})
 test.beforeAll(async()=>{
  const {createGateway,LabSession,LabRateLimit}=await import('../../lab/server/gateway.mjs')
- data={processos:{p:{numero,parte:'Parte fictícia QA',ownerUid:uid,assunto:'Saúde'}},prazos:{b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}}}}
+ data={processos:{p:{numero,parte:'Parte fictícia QA',ownerUid:uid,assunto:'Saúde'}},prazos:{b:{processo:numero,item:'Manifestação legada QA',vencimento:'2026-12-11',status:'Planejado',ownerUid:uid,minuta:{texto:'Texto antigo',status:'rascunho'}},c:{processo:numero,item:'Segunda comunicação QA',vencimento:'2026-12-12',status:'Planejado',ownerUid:uid}}}
  library=[{id:'model',revision:'r1',owner_uid:uid,scope:'personal',kind:'snippet',title:'Modelo original',payload:{text:'Texto modelo'}}]
  const env={LAB_ORIGIN:origin,LAB_AUTH_ENABLED:'approved',LAB_SESSION_KEY:'a'.repeat(64),LAB_SUPABASE_URL:'https://fixture.supabase.co',LAB_SUPABASE_KEY:'sb_publishable_fixture',LAB_WORKSPACE_READ_ENABLED:'approved',LAB_COPY_ENABLED:'approved',LAB_PRIVATE_FILES_ENABLED:'approved'}
  const out=(v,s=200)=>new Response(s===204?null:JSON.stringify(v),{status:s})
@@ -42,8 +42,17 @@ test('compiled Lab: login, editing existing draft, private library and autos imp
  for(const name of ['Perfil profissional','Credenciais por tribunal','Autorizações judiciais'])await expect(page.getByRole('heading',{name,exact:true})).toHaveCount(0)
  for(const op of ['professional-profile','judicial-grants'])expect((await api(page,op,{action:'save'})).status).toBe(403)
  expect(upstream.some(x=>/professional_profile|judicial_grants/.test(x.path))).toBe(false)
- await page.getByRole('button',{name:'Minutas',exact:true}).click();await page.locator('article.minutas-card').filter({hasText:'Manifestação legada QA'}).getByRole('button',{name:'Continuar',exact:true}).click()
- const editor=page.getByRole('textbox',{name:'Texto da minuta'});await expect(editor).toHaveText('Texto antigo');await editor.fill('Texto somente na cópia');await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(data.prazos.b.minuta.texto).toBe('Texto antigo')
+ await page.getByRole('button',{name:'Minutas',exact:true}).click()
+ const minutas=page.locator('article.minutas-card')
+ await expect(minutas.filter({hasText:'Manifestação legada QA'})).toHaveCount(1)
+ await expect(minutas.filter({hasText:'Segunda comunicação QA'})).toHaveCount(1)
+ await minutas.filter({hasText:'Manifestação legada QA'}).getByRole('button',{name:'Continuar',exact:true}).click()
+ const editor=page.getByRole('textbox',{name:'Texto da minuta'});await expect(editor).toHaveText('Texto antigo');await editor.fill('Texto somente na cópia')
+ await page.getByRole('button',{name:'Abrir autos ao lado'}).click()
+ const autosPane=page.getByRole('complementary',{name:'Autos ao lado da minuta'})
+ await expect(autosPane).toBeVisible();await expect(editor).toHaveText('Texto somente na cópia')
+ await autosPane.getByRole('button',{name:'Fechar autos'}).click()
+ await page.getByRole('button',{name:'Salvar rascunho'}).click();await expect(page.getByText('Rascunho salvo',{exact:true})).toBeVisible();expect(data.prazos.b.minuta.texto).toBe('Texto antigo');expect(data.prazos.c).toMatchObject({item:'Segunda comunicação QA',vencimento:'2026-12-12',status:'Planejado'});expect(data.prazos.c.minuta).toBeUndefined()
  await page.getByRole('button',{name:'Modelos',exact:true}).click();await page.getByRole('button',{name:'Biblioteca',exact:true}).click();await expect(page.getByText('Modelo original',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByLabel('Título do item').fill('Modelo na cópia');await page.getByLabel('Conteúdo do item').fill('Novo conteúdo');await page.getByRole('button',{name:'Salvar item',exact:true}).click();await expect(page.getByText('Modelo na cópia',{exact:true})).toBeVisible();expect(library[0].title).toBe('Modelo original')
  await page.reload();await expect(editor).toHaveText('Texto somente na cópia')
  await page.goto(origin+'/#/processos');await page.getByRole('link',{name:'Acessar autos de '+numero}).click();await expect(page.locator('.case-header')).toBeVisible();await page.getByRole('button',{name:'Menu do processo'}).click();await expect(page.getByRole('button',{name:'Importar documentos',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Importar documentos',exact:true}).click()
