@@ -1,0 +1,62 @@
+{
+  "main_module": "worker.mjs",
+  "compatibility_date": "2026-11-25",
+  "bindings": [
+    {
+      "name": "ASSETS",
+      "type": "assets"
+    },
+    {
+      "name": "LAB_SESSIONS",
+      "type": "durable_object_namespace",
+      "class_name": "LabSession"
+    },
+    {
+      "name": "LAB_RATE",
+      "type": "durable_object_namespace",
+      "class_name": "LabRateLimit"
+    },
+    {
+      "name": "LAB_AUTH_ENABLED",
+      "type": "plain_text",
+      "text": "disabled"
+    },
+    {
+      "name": "LAB_WORKSPACE_READ_ENABLED",
+      "type": "plain_text",
+      "text": "disabled"
+    },
+    {
+      "name": "LAB_COPY_ENABLED",
+      "type": "plain_text",
+      "text": "disabled"
+    },
+    {
+      "name": "LAB_PRIVATE_FILES_ENABLED",
+      "type": "plain_text",
+      "text": "disabled"
+    },
+    {
+      "name": "LAB_DRIVE_READ_ENABLED",
+      "type": "plain_text",
+      "text": "disabled"
+    }
+  ],
+  "migrations": {
+    "new_tag": "lab-sqlite-v1",
+    "new_sqlite_classes": [
+      "LabSession",
+      "LabRateLimit"
+    ]
+  },
+  "assets": {
+    "config": {
+      "run_worker_first": true,
+      "html_handling": "auto-trailing-slash",
+      "not_found_handling": "none"
+    }
+  },
+  "observability": {
+    "enabled": false
+  }
+}

@@ -1,3 +1,5 @@
+import {normalizeProfessional} from '../../utils/professionalProfile.mjs'
+import {canOpenRoute} from '../../utils/mechanicAccess.js'
 // Offline document store. Electron persists the data in its per-user directory.
 const key = 'sipro-local-v1'
 const bridge = () => globalThis.siproStorage
@@ -137,4 +139,21 @@ export async function libraryOperation(user,action,entry={}){
  }
  if(action==='delete'){const prior=rows[entry.id];if(!prior||prior.owner_uid!==uid||prior.revision!==entry.revision)throw Error('Acesso revogado ou conflito.');apply(data,{name:'minutaLibrary',id:entry.id},{},false,true);write(data);notify();return {deleted:true}}
  throw Error('Operação inválida.')
+}
+
+const professionalDemo=new Map()
+export async function professionalOperation(user,action,entry={}){
+ if(!user||!canOpenRoute(user,'/minutas')||!['read','save'].includes(action))throw Error('Perfil profissional não autorizado.')
+ if(cloud)return cloud.professionalProfile(action,entry)
+ const contextKey=['local',user.uid,user.profileMode||'',user.sectorId||''].join(':')
+ const key='sispro-professional-v1:'+contextKey
+ const ephemeral=previewOnly||demoMode||user.isDemo
+ let current=ephemeral?professionalDemo.get(key):JSON.parse(globalThis.localStorage.getItem(key)||'null')
+ if(!current)current={profile:{},revision:null}
+ if(action==='save'){
+  if(entry.contextKey!==contextKey||entry.revision!==current.revision)throw Error('Perfil alterado. Reabra a página.')
+  current={profile:normalizeProfessional(entry.profile),revision:crypto.randomUUID()}
+  if(ephemeral)professionalDemo.set(key,current);else globalThis.localStorage.setItem(key,JSON.stringify(current))
+ }
+ return {...current,contextKey,canSign:false,canProtocol:false,operationsEnabled:false}
 }
