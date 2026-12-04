@@ -1,6 +1,7 @@
 
 import {minutaSchema as s,readMinutaDocument,documentPayload} from './minutaDocument.mjs'
 import {effectiveIdentity} from './documentIdentity.mjs'
+import {signatureLines} from './professionalProfile.mjs'
 import {formatPetition,effectiveRules,presetRules} from './petitionRules.mjs'
 import {effectiveOpening,formalAddress,normalizePiece,GENERIC_OPENING,substituteOpening} from './petitionOpening.mjs'
 const clean=v=>typeof v==='string'?v.trim():''
@@ -37,7 +38,8 @@ export function initialMinuta(loaded,catalog={entries:[],context:{}}){
   paragraph('case','Processo n.º '+number),
   body(selected.before),paragraph('body',''),
   paragraph('title',piece),paragraph('body',''),
-  body(selected.after),paragraph('body','')
+  body(selected.after),paragraph('body',''),
+  ...signatureLines(catalog.professional).map(line=>paragraph('signature',line,{align:'center',firstMm:0}))
  ])
  const preset=presetRules(),defaults=Object.fromEntries(['addressBold','caseBold','caseGap','titleBox','align','first','line','before','after'].map(k=>[k,preset[k]]))
  const rules={...defaults,...effectiveRules(catalog.entries||[]).rules}
