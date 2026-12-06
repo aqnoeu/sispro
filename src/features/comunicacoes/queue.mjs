@@ -6,9 +6,9 @@ export function createCommunicationQueue({accounts, communications, linkDeadline
  const rows=new Map(communications.map(r=>[r.id,{...structuredClone(r),assignee:r.assignee??null,status:r.status??'new',revision:0,history:[]}]))
  let tail=Promise.resolve()
  const serialized=fn=>{const pending=tail.then(fn,fn);tail=pending.catch(()=>{});return pending}
- const identity=session=>{const actor=people.get(session);if(!actor?.active||!allowed(actor.institution)||!['distributor','procurador'].includes(actor.role))throw denied();return actor}
+ const identity=session=>{const actor=people.get(session);if(!actor?.active||!allowed(actor.institution)||!allowed(actor.effectiveUid)||!['distributor','procurador'].includes(actor.role))throw denied();return actor}
  const own=(actor,row)=>actor.role==='procurador'&&actor.effectiveUid===row.assignee
- const visible=(actor,row)=>actor.institution===row.institution&&(actor.role==='distributor'?['new','returned'].includes(row.status):row.status==='assigned'&&own(actor,row))
+ const visible=(actor,row)=>actor.institution===row.institution&&(actor.role==='distributor'?actor.effectiveUid===row.distributor&&['new','returned'].includes(row.status):row.status==='assigned'&&own(actor,row))
  const recipients=actor=>[...people.values()].filter(p=>p.active&&p.assignable&&p.institution===actor.institution&&p.role==='procurador').map(p=>({id:p.effectiveUid,name:p.name}))
  function get(actor,id,revision) {const row=rows.get(id);if(!row||!visible(actor,row))throw denied();if(row.revision!==revision)throw conflict();return row}
  function append(row,actor,action,extra={}){row.history.push({action,actor:actor.name,at:now(),...extra});row.revision++}

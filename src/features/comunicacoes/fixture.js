@@ -13,7 +13,7 @@ const items=[
  {id:'intimacao-a',process:'0000001-00.2026.8.08.0001',type:'Intimação',subject:'Manifestação sobre documento novo',due:tomorrow()},
  {id:'intimacao-b',process:'0000002-00.2026.8.08.0001',type:'Comunicação',subject:'Ciência de decisão interlocutória',due:tomorrow(),existingDeadlineId:'qa-prazo-existente'},
  {id:'intimacao-c',process:'0000003-00.2026.8.08.0001',type:'Intimação',subject:'Manifestação em prazo informado',due:tomorrow(),status:'assigned',assignee:'qa-bruno'},
-].map(a=>({...a,institution:institute}))
+].map(a=>({...a,institution:institute,distributor:'qa-distribuidor'}))
 const workspace='Gabinete fictício'
 export function fixtureUser(session){
  const a=accounts.find(a=>a.session===session)
