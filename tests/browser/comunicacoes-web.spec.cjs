@@ -38,7 +38,7 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
   if(url.pathname==='/auth/v1/token')return out({access_token:'fictitious-token',expires_in:300,user:{id:uid,email:'qa@example.invalid'}})
   if(url.pathname==='/rest/v1/sispro_profiles')return out([{user_id:uid,display_name:'QA distribuidor',role:'user',active:true}])
   if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3}})
-  if(url.pathname!=='/rest/v1/rpc/sispro_communication_v2')throw Error('Unexpected upstream RPC: '+url.pathname)
+  if(url.pathname!=='/rest/v1/rpc/sispro_communication_v3')throw Error('Unexpected upstream RPC: '+url.pathname)
   expect(req.headers().authorization).toBe('Bearer fictitious-token')
   const body=req.postDataJSON()
   if(body.operation==='access'){expect(body.entry).toEqual({});return out({available:true,roles:['member','distributor'],distributorOnly:false})}
@@ -86,8 +86,8 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
 
 for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triagem da Procuradoria de Teste':'Membro comum abre caixa pessoal e Triagem sem opção de distribuir',async({page})=>{
  const upstream='https://ntvxipvivhhjaebnnvcq.supabase.co',uid='00000000-0000-4000-8000-000000000001'
- const inst=pgm?uid:'10000000-0000-4000-8000-000000000001'
- const roles=pgm?['member','distributor','procurador']:['member']
+ const inst=pgm?'10000000-0000-4000-8000-000000000099':'10000000-0000-4000-8000-000000000001'
+ const roles=pgm?['member','procurador']:['member']
  const operations=[]
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url())
@@ -100,13 +100,18 @@ for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triag
    return out(url.pathname.endsWith('/user')?user:{access_token:'fictitious-token',expires_in:300,user})
   }
   if(url.pathname==='/rest/v1/sispro_profiles')return out([{user_id:uid,display_name:'QA usuário',role:pgm?'admin':'user',platform_role:pgm?'ceo':null,active:true}])
+  if(url.pathname==='/rest/v1/rpc/sispro_institutional_context'){
+   expect(req.postDataJSON()).toEqual({target_mode:'pgm'})
+   return out({institutionId:inst,institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',
+    cabinetId:'30000000-0000-4000-8000-000000000099',levels:{processos:3,prazos:3,agenda:3,autos:3,jurisprudencia:3}})
+  }
   if(url.pathname==='/rest/v1/sispro_test_pgm_workspaces')return out([{user_id:uid,active:true,data:{},revision:1}])
   if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3}})
-  if(url.pathname!=='/rest/v1/rpc/sispro_communication_v2')return out([])
+  if(url.pathname!=='/rest/v1/rpc/sispro_communication_v3')return out([])
   const body=req.postDataJSON();operations.push(body.operation)
   expect(body.mode_arg).toBe(pgm?'pgm':'standard')
   if(body.operation==='access')return out({available:true,roles})
-  if(body.operation==='list')return out({available:true,roles,rows:[],recipients:[],manualInstitutions:pgm?[{id:inst,name:'Procuradoria de Teste'}]:[],triageInstitutions:[{id:inst,name:'Instituição fictícia'}]})
+  if(body.operation==='list')return out({available:true,roles,rows:[],recipients:[],manualInstitutions:[],archivedRows:pgm?[{id:'legacy-row',subject:'Histórico preservado',process:'7/2026',due:'2026-12-18',deadlineId:'legacy-deadline',history:[]}]:[],triageInstitutions:[{id:inst,name:'Instituição fictícia'}]})
   expect(body).toEqual({mode_arg:pgm?'pgm':'standard',operation:'triage-roster',entry:{institution:inst}})
   return out({institutionId:inst,procuradores:[{id:uid,nome:'Ana Fictícia',oab:'1001',uf:'ES',ativo:true,institutionId:inst}]})
  })
@@ -121,9 +126,14 @@ for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triag
  }
  await menu.getByRole('button',{name:'Comunicações',exact:true}).click()
  await expect(page.getByRole('button',{name:'Minhas',exact:true})).toBeVisible()
- await expect(page.getByRole('button',{name:/^Novas/})).toHaveCount(pgm?1:0)
- await expect(page.getByRole('button',{name:/^Devolvidas/})).toHaveCount(pgm?1:0)
- await expect(page.getByRole('button',{name:'Cadastrar comunicação'})).toHaveCount(pgm?1:0)
+ await expect(page.getByRole('button',{name:/^Novas/})).toHaveCount(0)
+ await expect(page.getByRole('button',{name:/^Devolvidas/})).toHaveCount(0)
+ await expect(page.getByRole('button',{name:'Cadastrar comunicação'})).toHaveCount(0)
+ if(pgm){
+  await page.getByText('Comunicações arquivadas (1)',{exact:true}).click()
+  await expect(page.getByText('Histórico preservado',{exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:'Abrir em Minutas'})).toHaveAttribute('href',/#\/minutas\?prazo=legacy-deadline$/)
+ }else await expect(page.getByText(/Comunicações arquivadas/)).toHaveCount(0)
  await menu.getByRole('button',{name:'Triagem',exact:true}).click()
  await expect(page).toHaveURL(/#\/triagem$/)
  await expect(page.getByRole('heading',{name:'Triagem',exact:true})).toBeVisible()

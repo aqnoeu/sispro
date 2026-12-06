@@ -15,6 +15,7 @@ async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],mem
  else if(p==='/auth/v1/logout')return route.fulfill({status:204,headers});
  else if(p.endsWith('/sispro_profiles'))body=[{user_id:uid,display_name:'QA fictício',role:ceo?'admin':'user',platform_role:ceo?'ceo':null,active:true}];
  else if(p.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:Object.fromEntries(mechs.map(k=>[k,ceo?3:level]))};
+ else if(p.endsWith('/sispro_institutional_context'))body=ceo?{institutionId:'qa-institution',institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',cabinetId:'qa-cabinet',levels:Object.fromEntries(mechs.map(k=>[k,3]))}:{};
  else if(p.endsWith('/sispro_test_pgm_workspaces')){if(ceo&&route.request().method()==='PATCH'){const payload=route.request().postDataJSON();if(u.searchParams.get('revision')!=='eq.'+pgmRevision)return route.fulfill({status:200,headers,body:'[]'});pgmData=payload.data;pgmRevision=payload.revision}body=ceo?[{user_id:uid,active:true,data:pgmData,revision:pgmRevision}]:[];}
  else if(p.endsWith('/sispro_mechanics'))body=mechs.map(id=>({id,name:id==='processos'?'Processos':id}));
  else if(p.endsWith('/sispro_institution_mechanics'))body=mechs.map(mechanic_id=>({institution_id:'qa-institution',mechanic_id,enabled:true}));

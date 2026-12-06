@@ -20,13 +20,21 @@ const actors={
 }
 function fixture(){
  const files=new Map(),hits=[],vaults=new Map([[A,{revision:1,value:connection('a')}],[B,{revision:1,value:connection('b')}]])
- const overrides={};let next=0,listStale=false
+ const overrides={};let next=0,listStale=false, legacyRevision=1, legacyIdentity='fake-google-account'
  const env={PRODUCTIVITY_DRIVE_ENABLED:'approved',PRODUCTIVITY_ORIGIN:origin,PRODUCTIVITY_SUPABASE_URL:supabase,
  PRODUCTIVITY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',SUPABASE_SERVICE_ROLE_KEY:'fixture-service-only',SISPRO_DRIVE_OAUTH_CLIENT_ID:'fixture.apps.googleusercontent.com',SISPRO_DRIVE_OAUTH_CLIENT_SECRET:'fixture-existing-app-secret'}
  async function fetcher(input,o){
   const url=new URL(input);hits.push([url.origin,url.pathname,o.method??'GET'])
   if(url.origin===supabase){
    const actor=o.headers.Authorization?.slice(7)
+   if(url.pathname.endsWith('/sispro_productivity_context_for_mode')){
+    assert.deepEqual(JSON.parse(o.body),{target_mode:'pgm'});
+    const c=overrides[actor];return Response.json(c&&actor==='test.actor.one'?c:{},{status:c&&actor==='test.actor.one'?200:403})
+   }
+   if(url.pathname.endsWith('/sispro_productivity_legacy_drive')){
+    assert.equal(actor,'fixture-service-only');assert.deepEqual(JSON.parse(o.body),{target_institution:A})
+    return Response.json({ownerId:U,revision:legacyRevision,value:{client_id:'existing.apps.googleusercontent.com',client_secret:'legacy-fixture-secret',refresh_token:'legacy-fixture-refresh'}})
+   }
    if(url.pathname.endsWith('/sispro_productivity_context'))return Response.json(overrides[actor]??actors[actor]??{}, {status:overrides[actor]===false||!actors[actor]?403:200})
    if(url.pathname.endsWith('/sispro_institution_drive_read')||url.pathname.endsWith('/sispro_institution_drive_write')){
     assert.equal(actor,'fixture-service-only')
@@ -47,7 +55,7 @@ function fixture(){
   if(url.origin==='https://oauth2.googleapis.com')return Response.json({token_type:'Bearer',access_token:'opaque-fixture-token',scope:'https://www.googleapis.com/auth/drive.file',refresh_token:'fictional-new-token'})
   assert.equal(url.origin,'https://www.googleapis.com')
   if(url.pathname.endsWith('/generateIds'))return Response.json({ids:Array.from({length:Number(url.searchParams.get('count')??1)},()=> 'fixture-next-'+String(++next).padStart(6,'0'))})
-  if(url.pathname.endsWith('/about'))return Response.json({user:{permissionId:'fake-google-account',emailAddress:'institucional@example.invalid'}})
+  if(url.pathname.endsWith('/about'))return Response.json({user:{permissionId:legacyIdentity,emailAddress:'institucional@example.invalid'}})
   if(url.pathname==='/drive/v3/files'&&o.method==='POST'){
    const meta=JSON.parse(o.body);if(files.has(meta.id))return Response.json({}, {status:409})
    files.set(meta.id,{meta,data:{}});return Response.json({id:meta.id})
@@ -77,7 +85,7 @@ function fixture(){
    route(req,res).catch(reject)
   })
  }
- return {send,files,hits,fetcher,env,overrides,vaults,setListStale(value){listStale=value}}
+ return {send,files,hits,fetcher,env,overrides,vaults,rotateLegacy(account){legacyRevision++;legacyIdentity=account},setListStale(value){listStale=value}}
 }
 const action=(actor,op,extra={})=>({action:op,month,scopeVersion:actors[actor].scopeVersion,...extra})
 test('endpoint validates authorized cabinet and never persists productivity in Supabase',async()=>{
@@ -168,4 +176,20 @@ test('automatic registry reserves a single genesis for concurrent first saves wi
  assert.equal(results.filter(r=>r.status===200).length,1)
  assert.equal(results.filter(r=>r.status===409).length,1)
  assert.equal(f.files.size,2)
+})
+
+test('bound Proc. de Teste reuses existing Drive; same cabinet shares durable book; other cabinet cannot read it', async()=>{
+ const f=fixture(),owner='test.actor.one',member='test.actor.two',sibling='test.actor.sibling'
+ for(const a of [owner,member,sibling])f.overrides[a]={...actors[a],testInstitution:true}
+ f.vaults.delete(A)
+ assert.equal((await f.send(member,{action:'capability',mode:'pgm'})).status,403)
+ assert.equal((await f.send(owner,{action:'capability',mode:'pgm'})).status,200)
+ assert.equal(f.files.size,0)
+ assert.equal((await f.send(owner,action(owner,'save',{mode:'pgm',expected:'0',id:null,row}))).status,200)
+ assert.equal((await f.send(member,action(member,'list',{mode:'standard'}))).body.rows[0].atividade,row.atividade)
+ assert.deepEqual((await f.send(sibling,action(sibling,'list',{mode:'standard'}))).body.rows,[])
+ const stored=JSON.stringify(f.vaults.get(A))
+ assert.doesNotMatch(stored,/legacy-fixture|Manifestação/)
+ f.rotateLegacy('different-google-account')
+ assert.equal((await f.send(member,action(member,'list',{mode:'standard'}))).status,409)
 })

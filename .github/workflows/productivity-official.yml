@@ -41,7 +41,7 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for file in tests/sql/productivity-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql docs/sql/delete-test-role.sql tests/sql/productivity-cabinet-fixture.sql tests/sql/productivity-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql docs/sql/productivity-context.sql tests/sql/productivity-context-regression.sql tests/sql/institution-drive-vault-fixture.sql docs/sql/institution-drive-vault.sql tests/sql/institution-drive-vault-regression.sql; do
+          for file in tests/sql/productivity-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql docs/sql/delete-test-role.sql tests/sql/productivity-cabinet-fixture.sql tests/sql/productivity-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql tests/sql/institution-drive-vault-fixture.sql docs/sql/productivity-test-drive-binding.sql docs/sql/productivity-context.sql tests/sql/productivity-context-regression.sql docs/sql/institution-drive-vault.sql tests/sql/institution-drive-vault-regression.sql; do
             docker exec -i "$DB_CONTAINER" psql -U postgres -d sispro_productivity_test -v ON_ERROR_STOP=1 < "$file"
           done
 

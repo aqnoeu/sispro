@@ -10,7 +10,7 @@ create or replace function sispro_private.institution_drive_read(target_institut
 language sql stable security definer set search_path='' as $$
  select jsonb_build_object('revision',c.revision,'value',v.decrypted_secret::jsonb)
  from sispro_private.institution_drive_connection c join vault.decrypted_secrets v on v.id=c.secret_id
- join public.sispro_institutions i on i.id=c.institution_id and i.active and not i.is_test
+ join public.sispro_institutions i on i.id=c.institution_id and i.active and (not i.is_test or exists(select 1 from sispro_private.productivity_test_drive_binding b where b.institution_id=i.id))
  where c.institution_id=target_institution
 $$;
 create or replace function sispro_private.institution_drive_write(target_institution uuid,expected_revision bigint,new_value jsonb) returns bigint

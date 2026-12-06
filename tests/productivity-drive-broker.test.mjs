@@ -97,5 +97,5 @@ test('production entry resolves cabinet before Vault and never falls back to Edg
  assert.equal(await go('test.demo.jwt','capability'),200)
  assert.equal(await go('test.demo.jwt','drive-start'),403)
  assert.equal(await go('test.demo.jwt','institution'),403)
- assert.deepEqual(hit,Array(3).fill('sispro_productivity_context'))
+ assert.deepEqual(hit,['sispro_productivity_context','sispro_productivity_context','sispro_drive_broker_config','sispro_productivity_context','sispro_drive_broker_config'])
 })

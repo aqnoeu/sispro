@@ -6,7 +6,7 @@ if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(here))throw new Error('Apenas localhost c
 const backend='https://ntvxipvivhhjaebnnvcq.supabase.co'
 const identity='00000000-0000-4000-8000-000000000001'
 for (const kind of ['cabinet','leadership','cabinetless','denied','pgm-test','member-test']) test('Produtividade web isolada: '+kind,async({page:p,context:ctx})=>{
- p.setDefaultTimeout(9000); let closed=false, rows=[], rev='0', ops=[]
+ p.setDefaultTimeout(9000); let closed=false, rows=kind==='member-test'?[{id:'row-institucional',data:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date()),categoria:'Judicial',processo:'',parte:'',atividade:'Lançamento compartilhado'}]:[], rev='0', ops=[]
  await ctx.route('**/*',async rt=>{
   const url=new URL(rt.request().url())
   if(url.origin===here&&url.pathname!=='/api/produtividade')return rt.continue()
@@ -20,23 +20,28 @@ for (const kind of ['cabinet','leadership','cabinetless','denied','pgm-test','me
   else if(path.endsWith('/sispro_profiles'))body=[{user_id:identity,display_name:'QA fictício',role:kind==='pgm-test'?'admin':'user',platform_role:kind==='pgm-test'?'ceo':null,active:true}]
   else if(path.endsWith('/sispro_test_pgm_workspaces')){
    assert.equal(kind,'pgm-test');assert.equal(rt.request().method(),'GET');body=[{user_id:identity,active:true,data:{},revision:1}]
+  }else if(path.endsWith('/sispro_institutional_context')){
+   const q=rt.request().postDataJSON();assert.equal(q.target_mode,kind==='pgm-test'?'pgm':'standard')
+   if(kind==='denied')status=403
+   else body={institutionId:'10000000-0000-4000-8000-000000000001',institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',cabinetId:'20000000-0000-4000-8000-000000000001',levels:{processos:3,prazos:3,agenda:3,autos:3,jurisprudencia:3}}
   }else if(path.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:{processos:1,prazos:1}}
   else if(path==='/api/produtividade'){
    const q=rt.request().postDataJSON();ops.push(q.action)
+   assert.equal(q.mode??'standard',kind==='pgm-test'?'pgm':'standard')
    if(q.action==='drive-status'){
     if(kind!=='leadership'){status=403;body={error:'Acesso negado'}}
     else body={configured:true,connected:false,recoverable:false,account:''}
    }else if(q.action==='capability'){
     if(kind==='denied'){status=403;body={message:'denied'}}
-    else body={available:true,scopeVersion:'fixture-scope-'+kind,canAccessCabinet:['cabinet','member-test'].includes(kind),institutionReports:kind==='leadership',testInstitution:kind==='member-test',level:kind==='member-test'?1:3}
+    else body={available:true,scopeVersion:'fixture-scope-'+kind,canAccessCabinet:['cabinet','pgm-test','member-test'].includes(kind),institutionReports:kind==='leadership',testInstitution:['pgm-test','member-test'].includes(kind),level:kind==='member-test'?1:3}
    }else{
     assert.equal(q.scopeVersion,'fixture-scope-'+kind)
     if(q.action==='institution'){assert.equal(kind,'leadership');body={judicial:2,extrajudicial:1,total:3}}
     else{
-     assert.equal(kind,'cabinet')
+     assert.ok(['cabinet','pgm-test','member-test'].includes(kind))
      if(q.action==='save'){assert.equal(q.expected,rev);rows.push({id:'row-qa',...q.row});rev='r1'}
      if(q.action==='close'){assert.equal(q.expected,rev);closed=true;rev='r2'}
-     body={revision:rev,rows,closed,canWrite:true,canDelete:true}
+     body={revision:rev,rows,closed,canWrite:kind!=='member-test',canDelete:kind!=='member-test'}
     }
    }
   }
@@ -48,17 +53,21 @@ for (const kind of ['cabinet','leadership','cabinetless','denied','pgm-test','me
   assert.equal(await menu.count(),0)
   await p.getByRole('button',{name:'Trocar para Procurador',exact:true}).click()
   await menu.click();await p.getByRole('button',{name:'Planilha',exact:true}).click()
-  await p.getByRole('button',{name:'Buscar minutas concluídas',exact:true}).click()
-  await p.getByRole('button',{name:'Registrar minuta',exact:true}).click()
-  await p.getByText('Lançamento da minuta registrado.',{exact:true}).waitFor()
+  await p.getByRole('button',{name:'Novo lançamento',exact:true}).click()
+  await p.getByLabel('Atividade',{exact:true}).fill('Lançamento institucional persistido');await p.getByRole('button',{name:'Salvar lançamento',exact:true}).click()
+  await p.getByText('Lançamento salvo.',{exact:true}).waitFor()
   await p.getByRole('button',{name:'Trocar para CEO',exact:true}).click()
   await p.getByRole('button',{name:'Trocar para Procurador',exact:true}).waitFor()
-  assert.equal(await menu.count(),0);assert.deepEqual(ops,[])
+  assert.equal(await menu.count(),0);assert.ok(ops.includes('capability')&&ops.includes('list')&&ops.includes('save'))
+  await p.getByRole('button',{name:'Trocar para Procurador',exact:true}).click()
+  await menu.click();await p.getByRole('button',{name:'Planilha',exact:true}).click()
+  await p.getByRole('cell',{name:'Lançamento institucional persistido',exact:true}).waitFor()
  }else if(kind==='member-test'){
   await menu.click();await p.getByRole('button',{name:'Planilha',exact:true}).click()
   await p.getByRole('heading',{name:'Produtividade',exact:true}).waitFor()
   assert.equal(await p.getByRole('button',{name:'Novo lançamento',exact:true}).count(),0)
-  assert.deepEqual(ops,['capability'])
+  assert.ok(ops.includes('capability')&&ops.includes('list'));assert.ok(!ops.includes('save'))
+  await p.getByRole('cell',{name:'Lançamento compartilhado',exact:true}).waitFor()
  }else if(kind==='denied'){
   assert.equal(await menu.count(),0);await p.goto(here+'/#/produtividade');await p.getByRole('button',{name:'Menu do usuário',exact:true}).waitFor();await p.waitForURL(u=>!u.hash.startsWith('#/produtividade'));assert.equal(await p.getByRole('heading',{name:'Produtividade',exact:true}).count(),0);assert.equal(ops.filter(x=>x!=='capability').length,0)
  }else {
