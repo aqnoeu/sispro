@@ -1,0 +1,86 @@
+name: Produtividade oficial (isolada)
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'api/produtividade.js'
+      - 'api/drive-token-broker.js'
+      - 'server/productivity/**'
+      - 'supabase/functions/sispro-drive-institucional/**'
+      - 'docs/sql/institution-drive-vault.sql'
+      - 'docs/sql/institution-drive-broker.sql'
+      - 'tests/sql/institution-drive-vault*'
+      - 'tests/productivity*.test.mjs'
+      - 'tests/browser/productivity-official.spec.cjs'
+      - 'tests/sql/productivity*.sql'
+      - 'docs/sql/productivity*.sql'
+      - '.github/workflows/productivity-official.yml'
+permissions:
+  contents: read
+jobs:
+  scoped-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: sispro_productivity_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sispro_productivity_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Teste transacional isolado
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in tests/sql/productivity-auth-fixture.sql supabase/schema/sispro-web.sql supabase/schema/sispro-deny-anonymous-jwt.sql supabase/schema/sispro-ceo-pgm-homologation.sql docs/sql/ceo-administration.sql docs/sql/delete-test-role.sql tests/sql/productivity-cabinet-fixture.sql tests/sql/productivity-mechanic-fixture.sql docs/sql/granular-workspace.sql docs/sql/collection-mechanics.sql docs/sql/session-permission-hardening.sql docs/sql/invalidate-password-sessions.sql docs/sql/private-workspace-rpc.sql docs/sql/productivity-context.sql tests/sql/productivity-context-regression.sql tests/sql/institution-drive-vault-fixture.sql docs/sql/institution-drive-vault.sql tests/sql/institution-drive-vault-regression.sql; do
+            docker exec -i "$DB_CONTAINER" psql -U postgres -d sispro_productivity_test -v ON_ERROR_STOP=1 < "$file"
+          done
+
+  drive-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/productivity-drive.test.mjs tests/productivity-official-client.test.mjs tests/productivity-drive-broker.test.mjs
+
+  scoped-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @playwright/test@1.59.1
+      - run: npx playwright install --with-deps chromium
+      - name: Build web com endpoints interceptados e credencial fictícia
+        env:
+          VITE_SUPABASE_URL: https://ntvxipvivhhjaebnnvcq.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture_only
+          VITE_PRODUCTIVITY_ENABLED: approved
+        run: npm run build -- --mode web
+      - name: Navegador isolado para gabinete, chefia e acesso negado
+        env:
+          PRODUCTIVITY_TEST_ORIGIN: http://127.0.0.1:4189
+        run: |
+          set -euo pipefail
+          npm exec -- vite preview --host 127.0.0.1 --port 4189 > /tmp/productivity-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS "$PRODUCTIVITY_TEST_ORIGIN/" >/dev/null && break; sleep 1; done
+          curl -fsS "$PRODUCTIVITY_TEST_ORIGIN/" >/dev/null
+          npx playwright test tests/browser/productivity-official.spec.cjs --workers=1 --reporter=line

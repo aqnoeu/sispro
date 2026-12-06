@@ -1,0 +1,24 @@
+.productivity-page .panel-card{min-width:0}
+.productivity-page h2{font-size:1.1rem;display:flex;align-items:center;gap:.6rem;margin:0 0 .65rem}
+.productivity-counters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.productivity-counters section{display:flex;flex-direction:column;gap:.4rem}
+.productivity-counters strong{font-size:1.6rem}
+.productivity-page .minutas-title{flex-wrap:wrap;gap:.7rem}
+.productivity-controls,.productivity-inline{display:flex;flex-wrap:wrap;align-items:end;gap:.65rem}
+.productivity-inline{justify-content:space-between}
+.productivity-stack{display:grid;gap:.8rem}
+.productivity-page label{display:grid;gap:.25rem;min-width:0}
+.productivity-page input,.productivity-page select{max-width:100%;min-height:2.4rem;padding:.35rem .55rem;border:1px solid currentColor;border-radius:.5rem;background:transparent;color:inherit;font:inherit}
+.productivity-page input:focus-visible,.productivity-page select:focus-visible,.productivity-page button:focus-visible{outline:2px solid #0098d6;outline-offset:2px}
+.productivity-page .primary-button,.productivity-page .secondary-button{display:inline-flex;align-items:center;gap:.35rem}
+.productivity-table-wrap{overflow:auto}
+.productivity-table-wrap table{width:100%;border-collapse:collapse;text-align:left}
+.productivity-table-wrap th,.productivity-table-wrap td{padding:.55rem;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent);vertical-align:top}
+.productivity-table-wrap td{overflow-wrap:anywhere}
+.productivity-list{padding-inline-start:1.15rem}
+.productivity-list li{padding-block:.25rem}
+.productivity-list li span{margin-inline-end:.8rem}
+.productivity-reconcile{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem}
+.productivity-status{display:flex;align-items:center;gap:.45rem}
+.productivity-alert{font-weight:600}
+@media(max-width:520px){.productivity-controls>label{flex:1 1 44%}.productivity-counters{gap:.35rem}.productivity-counters .panel-card{padding:.6rem}.productivity-counters span{font-size:.8rem}}

@@ -1,3 +1,4 @@
+import {lazy, Suspense} from 'react'
 import { MinutaEditorPage } from '../pages/MinutaEditorPage'
 import { MinutasPage } from '../pages/MinutasPage'
 import { AutosPage } from '../pages/AutosPage'
@@ -17,15 +18,16 @@ import { PerfilPage } from '../pages/PerfilPage'
 import { PrazosBatchPage } from '../pages/PrazosBatchPage'
 import { ProcessosPage } from '../pages/ProcessosPage'
 
+const ProductivityPage=lazy(()=>import('../pages/ProductivityPage.jsx').then(module=>({default:module.ProductivityPage})))
 export function AppRouter() {
   const location = useLocation()
-  const {authReady,restoreError,retryRestore,discardRestore}=useAuth()
+  const {authReady,restoreError,retryRestore,discardRestore,CommunicationsPage,communicationProfiles}=useAuth()
   if(!authReady)return <main className="page-stack" style={{maxWidth:480,margin:'12vh auto',padding:20}}><section className="panel-card" aria-live="polite"><h2>Sistema Procuradorias</h2><p>{restoreError||'Restaurando sua sessão…'}</p>{restoreError&&<div className="record-form__actions"><button className="primary-button" onClick={retryRestore}>Tentar novamente</button><button className="secondary-button" onClick={discardRestore}>Entrar novamente</button></div>}</section></main>
 
   return (
     <Routes location={location} key={location.pathname}>
 
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={communicationProfiles?<FixtureLogin/>:<LoginPage />} />
       <Route path="/" element={<ProtectedRoute />}>
         <Route path="minutas/:prazoId/editor" element={<MinutaEditorPage />} />
         <Route path="prazos" element={<LegacyDeadlineRedirect />} />
@@ -40,12 +42,14 @@ export function AppRouter() {
 
 
           <Route path="processos" element={<ProcessosPage />} />
+          {CommunicationsPage&&<Route path="comunicacoes" element={<CommunicationsPage />} />}
           <Route path="processos/:numero/autos" element={<AutosPage />} />
           <Route path="processos/:numero" element={<ProcessoDetailPage />} />
           <Route path="usuarios" element={<AdminPreviewPage kind="users" />} />
           <Route path="setores" element={<AdminPreviewPage kind="sectors" />} />
           <Route path="minutas" element={<MinutasPage />} />
           <Route path="minutas/lote" element={<PrazosBatchPage />} />
+          <Route path="produtividade" element={<Suspense fallback={<p role="status">Carregando produtividade…</p>}><ProductivityPage /></Suspense>} />
           <Route path="agenda" element={<AgendaPage />} />
         </Route>
       </Route>
@@ -54,11 +58,24 @@ export function AppRouter() {
   )
 }
 
-function ProtectedRoute() { const { currentUser } = useAuth(); return currentUser ? <Outlet /> : <Navigate to="/login" replace /> }
+function ProtectedRoute() {
+  const {currentUser,CommunicationsPage,communicationsRole}=useAuth(),{pathname}=useLocation()
+  if(!currentUser)return <Navigate to="/login" replace/>
+  if(CommunicationsPage&&(currentUser.communicationRole==='distributor'||communicationsRole==='distributor')&&pathname!=='/comunicacoes')return <Navigate to="/comunicacoes" replace/>
+  return <Outlet/>
+}
 
 function LegacyDeadlineRedirect() {
   const {search,hash}=useLocation()
   const params=new URLSearchParams(search)
   if(hash==='#cadastro-prazos'||params.has('vencimento'))params.set('cadastro','1')
   return <Navigate to={{pathname:'/minutas',search:params.toString()}} replace/>
+}
+
+function FixtureLogin(){
+ const {enter,currentUser}=useAuth()
+ if(currentUser)return <Navigate to="/comunicacoes" replace/>
+ return <main className="panel-card" style={{maxWidth:480,margin:'12vh auto',padding:24}}>
+   <h1>Comunicações</h1><p>Somente dados fictícios.</p><button type="button" className="primary-button" onClick={()=>enter('distribuidor')}>Acessar como distribuidor</button>
+ </main>
 }

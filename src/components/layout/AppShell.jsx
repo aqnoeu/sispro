@@ -23,17 +23,21 @@ import { ProcessosPage } from '../../pages/ProcessosPage'
 
 export function AppShell() {
  const { currentUser } = useAuth()
- return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={JSON.stringify(currentUser?.levels||{})} /></AppearanceProvider>
+ return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={(currentUser?.communicationSession??JSON.stringify(currentUser?.levels||{}))+':'+(currentUser?.productivity?.scopeVersion||'')} /></AppearanceProvider>
 }
 function Workspace() {
-  const { currentUser } = useAuth()
+  const { currentUser, CommunicationsPage, communicationsRole } = useAuth()
   const { appearance } = useAppearance()
   const location = useLocation()
   const [searchTerm, setSearchTerm] = useState('')
   const deferredSearch = useDeferredValue(searchTerm)
   const isAdmin = currentUser?.isAdmin
   const isCeo=currentUser?.profileMode==='ceo'
-  const items = isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...navigationItems.filter(item => item.path !== '/')] : navigationItems
+  const distributor=Boolean(CommunicationsPage&&(currentUser?.communicationRole==='distributor'||communicationsRole==='distributor'))
+  const communicationItem={path:'/comunicacoes',label:'Comunicações'}
+  const operationalItems=CommunicationsPage?navigationItems.flatMap(item=>item.path==='/processos'?[item,communicationItem]:[item]):navigationItems
+  const baseItems=distributor?[communicationItem]:isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...operationalItems.filter(item => item.path !== '/')] : operationalItems
+  const items=!distributor&&currentUser?.productivity?[...baseItems,{path:'/produtividade',label:'Produtividade',description:'Lançamentos e relatórios do gabinete'}]:baseItems
   const isReadOnlyJurisprudenciaRoute = location.pathname === '/jurisprudencia' || /^\/jurisprudencia\/(precedentes|pareceres|teses|referencias)\//.test(location.pathname)
   const isAutosRoute=/^\/processos\/[^/]+\/autos$/.test(location.pathname)&&canOpenRoute(currentUser,location.pathname)&&!isCeo
   const shouldShowTopbar = location.pathname === '/perfil'
@@ -65,6 +69,8 @@ function Workspace() {
       return <ProcessoDetailPage />
     }
 
+    if (CommunicationsPage&&location.pathname === '/comunicacoes') return <CommunicationsPage />
+    if (location.pathname === '/produtividade') return <Outlet />
     if (location.pathname === '/minutas') return <MinutasPage />
 
     if (location.pathname === '/minutas/lote') {
@@ -85,7 +91,7 @@ function Workspace() {
   return (
     <div className={`app-shell${isAutosRoute?' app-shell--autos':''} nav-${appearance.menu}${appearance.expanded ? ' nav-wide' : ' nav-compact'}${appearance.motion ? '' : ' motion-off'}`}>
       <a className="skip-workspace" href="#workspace" onClick={event => { event.preventDefault(); document.getElementById('workspace')?.focus() }}>Ir para área de trabalho</a>
-      <Sidebar items={items.filter(item=>canOpenRoute(currentUser,item.path))} />
+      <Sidebar restricted={distributor} items={items.filter(item=>canOpenRoute(currentUser,item.path))} />
       {currentUser?.isDemo && <div className="demo-session-banner">Demonstração · Dados temporários · Sem acesso aos registros reais</div>}
       <div className="app-shell__body" id="workspace" tabIndex={-1}>
         {shouldShowTopbar ? (
