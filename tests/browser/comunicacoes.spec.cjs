@@ -1,5 +1,27 @@
 const {test,expect}=require('@playwright/test')
+const {createServer}=require('node:http')
+const {readFile}=require('node:fs/promises')
+const path=require('node:path')
 const origin='http://127.0.0.1:4186'
+const root=path.resolve('dist-communications')
+const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.json':'application/json','.wasm':'application/wasm'}
+let server
+test.beforeAll(async()=>{
+ await readFile(path.join(root,'index.html'))
+ server=createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,origin)
+   if(req.method!=='GET'||url.origin!==origin)throw Error('not found')
+   const target=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname))
+   if(!target.startsWith(root+path.sep))throw Error('not found')
+   const body=await readFile(target)
+   res.writeHead(200,{'Content-Type':mime[path.extname(target)]||'application/octet-stream','Cache-Control':'no-store'})
+   res.end(body)
+  }catch{res.writeHead(404);res.end()}
+ })
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4186,'127.0.0.1',resolve)})
+})
+test.afterAll(async()=>{if(server?.listening)await new Promise(resolve=>server.close(resolve))})
 test('triagem, caixa pessoal PGM, devolução e prazo único em Minutas sem alterar a data',async({page})=>{
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin||r.request().url().startsWith('blob:')?r.continue():r.abort())
  await page.goto(origin+'/#/minutas')
