@@ -62,6 +62,21 @@ test('CEO changes the institutional role on mobile without changing the account'
  await page.getByRole('button',{name:'Novo usuário',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Cadastrar usuário'}).getByLabel('Cargo').locator('option[value="Distribuidor"]')).toHaveCount(1);
 });
+test('institutional menus show in the isolated PGM workspace but not in the CEO console',async({page})=>{
+ test.skip(process.env.TEST_INSTITUTIONAL_MENUS!=='true','Feature flags required on fixture build.')
+ await mock(page,{ceo:true})
+ await login(page)
+ const labels=['Comunicações','Triagem','Produtividade']
+ for(const name of labels)await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0)
+ await page.getByRole('button',{name:'Instituições',exact:true}).click()
+ await page.getByRole('button',{name:'Acessar Procuradoria de Teste'}).click()
+ await page.getByRole('button',{name:'Acessar como Procurador',exact:true}).click()
+ for(const name of labels)await expect(page.getByRole('button',{name,exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'Produtividade',exact:true}).click()
+ await expect(page.getByRole('heading',{name:'Produtividade',exact:true})).toBeVisible()
+ await page.getByRole('button',{name:'Trocar para CEO',exact:true}).click()
+ for(const name of labels)await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0)
+});
 test('official UI fixture CEO institution and PGM switch',async({page})=>{await mock(page,{ceo:true});await login(page);await expect(page.getByRole('heading',{name:'Gestão da plataforma'})).toBeVisible();await expect(page.getByRole('button',{name:'Níveis de acesso',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Instituições',exact:true}).click();await page.getByRole('button',{name:'Acessar Procuradoria de Teste'}).click();await expect(page.getByRole('heading',{name:'Procuradoria de Teste',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'PGM',exact:true})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'Novo usuário',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Cadastrar usuário'});await expect(dialog.getByLabel('Cargo',{exact:true})).toHaveValue('Procurador');await expect(dialog.getByLabel('Setor',{exact:true})).toBeVisible();await dialog.getByLabel('Setor',{exact:true}).selectOption('new');await expect(dialog.getByLabel('Nome do setor')).toBeVisible();await dialog.getByLabel('Cargo',{exact:true}).selectOption('Assessor');await expect(dialog.getByLabel('Gabinete',{exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Cancelar'}).click();await page.getByRole('button',{name:'Acessar como Procurador',exact:true}).click();await expect(page.getByRole('button',{name:'Trocar para CEO'})).toBeVisible();await expect(page.getByRole('button',{name:'Painel',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Prazos e reuniões'})).toBeVisible();await expect(page.locator('.hero-panel')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Agenda institucional'})).toBeVisible();for(const name of ['Painel ADM','Setores','Usuarios'])await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Trocar para CEO'}).click();await expect(page.getByRole('heading',{name:'Gestão da plataforma'})).toBeVisible()});
 
 test('PGM uses Minutas instead of Prazos, retains deadline creation, batch and Agenda',async({page})=>{

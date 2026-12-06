@@ -1,3 +1,5 @@
+import { createTestProductivity } from '../../utils/productivity-test.mjs'
+
 // Supabase Auth and Data API. Per-tab access-token restoration, never passwords or refresh tokens.
 const unauthorized=message=>Object.assign(new Error(message),{status:403})
 export class CloudClient {
@@ -13,13 +15,13 @@ export class CloudClient {
   clearSavedSession(){try{this.storage?.removeItem(this.storageKey)}catch{/* storage blocked */}}
   saveSession(){const s=this.session;if(!s)return;try{this.storage?.setItem(this.storageKey,JSON.stringify({token:s.token,uid:s.uid,expires:s.expires,mode:s.mode}))}catch{/* storage blocked; session remains in memory */}}
   async restoreSession(){
-    if(this.session)return this.session.mode==='pgm'?this.pgmUser(this.session.user):this.session.user
+    if(this.session)return this.session.mode==='pgm'?this.pgmUser(this.session.user,this.session.testProductivity):this.session.user
     let saved;try{saved=JSON.parse(this.storage?.getItem(this.storageKey)||'null')}catch{this.clearSavedSession();return null}
     if(!saved)return null
     if(typeof saved.token!=='string'||!saved.token||typeof saved.uid!=='string'||!Number.isFinite(saved.expires)||saved.expires<=Date.now()){this.clearSavedSession();return null}
     try{const authUser=await this.request('/auth/v1/user',{token:saved.token});if(authUser?.id!==saved.uid||authUser.is_anonymous)throw unauthorized('Sessão não autorizada.');const user=await this.authorizeSession({token:saved.token,uid:authUser.id,expires:saved.expires},authUser);if(saved.mode==='pgm'&&user.canTestPgm)return await this.switchProfile('pgm');return user}catch(e){this.session=null;if(e.status===401||e.status===403){this.clearSavedSession();return null}throw e}
   }
-  pgmUser(user){return {...user,role:'Procurador',isAdmin:false,workspace:'Procuradoria de teste · Procurador',sectorId:'pgm-test',sectorName:'Procuradoria de teste',sectorSigla:'PGM',profileMode:'pgm',accessLevel:3,isTestPgm:true}}
+  pgmUser(user,testProductivity){return {...user,productivityMenu:this.productivityEnabled,productivity:testProductivity?.capability??null,role:'Procurador',isAdmin:false,workspace:'Procuradoria de teste · Procurador',sectorId:'pgm-test',sectorName:'Procuradoria de teste',sectorSigla:'PGM',profileMode:'pgm',accessLevel:3,isTestPgm:true}}
   get configured() { return /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(this.url) && /^sb_publishable_[A-Za-z0-9_-]+$/.test(this.key) }
   async request(path, { token, method = 'GET', body, prefer, timeout = 20000 } = {}) {
     if (!this.configured) throw new Error('Servidor ainda não configurado.')
@@ -54,13 +56,15 @@ export class CloudClient {
       const canTestPgm=grants?.some(g=>g.user_id===s.uid&&g.active===true)===true
       const user={uid:s.uid,email:authUser.email,displayName:p.display_name,isAdmin:p.role==='admin',role:ceo?'CEO':p.role==='admin'?'Administrador':'Usuário',workspace:ceo?'SISPRO · CEO':'Sispro Web',sectorId:'web',sectorName:ceo?'SISPRO':'Ambiente individual',sectorSigla:'WEB',isCloud:true,profileMode:ceo?'ceo':'standard',canTestPgm}
       if(!ceo){
+        user.productivityMenu=this.productivityEnabled
         const access=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
         user.levels=access.levels||{}
-        const productivity=await this.readProductivityCapability(s.token)
+        const productivity=await this.readProductivityCapability(s.token,()=>{user.productivityMenu=false})
         if(productivity)user.productivity=productivity
       }
       if(s.expires<=Date.now())throw unauthorized('Sessão expirada.')
-      this.session={...s,user,mode:user.profileMode}
+      this.session={...s,user,mode:user.profileMode,
+        testProductivity:user.productivity?.testInstitution===true?createTestProductivity(user.productivity):null}
       this.saveSession()
       return user
   }
@@ -88,17 +92,24 @@ export class CloudClient {
     }
     return response.json()
   }
-  async readProductivityCapability(token){
+  async readProductivityCapability(token,onDenied){
     if(!this.productivityEnabled)return null
     try{
       const cap=await this.requestProductivity(token,{action:'capability'})
       if(cap?.available===true&&typeof cap.scopeVersion==='string'&&cap.scopeVersion.length<=260&&
-         typeof cap.canAccessCabinet==='boolean'&&typeof cap.institutionReports==='boolean'&&(cap.canAccessCabinet||cap.institutionReports))return cap
-    }catch{/* A disabled or unavailable module never changes session authorization. */}
+         typeof cap.canAccessCabinet==='boolean'&&typeof cap.institutionReports==='boolean')return cap
+    }catch(error){if(error.status===403||error.status===401)onDenied?.()}
     return null
   }
   async productivity({action,month,...payload}={}){
     const s=this.requireSession(), cap=s.user.productivity
+    const testMode=(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm)||(s.mode==='standard'&&cap?.testInstitution===true)
+    if(this.productivityEnabled&&testMode&&s.testProductivity){
+      const result=await s.testProductivity.execute({action,month,...payload})
+      this.assertSession(s)
+      return result
+    }
+    if(testMode)throw unauthorized('Produtividade de teste indisponível.')
     if(['drive-status','drive-start','drive-complete','drive-check','drive-disconnect'].includes(action)){
       if(!this.productivityEnabled||s.mode!=='standard')throw unauthorized('Drive institucional indisponível.')
       const r=await this.requestProductivity(s.token,{action,...payload})
@@ -123,9 +134,9 @@ export class CloudClient {
       if (!rows?.some(g=>g.user_id===s.uid&&g.active===true)) throw unauthorized('Subperfil PGM revogado.')
     }
     this.assertSession(s)
-    this.session={...s,mode}
+    this.session={...s,mode,testProductivity:mode==='pgm'&&this.productivityEnabled?createTestProductivity():null}
     this.saveSession()
-    return mode==='ceo'?s.user:this.pgmUser(s.user)
+    return mode==='ceo'?s.user:this.pgmUser(s.user,this.session.testProductivity)
   }
   workspaceTable(s) { return s.mode==='pgm'?'sispro_test_pgm_workspaces':'sispro_workspaces' }
   async read() {
@@ -163,8 +174,8 @@ export class CloudClient {
   }
   async communication(operation,entry={}) {
     const s=this.requireSession()
-    if(s.mode!=='standard'||!['access','list','assign','receive','return','register','triage'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
-    const result=await this.request('/rest/v1/rpc/sispro_communication',{token:s.token,method:'POST',body:{operation,entry}})
+    if((s.mode!=='standard'&&!(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm))||!['access','list','assign','receive','return','register','triage','triage-roster'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
+    const result=await this.request('/rest/v1/rpc/sispro_communication_v2',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
     this.assertSession(s);return result
   }
   async professionalProfile(action,entry={}) {
@@ -224,10 +235,15 @@ export class CloudClient {
     const result=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
     this.assertSession(s)
     const levels=result.levels||{}
-    const productivity=await this.readProductivityCapability(s.token)
+    let productivityDenied=false
+    const productivity=await this.readProductivityCapability(s.token,()=>{productivityDenied=true})
     this.assertSession(s)
-    if(JSON.stringify(levels)===JSON.stringify(s.user.levels)&&JSON.stringify(productivity)===JSON.stringify(s.user.productivity??null))return null
-    s.user={...s.user,levels,productivity}
+    const productivityMenu=Boolean(this.productivityEnabled&&!productivityDenied&&(productivity||s.user.productivityMenu))
+    if(JSON.stringify(levels)===JSON.stringify(s.user.levels)&&JSON.stringify(productivity)===JSON.stringify(s.user.productivity??null)&&productivityMenu===Boolean(s.user.productivityMenu))return null
+    if(productivity?.testInstitution!==true)s.testProductivity=null
+    else if(!s.testProductivity||productivity.scopeVersion!==s.user.productivity?.scopeVersion)
+      s.testProductivity=createTestProductivity(productivity)
+    s.user={...s.user,levels,productivity,productivityMenu}
     return s.user
   }
   async changePassword(currentPassword,newPassword) {

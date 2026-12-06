@@ -26,18 +26,19 @@ export function AppShell() {
  return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={(currentUser?.communicationSession??JSON.stringify(currentUser?.levels||{}))+':'+(currentUser?.productivity?.scopeVersion||'')} /></AppearanceProvider>
 }
 function Workspace() {
-  const { currentUser, CommunicationsPage, communicationsRole } = useAuth()
+  const { currentUser, CommunicationsPage, communicationProfiles } = useAuth()
   const { appearance } = useAppearance()
   const location = useLocation()
   const [searchTerm, setSearchTerm] = useState('')
   const deferredSearch = useDeferredValue(searchTerm)
   const isAdmin = currentUser?.isAdmin
   const isCeo=currentUser?.profileMode==='ceo'
-  const distributor=Boolean(CommunicationsPage&&(currentUser?.communicationRole==='distributor'||communicationsRole==='distributor'))
+  const distributor=Boolean(CommunicationsPage&&communicationProfiles&&currentUser?.communicationRole==='distributor')
   const communicationItem={path:'/comunicacoes',label:'Comunicações'}
-  const operationalItems=CommunicationsPage?navigationItems.flatMap(item=>item.path==='/processos'?[item,communicationItem]:[item]):navigationItems
+  const triageItem={path:'/triagem',label:'Triagem'}
+  const operationalItems=CommunicationsPage?navigationItems.flatMap(item=>item.path==='/processos'?[item,communicationItem,...(communicationProfiles?[]:[triageItem])]:[item]):navigationItems
   const baseItems=distributor?[communicationItem]:isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...operationalItems.filter(item => item.path !== '/')] : operationalItems
-  const items=!distributor&&currentUser?.productivity?[...baseItems,{path:'/produtividade',label:'Produtividade',description:'Lançamentos e relatórios do gabinete'}]:baseItems
+  const items=!distributor&&!isCeo&&(currentUser?.productivityMenu||currentUser?.productivity)?[...baseItems,{path:'/produtividade',label:'Produtividade',description:'Lançamentos e relatórios do gabinete'}]:baseItems
   const isReadOnlyJurisprudenciaRoute = location.pathname === '/jurisprudencia' || /^\/jurisprudencia\/(precedentes|pareceres|teses|referencias)\//.test(location.pathname)
   const isAutosRoute=/^\/processos\/[^/]+\/autos$/.test(location.pathname)&&canOpenRoute(currentUser,location.pathname)&&!isCeo
   const shouldShowTopbar = location.pathname === '/perfil'
@@ -69,7 +70,7 @@ function Workspace() {
       return <ProcessoDetailPage />
     }
 
-    if (CommunicationsPage&&location.pathname === '/comunicacoes') return <CommunicationsPage />
+    if (CommunicationsPage&&['/comunicacoes','/triagem'].includes(location.pathname)) return <CommunicationsPage />
     if (location.pathname === '/produtividade') return <Outlet />
     if (location.pathname === '/minutas') return <MinutasPage />
 

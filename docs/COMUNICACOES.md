@@ -45,18 +45,25 @@ não produzem indicação. A análise não seleciona o destinatário, não alter
 a fila e não encaminha nada. O fluxo manual continua disponível. OCR de
 páginas sem texto e teste com autos reais não fazem parte desta entrega.
 
-### Vincular os cargos PGM e Distribuidor
+### Acesso institucional e Procuradoria de Teste
 
-Aplique a migração aditiva `docs/sql/comunicacoes-cargos.sql` depois de
-`docs/sql/comunicacoes.sql`. Ela começa sem vincular nenhum cargo nem usuário.
-Na instituição já habilitada, configure em
-`sispro_private.comms_distributor_roles` o UUID do cargo **PGM** com
-`restrict_navigation=false` e o UUID do cargo **Distribuidor** com
-`restrict_navigation=true`; habilite explicitamente cada vínculo com
-`active=true`. Os cargos e a associação ao usuário são administrados no
-cadastro institucional existente. O vínculo tem efeito somente para membro
-ativo no contexto autorizado; não cria conta, não altera cargo de procurador e
-não dá acesso ao CEO. O PGM conserva sua navegação e as permissões de procurador
-já concedidas, se houver. Novas/Devolvidas continuam limitadas ao distribuidor
-responsável por cada comunicação. Para reverter, desligue o vínculo; manter
-referências históricas de registros não preserva a permissão.
+A migração aditiva `docs/sql/comunicacoes-acesso.sql`, após `comunicacoes-cargos.sql`,
+abre **Comunicações** e **Triagem** a membros ativos da instituição, sem ativação
+individual ou por instituição. Comunicações mostra a caixa pessoal e Triagem
+analisa um PDF local, sem enviar seu conteúdo, encaminhar ou dar ciência. A
+consulta de nome e OAB/UF depende da associação ativa e usa apenas cadastro
+da instituição escolhida.
+
+**Novas** e **Devolvidas** aparecem ao Distribuidor designado e ao gabinete do
+PGM autorizado. O Distribuidor dedicado vê sua fila; o Procurador-Geral e os
+membros ativos do gabinete dele podem agir na fila da mesma instituição. Gabinetes irmãos não
+recebem esse acesso pelo título de assessor. A devolução preserva o distribuidor
+original; a caixa pessoal continua restrita ao destinatário.
+
+O menu administrativo do CEO não acessa dados de Comunicações. Ao trocar
+para a **Procuradoria de Teste**, o acesso usa uma área própria por CEO, com
+destinatário sintético. A Triagem da instituição de teste também
+usa somente cadastro fictício. É possível cadastrar, encaminhar e receber registros
+fictícios no workspace de teste ativo; o prazo só é criado para processo
+existente ali. Nada é lido do cadastro de procuradores reais e nenhuma fonte
+judicial externa é consultada.

@@ -6,3 +6,7 @@ create function sispro_private.mechanic_level(m text) returns integer language s
 create function sispro_private.collection_mechanic(k text) returns text language sql stable as $$select k$$;
 create function sispro_private.is_active() returns boolean language sql stable as $$select sispro_private.session_valid()$$;
 alter table public.sispro_institutions add column name text not null default 'Instituição fictícia';
+
+alter table public.sispro_roles add column name text not null default 'Cargo fictício';
+alter table public.sispro_test_pgm_workspaces add column data jsonb not null default '{}';
+alter table public.sispro_test_pgm_workspaces add column revision bigint not null default 0;

@@ -12,11 +12,11 @@ const driveConf=(cab,suffix)=>({integrityKey:suffix.repeat(64),clientId:'fixture
 const alpha=driveConf(C,'a'),beta=driveConf(D,'b')
 const connection=(suffix)=>({ready:true,established:true,refreshToken:'existing-token-'+suffix,integrityKey:suffix.repeat(64),folderId:'fixture-folder-'+suffix,registryGenesisId:'fixture-registry-'+suffix,accountTag:'fixture-account-'+suffix})
 const actors={
- ['test.actor.one']:{uid:U,institutionId:A,cabinetId:C,level:3,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-actor-one'},
- ['test.actor.two']:{uid:X,institutionId:A,cabinetId:C,level:2,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-actor-two'},
- ['test.actor.three']:{uid:X,institutionId:B,cabinetId:D,level:3,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-actor-three'},
- ['test.actor.sibling']:{uid:X,institutionId:A,cabinetId:D,level:3,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-sibling'},
- ['test.actor.chief']:{uid:X,institutionId:A,cabinetId:null,level:3,institutionReports:true,driveAdmin:true,activeCabinets:[C,D],scopeVersion:'scope-chief'}
+ ['test.actor.one']:{uid:U,institutionId:A,cabinetId:C,level:3,testInstitution:false,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-actor-one'},
+ ['test.actor.two']:{uid:X,institutionId:A,cabinetId:C,level:2,testInstitution:false,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-actor-two'},
+ ['test.actor.three']:{uid:X,institutionId:B,cabinetId:D,level:3,testInstitution:false,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-actor-three'},
+ ['test.actor.sibling']:{uid:X,institutionId:A,cabinetId:D,level:3,testInstitution:false,institutionReports:false,driveAdmin:false,activeCabinets:[],scopeVersion:'scope-sibling'},
+ ['test.actor.chief']:{uid:X,institutionId:A,cabinetId:null,level:3,testInstitution:false,institutionReports:true,driveAdmin:true,activeCabinets:[C,D],scopeVersion:'scope-chief'}
 }
 function fixture(){
  const files=new Map(),hits=[],vaults=new Map([[A,{revision:1,value:connection('a')}],[B,{revision:1,value:connection('b')}]])
@@ -131,7 +131,8 @@ test('chief connects existing OAuth client via PKCE without creating any ledger 
  const f=fixture(), chief='test.actor.chief', peer='test.actor.two'
  f.vaults.delete(A)
  assert.equal((await f.send(peer,{action:'drive-start'})).status,403)
- assert.equal((await f.send(chief,{action:'capability'})).status,403)
+ assert.equal((await f.send(chief,{action:'capability'})).status,200)
+ assert.equal((await f.send(chief,action(chief,'institution'))).status,403)
  const start=await f.send(chief,{action:'drive-start'})
  assert.equal(start.status,200)
  const link=new URL(start.body.url)

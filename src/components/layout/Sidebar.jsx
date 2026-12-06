@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Inbox, BarChart3, FilePenLine, LayoutDashboard, FolderOpen, CalendarDays, Scale, Users, Building2, Settings, PanelLeftOpen, PanelLeftClose, Menu, ArrowLeftRight, ChevronDown, UserRound, LogOut } from 'lucide-react'
+import { Inbox, ScanSearch, BarChart3, FilePenLine, LayoutDashboard, FolderOpen, CalendarDays, Scale, Users, Building2, Settings, PanelLeftOpen, PanelLeftClose, Menu, ArrowLeftRight, ChevronDown, UserRound, LogOut } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/useAuth'
 import siproLogo from '../../assets/sipro.svg'
 import { useAppearance } from './AppearanceContext'
 
-const icons = { '/':LayoutDashboard, '/processos':FolderOpen, '/comunicacoes':Inbox, '/minutas':FilePenLine, '/produtividade':BarChart3, '/agenda':CalendarDays, '/jurisprudencia':Scale, '/usuarios':Users, '/setores':Building2, '/configuracoes':Settings }
+const icons = { '/':LayoutDashboard, '/processos':FolderOpen, '/comunicacoes':Inbox, '/triagem':ScanSearch, '/minutas':FilePenLine, '/produtividade':BarChart3, '/agenda':CalendarDays, '/jurisprudencia':Scale, '/usuarios':Users, '/setores':Building2, '/configuracoes':Settings }
 function NavIcon({ path }) { const Icon=icons[path] || LayoutDashboard; return <Icon aria-hidden="true" size={22} strokeWidth={1.8}/> }
 
 export function Sidebar({ items, restricted=false }) {

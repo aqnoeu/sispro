@@ -29,5 +29,5 @@ jobs:
         env:
           PGPASSWORD: fixture-password
         run: |
-          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f tests/sql/professional-fixture.sql -f tests/sql/comunicacoes-fixture.sql -f docs/sql/granular-workspace.sql -f docs/sql/professional-profile.sql -f docs/sql/comunicacoes.sql -f docs/sql/comunicacoes-cargos.sql -f tests/sql/comunicacoes-regression.sql -f tests/sql/comunicacoes-cargos.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f tests/sql/professional-fixture.sql -f tests/sql/comunicacoes-fixture.sql -f docs/sql/granular-workspace.sql -f docs/sql/professional-profile.sql -f docs/sql/comunicacoes.sql -f docs/sql/comunicacoes-cargos.sql -f tests/sql/comunicacoes-regression.sql -f tests/sql/comunicacoes-cargos.sql -f docs/sql/comunicacoes-acesso.sql -f tests/sql/comunicacoes-acesso.sql
           bash tests/sql/comunicacoes-concurrency.sh

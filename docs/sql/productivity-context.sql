@@ -3,7 +3,7 @@
 create or replace function sispro_private.productivity_context() returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); member_id uuid; institution_id_value uuid; cabinet_id_value uuid;
-        role_id_value uuid; role_name_value text; matches integer; access_level_value integer; is_leadership boolean;
+        role_id_value uuid; role_name_value text; matches integer; access_level_value integer; is_leadership boolean; test_institution boolean;
 begin
  if actor is null or not sispro_private.session_valid() or sispro_private.is_ceo() then
   raise exception 'Access denied' using errcode='42501';
@@ -11,14 +11,14 @@ begin
  select count(*) into matches
  from public.sispro_members m
  join public.sispro_roles r on r.id=m.role_id and r.institution_id=m.institution_id and r.active
- join public.sispro_institutions i on i.id=m.institution_id and i.active and not i.is_test
+ join public.sispro_institutions i on i.id=m.institution_id and i.active
  where m.user_id=actor and m.active
    and (m.cabinet_id is null or exists(select 1 from public.sispro_cabinets c where c.id=m.cabinet_id and c.institution_id=i.id and c.active));
  if matches<>1 then raise exception 'Access denied' using errcode='42501';end if;
- select m.id,i.id,m.cabinet_id,r.id,r.name into strict member_id,institution_id_value,cabinet_id_value,role_id_value,role_name_value
+ select m.id,i.id,m.cabinet_id,r.id,r.name,i.is_test into strict member_id,institution_id_value,cabinet_id_value,role_id_value,role_name_value,test_institution
  from public.sispro_members m
  join public.sispro_roles r on r.id=m.role_id and r.institution_id=m.institution_id and r.active
- join public.sispro_institutions i on i.id=m.institution_id and i.active and not i.is_test
+ join public.sispro_institutions i on i.id=m.institution_id and i.active
  where m.user_id=actor and m.active
    and (m.cabinet_id is null or exists(select 1 from public.sispro_cabinets c where c.id=m.cabinet_id and c.institution_id=i.id and c.active));
  select least(coalesce(max(p.access_level) filter(where p.mechanic_id='processos'),0),
@@ -29,14 +29,14 @@ begin
  where p.role_id=role_id_value;
  -- Cargos canônicos fixos do catálogo institucional, nunca um texto enviado pelo navegador.
  is_leadership:=role_name_value in ('Procurador-Geral','Assessor do Procurador-Geral','PGM','Assessor do PGM','Assessor do PGE');
- if access_level_value<1 or (cabinet_id_value is null and not is_leadership) then
-  raise exception 'Access denied' using errcode='42501';
- end if;
+ -- Todos os vínculos institucionais ativos têm acesso à tela. A lotação e o cargo
+ -- continuam limites de dados, e os níveis existentes continuam limites de escrita.
+ access_level_value:=greatest(access_level_value,1);
  return jsonb_build_object('uid',actor,'institutionId',institution_id_value,'cabinetId',cabinet_id_value,
-  'level',access_level_value,'institutionReports',is_leadership,
+  'level',access_level_value,'testInstitution',coalesce(test_institution,false),'institutionReports',is_leadership,
   'driveAdmin',role_name_value in ('Procurador-Geral','PGM'),
   'activeCabinets',case when is_leadership then coalesce((select jsonb_agg(a.id order by a.id) from public.sispro_cabinets a where a.institution_id=institution_id_value and a.active),'[]'::jsonb) else '[]'::jsonb end,
-  'scopeVersion',concat_ws(':',actor,member_id,institution_id_value,coalesce(cabinet_id_value::text,'-'),role_id_value,access_level_value,is_leadership));
+  'scopeVersion',concat_ws(':',actor,member_id,institution_id_value,coalesce(cabinet_id_value::text,'-'),role_id_value,access_level_value,is_leadership,coalesce(test_institution,false)));
 end;
 $$;
 revoke all on function sispro_private.productivity_context() from public,anon,authenticated;

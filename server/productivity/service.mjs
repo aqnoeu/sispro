@@ -37,13 +37,6 @@ export function createInstitutionProductivity({context,config,store,revalidate,r
  const view=(record)=>({revision:record.revision,rows:record.rows,closed:record.closed,canWrite:context.level>=2,canDelete:context.level>=3})
  return async function execute(command){
   const {action,month,scopeVersion,...params}=command
-  if(action==='capability'){
-   if(!exact(command,['action']))throw fault(400)
-   const canAccessCabinet=Boolean(context.cabinetId&&Object.hasOwn(config.ledgers,context.cabinetId))
-   const institutionReports=context.institutionReports&&Object.keys(config.ledgers).length>0
-   if(!canAccessCabinet&&!institutionReports)throw fault(403)
-   return {available:true,canAccessCabinet,institutionReports,scopeVersion:context.scopeVersion}
-  }
   if(!monthOk(month)||!Object.hasOwn(caps,action)||!exact(params,caps[action]))throw fault(400)
   if(scopeVersion!==context.scopeVersion)throw fault(409,'Sua lotação ou permissão mudou. Reabra a planilha.')
   if(action==='institution'){
@@ -51,7 +44,7 @@ export function createInstitutionProductivity({context,config,store,revalidate,r
    const ids=Object.keys(config.ledgers).filter(c=>Object.hasOwn(config.ledgers[c],month))
    if(ids.length>12)throw fault(503,'O consolidado precisa ser homologado para mais de doze gabinetes.')
    const configured=Object.keys(config.ledgers)
-   if(ids.length!==configured.length||!ids.length)throw fault(503,'Configure a competência de todos os gabinetes para consolidar.')
+   if(ids.length!==configured.length)throw fault(503,'Configure a competência de todos os gabinetes para consolidar.')
    let judicial=0,extrajudicial=0
    for(let i=0;i<ids.length;i+=4){
     const records=await Promise.all(ids.slice(i,i+4).map(cabinetId=>store.head({institutionId:context.institutionId,cabinetId,month})))
