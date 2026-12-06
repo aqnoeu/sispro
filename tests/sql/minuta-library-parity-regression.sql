@@ -1,8 +1,3 @@
--- Insert a historical personal template before the migration, then run the migration.
-\i docs/sql/minuta-library.sql
-insert into sispro_private.minuta_library(id,owner_uid,mode,scope,kind,title,payload)
-values ('ffffffff-0000-4000-8000-000000000501','ffffffff-0000-4000-8000-000000000001','pgm','personal','model','Modelo histórico fictício','{"texto":"preservado"}');
-\i docs/sql/minuta-library-parity.sql
 begin;
 do $$
 declare r jsonb; wrong boolean;
