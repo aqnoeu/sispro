@@ -11,7 +11,8 @@ begin
  insert into public.sispro_institutions(name) values('QA produtividade '||gen_random_uuid()) returning id into j;
  insert into public.sispro_cabinets(institution_id,name) values(i,'Cabinet A') returning id into c;
  insert into public.sispro_cabinets(institution_id,name) values(j,'Cabinet B') returning id into d;
- r:=array[(select id from public.sispro_roles where institution_id=i and name='Procurador'),(select id from public.sispro_roles where institution_id=j and name='Procurador'),(select id from public.sispro_roles where institution_id=i and name='PGM')];
+ update public.sispro_roles set name='Procurador-Geral' where institution_id=i and name='PGM';
+ r:=array[(select id from public.sispro_roles where institution_id=i and name='Procurador'),(select id from public.sispro_roles where institution_id=j and name='Procurador'),(select id from public.sispro_roles where institution_id=i and name='Procurador-Geral')];
  insert into public.sispro_institution_mechanics(institution_id,mechanic_id,enabled)
  select x,m,true from unnest(array[i,j]) x cross join unnest(array['processos','prazos']) m
  on conflict(institution_id,mechanic_id) do update set enabled=true;

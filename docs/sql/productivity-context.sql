@@ -28,7 +28,7 @@ begin
    on im.institution_id=institution_id_value and im.mechanic_id=p.mechanic_id and im.enabled
  where p.role_id=role_id_value;
  -- Cargos canônicos fixos do catálogo institucional, nunca um texto enviado pelo navegador.
- is_leadership:=role_name_value in ('PGM','Assessor do PGM');
+ is_leadership:=role_name_value in ('Procurador-Geral','Assessor do Procurador-Geral','PGM','Assessor do PGM','Assessor do PGE');
  if access_level_value<1 or (cabinet_id_value is null and not is_leadership) then
   raise exception 'Access denied' using errcode='42501';
  end if;
