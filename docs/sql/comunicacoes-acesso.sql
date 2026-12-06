@@ -219,7 +219,7 @@ revoke all on sispro_private.comms_pgm_test_items from public,anon,authenticated
 create function sispro_private.comms_pgm_test(operation text,entry jsonb) returns jsonb
 language plpgsql set search_path='' as $$
 declare actor uuid:=auth.uid(); workspace jsonb; q sispro_private.comms_pgm_test_items;
- label constant text:='Procurador fictício'; subject_value text; reference_value text; record_id uuid;
+ label constant text:='Ana Fictícia'; subject_value text; reference_value text; record_id uuid;
  due_value date; event jsonb; deadline text; reason text;
 begin
  if not sispro_private.is_ceo() or actor is null then raise exception 'Comunicação indisponível' using errcode='42501'; end if;
@@ -333,7 +333,7 @@ begin
   then raise exception 'Instituição indisponível' using errcode='42501'; end if;
   if exists(select 1 from sispro_private.comms_memberships where uid=actor and institution=inst and is_test) then
    return jsonb_build_object('institutionId',inst,'procuradores',jsonb_build_array(jsonb_build_object(
-    'id',inst,'nome','Procurador fictício','oab','1001','uf','ES','ativo',true,'institutionId',inst)));
+    'id',inst,'nome','Ana Fictícia','oab','1001','uf','ES','ativo',true,'institutionId',inst)));
   end if;
   return jsonb_build_object('institutionId',inst,'procuradores',coalesce((
    select jsonb_agg(jsonb_build_object('id',m.uid,'nome',btrim(p.profile->>'name'),'oab',p.profile->>'oab','uf',p.profile->>'uf',

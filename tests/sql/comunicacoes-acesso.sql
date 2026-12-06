@@ -63,13 +63,13 @@ begin
  begin perform public.sispro_communication_v2('pgm','list','{}'); raise exception 'Pessoa comum acessou teste PGM'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8200-000000000009',true);
  value:=public.sispro_communication_v2('standard','triage-roster',jsonb_build_object('institution',other));
- if value#>>'{procuradores,0,nome}' is distinct from 'Procurador fictício'
+ if value#>>'{procuradores,0,nome}' is distinct from 'Ana Fictícia'
   or value#>>'{procuradores,0,id}' is distinct from other then raise exception 'Teste institucional usou cadastro real'; end if;
  perform set_config('request.jwt.claim.sub',ceo,true);
  begin perform public.sispro_communication_v2('standard','list','{}'); raise exception 'CEO leu fila real'; exception when insufficient_privilege then null; end;
  if jsonb_array_length(public.sispro_communication_v2('pgm','list','{}')->'rows')<>0 then raise exception 'Teste PGM viu dados reais'; end if;
  value:=public.sispro_communication_v2('pgm','triage-roster',jsonb_build_object('institution',ceo));
- if value#>>'{procuradores,0,nome}' is distinct from 'Procurador fictício' then raise exception 'Roster sintético incorreto'; end if;
+ if value#>>'{procuradores,0,nome}' is distinct from 'Ana Fictícia' then raise exception 'Roster sintético incorreto'; end if;
  sandbox_id:=public.sispro_communication_v2('pgm','register',entry||jsonb_build_object('institution',ceo))->>'id';
  perform public.sispro_communication_v2('pgm','assign',jsonb_build_object('id',sandbox_id,'revision',0,'assignee',ceo));
  d:=public.sispro_communication_v2('pgm','receive',jsonb_build_object('id',sandbox_id,'revision',1))->>'deadlineId';
