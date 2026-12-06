@@ -1,0 +1,14 @@
+# Comunicações: validação local
+A rota e o menu estão disponíveis exclusivamente na execução com `--mode communications-fixture` em loopback. Os builds web, preview, Lab e Windows não incluem nem ativam os perfis de teste. Não há chave, tabela, requisição ao Supabase, calendário de feriados presumido, chamada ao tribunal ou protocolo nesta entrega.
+
+## Reproduzir
+1. Na branch de trabalho, instale as dependências do repositório. Rode `npm run build -- --mode communications-fixture`, depois `npx vite preview --host 127.0.0.1 --port 4186`. A sincronização prévia do STJ é compartilhada pelo build e não lê autos.
+2. Em `http://127.0.0.1:4186/#/comunicacoes`, o perfil fictício de distribuidor inicia vendo apenas Novas e Devolvidas. Nas duas abas se escolhe a pessoa e se confirma o mesmo encaminhamento.
+3. Alterne entre as duas caixas pessoais; a consulta da PGM que atua como a Dra. Ana vê apenas o que seria da própria Ana. Redistribuir exige motivo ou sugestão e devolve sem destino; o distribuidor escolhe o próximo procurador. O histórico fica com a comunicação.
+4. Receber confirma o vínculo com Minutas. Um prazo existente do mesmo titular é reutilizado sem alteração; quando não existe, o vencimento informado é copiado literalmente. Sem vencimento não se inventa data; se o prazo existente pertence a outra pessoa, a ação não grava. O botão é interno e não representa a ciência no tribunal.
+5. `node --test tests/comunicacoes.test.mjs` valida fronteiras, histórico, corrida entre dois cliques e falha de vínculo. `npx playwright test tests/browser/comunicacoes.spec.cjs --workers=1` exercita as telas com o preview local na porta 4186. Os dados reiniciam com recarga completa da página.
+
+## Contrato para liberar persistência real (não implementado)
+Resolver autenticação e instituição no servidor a partir da sessão validada, nunca de uma identidade enviada pelo navegador. Revalidar a concessão de distribuidor para a instituição e vincular a caixa à identidade efetiva de procurador, inclusive consulta PGM, sem conceder leitura geral. O servidor deve negar acessos por UUID de outra instituição ou de outro titular e verificar vínculo/atividade do destinatário no mesmo escopo antes de qualquer encaminhamento.
+
+Persistir comunicação, atribuição, histórico e aceitação com revisão otimista e regras no banco. Registrar consistência entre recebimento e prazo em uma transação com bloqueio da linha, unicidade por identificador de origem e vínculo ativo; repetição pelo mesmo titular retorna o mesmo prazo, não grava novamente e nunca muda vencimento. Distinguir sem vencimento de vencimento não calculado; não derivar prazo automaticamente do texto nem escrever no tribunal. Motivo é texto limitado, escapado e visível só aos perfis autorizados. Testar revogação, acesso cruzado e idempotência no servidor antes de qualquer migração/homologação. Nenhum vínculo ou dado oficial foi alterado nesta fase.

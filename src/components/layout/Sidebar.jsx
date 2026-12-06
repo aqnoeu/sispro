@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { FilePenLine, LayoutDashboard, FolderOpen, CalendarDays, Scale, Users, Building2, Settings, PanelLeftOpen, PanelLeftClose, Menu, ArrowLeftRight, ChevronDown, UserRound, LogOut } from 'lucide-react'
+import { Inbox, FilePenLine, LayoutDashboard, FolderOpen, CalendarDays, Scale, Users, Building2, Settings, PanelLeftOpen, PanelLeftClose, Menu, ArrowLeftRight, ChevronDown, UserRound, LogOut } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/useAuth'
 import siproLogo from '../../assets/sipro.svg'
 import { useAppearance } from './AppearanceContext'
 
-const icons = { '/':LayoutDashboard, '/processos':FolderOpen, '/minutas':FilePenLine, '/agenda':CalendarDays, '/jurisprudencia':Scale, '/usuarios':Users, '/setores':Building2, '/configuracoes':Settings }
+const icons = { '/':LayoutDashboard, '/processos':FolderOpen, '/comunicacoes':Inbox, '/minutas':FilePenLine, '/agenda':CalendarDays, '/jurisprudencia':Scale, '/usuarios':Users, '/setores':Building2, '/configuracoes':Settings }
 function NavIcon({ path }) { const Icon=icons[path] || LayoutDashboard; return <Icon aria-hidden="true" size={22} strokeWidth={1.8}/> }
 
-export function Sidebar({ items }) {
+export function Sidebar({ items, restricted=false }) {
   const [expanded, setExpanded] = useState(false)
   const { appearance, update } = useAppearance()
   const { currentUser, signOut, switchProfile } = useAuth()
@@ -43,7 +43,7 @@ export function Sidebar({ items }) {
         <button type="button" className="mobile-nav-toggle" aria-expanded={expanded} aria-controls="main-navigation" onClick={() => setExpanded(value => !value)}><Menu aria-hidden="true" size={20} strokeWidth={1.8}/> Menu</button>
         <nav id="main-navigation" className={`site-nav${expanded ? ' site-nav--expanded' : ''}`} aria-label="Menu principal">
           {appearance.menu === 'side' && <button type="button" className="nav-expand" aria-label={appearance.expanded ? 'Recolher menu' : 'Expandir menu'} aria-expanded={appearance.expanded} onClick={()=>update({expanded:!appearance.expanded})}>{appearance.expanded ? <PanelLeftClose aria-hidden="true" size={22} strokeWidth={1.8}/> : <PanelLeftOpen aria-hidden="true" size={22} strokeWidth={1.8}/>}<span>{appearance.expanded ? 'Recolher' : 'Expandir'}</span></button>}
-          {[...items,{path:'/configuracoes',label:'Configurações'}].map((item) => (
+          {(restricted?items:[...items,{path:'/configuracoes',label:'Configurações'}]).map((item) => (
             <button
               key={item.path}
               type="button"
@@ -65,8 +65,8 @@ export function Sidebar({ items }) {
               <span className="account-name"><strong>{currentUser?.displayName ?? 'Usuário'}</strong><small>{currentUser?.workspace ?? currentUser?.role ?? 'Perfil não informado'}</small></span><ChevronDown size={16} strokeWidth={1.8} aria-hidden="true"/>
             </button>
             {accountOpen&&<div id="account-options" className="account-options" aria-label="Opções do usuário">
-              <button type="button" onClick={()=>{setAccountOpen(false);navigate('/perfil')}}><UserRound size={17}/> Perfil</button>
-              <button type="button" onClick={()=>{setAccountOpen(false);navigate('/configuracoes')}}><Settings size={17}/> Configurações</button>
+              {!restricted&&<><button type="button" onClick={()=>{setAccountOpen(false);navigate('/perfil')}}><UserRound size={17}/> Perfil</button>
+              <button type="button" onClick={()=>{setAccountOpen(false);navigate('/configuracoes')}}><Settings size={17}/> Configurações</button></>}
               <button type="button" onClick={()=>{setAccountOpen(false);signOut();navigate('/login',{replace:true})}}><LogOut size={17}/> Sair</button>
             </div>}
           </div>

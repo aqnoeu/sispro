@@ -38,3 +38,12 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           REQUIRE_VERTICAL_PAGES=1 npx playwright test tests/browser/minuta-editor.spec.cjs --workers=1 --reporter=line
           OFFICIAL_TEST_ORIGIN=http://127.0.0.1:4173 npx playwright test tests/browser/official.spec.cjs --workers=1 --reporter=line
+      - name: Comunicações somente no modo fictício local
+        run: |
+          set -euo pipefail
+          if grep -R -l -e 'Distribuidor de teste' -e 'qa-prazo-existente' dist/assets; then exit 1; fi
+          npx vite build --mode communications-fixture --outDir dist-communications
+          npx vite preview --outDir dist-communications --host 127.0.0.1 --port 4186 > /tmp/communications-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4186/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4186/ >/dev/null
+          npx playwright test tests/browser/comunicacoes.spec.cjs --workers=1 --reporter=line
