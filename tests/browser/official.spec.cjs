@@ -95,9 +95,9 @@ test('PGM uses Minutas instead of Prazos, retains deadline creation, batch and A
  await page.getByLabel('Parte',{exact:true}).fill('Parte fictícia QA');
  await page.getByLabel('Descrição do prazo',{exact:true}).fill('Prazo fictício QA');
  await page.getByLabel('Vencimento',{exact:true}).fill('10/12/2026');
- const save=page.waitForRequest(r=>r.url().includes('/sispro_test_pgm_workspaces')&&r.method()==='PATCH');
+ const save=page.waitForRequest(r=>r.url().endsWith('/rpc/sispro_pgm_write_workspace')&&r.method()==='POST');
  await page.locator('#cadastro-prazos button[type=submit]').click();
- const data=(await save).postDataJSON().data;
+ const data=(await save).postDataJSON().changes;
  expect(Object.values(data.prazos).some(r=>r.item==='Prazo fictício QA')).toBeTruthy();
  expect(Object.values(data.processos).some(r=>r.numero==='0000000-00.2026.8.00.0000')).toBeTruthy();
  await expect(page.getByText('Prazo salvo e processo criado automaticamente.')).toBeVisible();
@@ -110,9 +110,9 @@ test('PGM uses Minutas instead of Prazos, retains deadline creation, batch and A
  await page.getByLabel('Título',{exact:true}).fill('Ofício fictício QA');
  await page.getByLabel('Horário',{exact:true}).fill('10/12/2026 14:00');
  await page.getByLabel('Local',{exact:true}).fill('Sala fictícia');
- const agendaSave=page.waitForRequest(r=>r.url().includes('/sispro_test_pgm_workspaces')&&r.method()==='PATCH');
+ const agendaSave=page.waitForRequest(r=>r.url().endsWith('/rpc/sispro_pgm_write_workspace')&&r.method()==='POST');
  await page.getByRole('button',{name:'Salvar cadastro',exact:true}).click();
- expect((await agendaSave).postDataJSON().data.agenda['QA-OFICIO'].titulo).toBe('Ofício fictício QA');
+ expect((await agendaSave).postDataJSON().changes.agenda['QA-OFICIO'].titulo).toBe('Ofício fictício QA');
  await expect(page.getByText('Cadastro salvo com sucesso em agenda/QA-OFICIO.')).toBeVisible();
  await expect(page.getByText('Ofício fictício QA',{exact:true})).toBeVisible();
 });
@@ -121,7 +121,7 @@ test('compact account menu and no switch for normal user',async({page})=>{await 
 
 test('account header icons follow institutional white-on-blue rule',async({page})=>{await mock(page,{ceo:true});await login(page);const trigger=page.getByRole('button',{name:'Menu do usuário'});await expect(trigger.locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)');await expect(page.getByRole('button',{name:'Trocar para Procurador'}).locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)');await trigger.click();await expect(page.getByRole('button',{name:'Perfil',exact:true}).locator('svg')).toHaveCSS('stroke','rgb(0, 107, 154)');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Trocar para Procurador'}).click();await expect(page.getByRole('button',{name:'Trocar para CEO'}).locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)');await expect(page.getByRole('button',{name:'Menu do usuário'}).locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)')});
 
-test('process creation fits desktop and saves without deadline',async({page})=>{await page.setViewportSize({width:1366,height:768});await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador',exact:true}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('button',{name:'Cadastrar Processo',exact:true}).click();const d=page.getByRole('dialog',{name:'Cadastrar processo'});await expect(d.getByRole('button',{name:'Ler PDF'})).toBeVisible();await expect(d.getByRole('button',{name:'Salvar processo'})).toBeInViewport();expect(await d.locator('.work-dialog__body').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBeTruthy();for(const [k,v] of [['Número CNJ','0000001-00.2026.8.08.0011'],['Nome da parte','Parte fictícia']])await d.getByLabel(k,{exact:true}).fill(v);const save=page.waitForRequest(r=>r.url().includes('/sispro_test_pgm_workspaces')&&r.method()==='PATCH');await d.getByRole('button',{name:'Salvar processo'}).click();const data=(await save).postDataJSON().data;const row=Object.values(data.processos).find(r=>r.numero==='0000001-00.2026.8.08.0011');expect(row).toBeTruthy();expect(row.prazo||'').toBe('');await expect(d).toHaveCount(0)});
+test('process creation fits desktop and saves without deadline',async({page})=>{await page.setViewportSize({width:1366,height:768});await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador',exact:true}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('button',{name:'Cadastrar Processo',exact:true}).click();const d=page.getByRole('dialog',{name:'Cadastrar processo'});await expect(d.getByRole('button',{name:'Ler PDF'})).toBeVisible();await expect(d.getByRole('button',{name:'Salvar processo'})).toBeInViewport();expect(await d.locator('.work-dialog__body').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBeTruthy();for(const [k,v] of [['Número CNJ','0000001-00.2026.8.08.0011'],['Nome da parte','Parte fictícia']])await d.getByLabel(k,{exact:true}).fill(v);const save=page.waitForRequest(r=>r.url().endsWith('/rpc/sispro_pgm_write_workspace')&&r.method()==='POST');await d.getByRole('button',{name:'Salvar processo'}).click();const data=(await save).postDataJSON().changes;const row=Object.values(data.processos).find(r=>r.numero==='0000001-00.2026.8.08.0011');expect(row).toBeTruthy();expect(row.prazo||'').toBe('');await expect(d).toHaveCount(0)});
 
 test('reload keeps PGM and current route; explicit logout clears session',async({page})=>{await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador'}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await expect(page.getByRole('button',{name:'Cadastrar Processo',exact:true})).toBeVisible();const before=page.url();await page.reload();await expect(page.getByRole('button',{name:'Trocar para CEO'})).toBeVisible();await expect(page.getByRole('button',{name:'Cadastrar Processo',exact:true})).toBeVisible();expect(page.url()).toBe(before);await page.getByRole('button',{name:'Menu do usuário'}).click();await page.getByRole('button',{name:'Sair',exact:true}).click();await page.reload();await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible()});
 
