@@ -1,0 +1,1 @@
+{"schema": "sispro-tribunal-simulado/v1", "sandbox": true, "version": "0.3.1", "items": [{"source": "tribunal-simulado", "reference": "92f99da4-38bf-4ce4-ab66-11ec7399f25d", "process": "0000000-00.2026.8.08.0000", "type": "Intimação", "subject": "Aviso do Tribunal Simulado para validação", "issuedAt": "2026-12-06T12:31:17.896248+00:00", "due": null}]}

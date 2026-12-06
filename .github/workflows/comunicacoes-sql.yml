@@ -1,0 +1,33 @@
+name: Comunicações — PostgreSQL isolado
+on:
+  pull_request:
+    paths:
+      - 'docs/sql/comunicacoes.sql'
+      - 'docs/sql/professional-profile.sql'
+      - 'tests/sql/comunicacoes-*'
+      - '.github/workflows/comunicacoes-sql.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fronteiras e transação com dados fictícios
+        env:
+          PGPASSWORD: fixture-password
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f tests/sql/professional-fixture.sql -f tests/sql/comunicacoes-fixture.sql -f docs/sql/granular-workspace.sql -f docs/sql/professional-profile.sql -f docs/sql/comunicacoes.sql -f tests/sql/comunicacoes-regression.sql
+          bash tests/sql/comunicacoes-concurrency.sh
