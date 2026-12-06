@@ -23,7 +23,7 @@ import { ProcessosPage } from '../../pages/ProcessosPage'
 
 export function AppShell() {
  const { currentUser } = useAuth()
- return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={JSON.stringify(currentUser?.levels||{})} /></AppearanceProvider>
+ return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={JSON.stringify(currentUser?.levels||{})+':'+(currentUser?.productivity?.scopeVersion||'')} /></AppearanceProvider>
 }
 function Workspace() {
   const { currentUser } = useAuth()
@@ -34,7 +34,7 @@ function Workspace() {
   const isAdmin = currentUser?.isAdmin
   const isCeo=currentUser?.profileMode==='ceo'
   const baseItems = isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...navigationItems.filter(item => item.path !== '/')] : navigationItems
-  const items = currentUser?.productivityFixture ? [...baseItems, {path:'/produtividade',label:'Produtividade',description:'Lançamentos e relatórios do gabinete'}] : baseItems
+  const items = (currentUser?.productivityFixture||currentUser?.productivity) ? [...baseItems, {path:'/produtividade',label:'Produtividade',description:'Lançamentos e relatórios do gabinete'}] : baseItems
   const isReadOnlyJurisprudenciaRoute = location.pathname === '/jurisprudencia' || /^\/jurisprudencia\/(precedentes|pareceres|teses|referencias)\//.test(location.pathname)
   const isAutosRoute=/^\/processos\/[^/]+\/autos$/.test(location.pathname)&&canOpenRoute(currentUser,location.pathname)&&!isCeo
   const shouldShowTopbar = location.pathname === '/perfil'

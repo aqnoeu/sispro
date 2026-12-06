@@ -19,20 +19,34 @@ function download(data,type,name){
 }
 
 export function ProductivityPage() {
- const {productivityRequest:request}=useAuth()
+ const {productivityRequest:request,currentUser}=useAuth()
+ const capability=currentUser?.productivity
+ const cabinet=capability ? capability.canAccessCabinet : true
+ const institutional=capability?.institutionReports===true
  const [state,setState]=useState(null),[tab,setTab]=useState(tabs[0]),[month,setMonth]=useState(today().slice(0,7))
  const [category,setCategory]=useState(''),[term,setTerm]=useState(''),[form,setForm]=useState(null),[pending,setPending]=useState(null)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [suggestions,setSuggestions]=useState([]),[external,setExternal]=useState(null),[sort,setSort]=useState('data')
- const [refresh,setRefresh]=useState(0)
+ const [refresh,setRefresh]=useState(0),[institutionReport,setInstitutionReport]=useState(null)
+ const sections=[...(cabinet?tabs:[]),...(institutional?['Consolidado da procuradoria']:[]) ]
+ const activeTab=sections.includes(tab)?tab:sections[0]
  useEffect(()=>{
   let live=true
-  request({action:'list'}).then(next=>{if(live)setState(next)}).catch(e=>{if(live){setState(null);setError(e.message)}})
+  if(!cabinet)return
+  if(capability)setState(null)
+  request({action:'list',...(capability?{month}:{})}).then(next=>{if(live)setState(next)}).catch(e=>{if(live){setState(null);setError(e.message)}})
   return()=>{live=false}
- },[request,refresh])
+ },[request,refresh,capability,cabinet,month])
+ useEffect(()=>{
+  if(!institutional||activeTab!=='Consolidado da procuradoria')return
+  let live=true
+  setInstitutionReport(null)
+  request({action:'institution',month}).then(result=>{if(live)setInstitutionReport(result)}).catch(e=>{if(live)setError(e.message)})
+  return()=>{live=false}
+ },[request,institutional,activeTab,month])
  const period=(state?.rows??[]).filter(r=>r.data.startsWith(month+'-')).sort((a,b)=>b.data.localeCompare(a.data))
- const report=state?.closed[month]??summarize(period,month)
- const closed=Boolean(state?.closed[month]), canWrite=state?.canWrite&&!closed
+ const report=(!capability&&state?.closed[month])||summarize(period,month)
+ const closed=capability?state?.closed===true:Boolean(state?.closed[month]), canWrite=state?.canWrite&&!closed
  const visible=period.filter(r=>(!category||r.categoria===category)&&(!term||textFields.some(key=>r[key]?.toLocaleLowerCase('pt-BR').includes(term.toLocaleLowerCase('pt-BR')))))
   .sort((a,b)=>sort==='data'?b.data.localeCompare(a.data):a[sort].localeCompare(b[sort],'pt-BR'))
  const compared=external&&compareActivities(period,external.filter(row=>row.data.startsWith(month+'-')))
@@ -45,7 +59,7 @@ export function ProductivityPage() {
   if(!state||busy)return
   await run(async()=>{
    try{
-    const next=await request({action,expected:state.revision,...params})
+    const next=await request({action,expected:state.revision,...(capability?{month}:{}),...params})
     setState(next);setPending(null);setForm(null)
     if(action==='capture')setSuggestions(rows=>rows.filter(item=>item.sourceId!==params.sourceId))
     setNotice(label)
@@ -77,21 +91,24 @@ export function ProductivityPage() {
   <header className="minutas-title"><div><h1>Produtividade</h1><p>Lançamentos e relatórios do gabinete</p></div>
    <label className="productivity-month">Competência <input type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setForm(null);setPending(null)}}}/></label>
   </header>
-  <nav aria-label="Seções de Produtividade" className="minutas-tabs">{tabs.map(item=><button key={item} type="button" aria-pressed={tab===item} onClick={()=>navigate(item)}>{item}</button>)}</nav>
+  <nav aria-label="Seções de Produtividade" className="minutas-tabs">{sections.map(item=><button key={item} type="button" aria-pressed={activeTab===item} onClick={()=>navigate(item)}>{item}</button>)}</nav>
   {error&&<p className="productivity-alert" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  {!state?<section className="panel-card">{error?<button className="secondary-button" onClick={()=>{setError('');setRefresh(n=>n+1)}}>Tentar novamente</button>:'Carregando lançamentos…'}</section>:<>
+  {activeTab==='Consolidado da procuradoria'?<section className="panel-card">
+   <h2><BarChart3 size={20}/> Consolidado da procuradoria</h2>
+   {institutionReport?<p>{institutionReport.total} lançamentos: {institutionReport.judicial} judiciais e {institutionReport.extrajudicial} extrajudiciais.</p>:!error&&<p role="status">Carregando consolidado…</p>}
+  </section>:!state?<section className="panel-card">{error?<button className="secondary-button" onClick={()=>{setError('');setRefresh(n=>n+1)}}>Tentar novamente</button>:'Carregando lançamentos…'}</section>:<>
    {closed&&<p className="productivity-status"><LockKeyhole size={15}/> Competência fechada</p>}
-   {tab===tabs[0]&&<>
+   {activeTab===tabs[0]&&<>
     <div className="productivity-counters">{[['Judiciais',report.judicial],['Extrajudiciais',report.extrajudicial],['Total',report.total]].map(([label,value])=><section className="panel-card" key={label}><span>{label}</span><strong>{value}</strong></section>)}</div>
     <section className="panel-card"><h2><BarChart3 size={20}/> Atividades por tipo</h2>{report.activities.length?<ul className="productivity-list">{report.activities.map(([name,count])=><li key={name}><span>{name}</span><strong>{count}</strong></li>)}</ul>:<p>Nenhum lançamento nesta competência.</p>}</section>
    </>}
-   {tab===tabs[1]&&<section className="panel-card productivity-stack">
+   {activeTab===tabs[1]&&<section className="panel-card productivity-stack">
     <div className="productivity-controls">
      <label>Categoria <select value={category} onChange={e=>setCategory(e.target.value)}><option value="">Todas</option>{CATEGORIES.map(value=><option key={value}>{value}</option>)}</select></label>
      <label>Pesquisar <input type="search" value={term} onChange={e=>setTerm(e.target.value)}/></label>
      <label>Ordenar por <select value={sort} onChange={e=>setSort(e.target.value)}>{fields.map(key=><option value={key} key={key}>{labels[key]}</option>)}</select></label>
      {canWrite&&<button className="primary-button" type="button" disabled={busy} onClick={()=>setForm({id:null,row:blank(today().startsWith(month+'-')?today():month+'-01')})}><Plus size={16}/> Novo lançamento</button>}
-     {canWrite&&<button className="secondary-button" type="button" disabled={busy} onClick={()=>void run(async()=>setSuggestions(await request({action:'suggest'})))}><ClipboardCheck size={16}/> Buscar minutas concluídas</button>}
+     {canWrite&&<button className="secondary-button" type="button" disabled={busy} onClick={()=>void run(async()=>setSuggestions(await request({action:'suggest',...(capability?{month}:{})})))}><ClipboardCheck size={16}/> Buscar minutas concluídas</button>}
      {canWrite&&<label className="productivity-file"><Upload size={14}/> Importar planilha <input type="file" accept=".csv,.xlsx" disabled={busy} onChange={e=>{importFile(e.target.files[0]);e.target.value=''}}/></label>}
     </div>
     {form&&<form className="productivity-controls" aria-label="Lançamento" onSubmit={submit}>
@@ -104,11 +121,11 @@ export function ProductivityPage() {
     </table></div>
     {!visible.length&&<p>Nenhum lançamento para os filtros selecionados.</p>}
    </section>}
-   {tab===tabs[2]&&<section className="panel-card productivity-stack"><h2><ClipboardCheck size={20}/> Conferência com planilha externa</h2>
+   {activeTab===tabs[2]&&<section className="panel-card productivity-stack"><h2><ClipboardCheck size={20}/> Conferência com planilha externa</h2>
     <label>Relatório externo <input type="file" accept=".csv,.xlsx" disabled={busy} onChange={e=>{importFile(e.target.files[0],true);e.target.value=''}}/></label>
     {compared&&<div className="productivity-reconcile">{[['No gabinete, ausentes no arquivo',compared.missing],['No arquivo, sem correspondência no gabinete',compared.extra]].map(([label,rows])=><section key={label}><h3>{label}: {rows.length}</h3><ul>{rows.map((r,i)=><li key={i}>{dateLabel(r.data)} · {r.atividade} · {r.processo||r.parte||'Sem processo'}</li>)}</ul></section>)}</div>}
    </section>}
-   {tab===tabs[3]&&<section className="panel-card productivity-stack"><h2><FileSpreadsheet size={20}/> Relatório mensal</h2><p>{report.total} lançamentos, sendo {report.judicial} judiciais e {report.extrajudicial} extrajudiciais.</p>
+   {activeTab===tabs[3]&&<section className="panel-card productivity-stack"><h2><FileSpreadsheet size={20}/> Relatório mensal</h2><p>{report.total} lançamentos, sendo {report.judicial} judiciais e {report.extrajudicial} extrajudiciais.</p>
     <div className="productivity-controls">{['pdf','xlsx','csv'].map(format=><button type="button" className="secondary-button" key={format} disabled={busy} onClick={()=>exportFile(format)}><Download size={16}/> Exportar {format.toUpperCase()}</button>)}
      {canWrite&&state.canDelete&&period.length>0&&<button className="primary-button" type="button" disabled={busy} onClick={()=>setPending({type:'close'})}><LockKeyhole size={16}/> Fechar competência</button>}</div>
    </section>}
