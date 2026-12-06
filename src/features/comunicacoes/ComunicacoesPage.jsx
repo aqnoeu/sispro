@@ -3,14 +3,18 @@ import { Link } from 'react-router-dom'
 import { Inbox, Send, RotateCcw, Check } from 'lucide-react'
 import { useAuth } from '../../contexts/useAuth'
 import { ManualCommunicationForm, communicationOriginLabel } from './ManualCommunicationForm'
+import { ProcuradorTriagem } from './ProcuradorTriagem'
 import './comunicacoes.css'
 
 export function ComunicacoesPage(){
  const {currentUser,enter,communicationService,communicationProfiles}=useAuth(),session=currentUser.communicationSession
- const [view,setView]=useState(null)
+ const [loaded,setLoaded]=useState(null)
+ const view=loaded?.session===session&&loaded?.uid===currentUser.uid?loaded.data:null
+ const setView=data=>setLoaded({session,uid:currentUser.uid,data})
  const call=(op,entry)=>Promise.resolve().then(()=>communicationService(op,entry,session))
  useEffect(()=>{
   let active=true
+  setSelection(null);setValue('');setManual(false);setRegistration('');setReceived(null);setQueue('new');setError('')
   Promise.resolve().then(()=>communicationService('list',{},session)).then(v=>{if(active)setView(v)}).catch(()=>{if(active)setError('Não foi possível carregar comunicações.')})
   return()=>{active=false}
  },[session,currentUser.uid,communicationService])
@@ -56,9 +60,10 @@ export function ComunicacoesPage(){
    {row.history.length>0&&<details><summary>Histórico</summary><ol>{row.history.map((h,i)=><li key={i}><strong>{h.action}</strong> · {h.actor}{h.destination?' → '+h.destination:''}{h.note&&<p>{h.note}</p>}<small>{new Date(h.at).toLocaleString('pt-BR')}</small></li>)}</ol></details>}
    <div className="comm-actions">{row.status!=='assigned'?<button className="primary-button" disabled={busy} onClick={()=>edit(row,'assign')}><Send size={16} aria-hidden="true"/> Encaminhar</button>:<><button className="secondary-button" disabled={busy} onClick={()=>edit(row,'return')}><RotateCcw size={16} aria-hidden="true"/> Redistribuir</button><button className="primary-button" disabled={busy} onClick={()=>edit(row,'receive')}><Check size={16} aria-hidden="true"/> Receber</button></>}</div>
   </article>)}</section>}
-  {selection&&<form className="panel-card comm-form" onSubmit={submit} aria-label="Confirmar ação">
+  {selection&&view&&<form className="panel-card comm-form" onSubmit={submit} aria-label="Confirmar ação">
    <h2>{selection.action==='assign'?'Encaminhar comunicação':selection.action==='return'?'Devolver ao distribuidor':'Receber em Minutas'}</h2>
    <p>{selection.row.subject}</p>
+   {selection.action==='assign'&&distributor&&<ProcuradorTriagem key={selection.row.id+':'+selection.row.revision} row={selection.row} session={session} service={communicationService}/>}
    {selection.action==='assign'&&<label>Procurador<select aria-label="Procurador" autoFocus required value={value} onChange={e=>setValue(e.target.value)}><option value="">Selecione</option>{view.recipients.filter(p=>communicationProfiles||p.institution===selection.row.institution).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
    {selection.action==='return'&&<label>Motivo ou sugestão<textarea autoFocus required rows={3} maxLength={500} value={value} onChange={e=>setValue(e.target.value)}/></label>}
    {selection.action==='receive'&&<p>O vencimento informado será preservado. Não será realizado nenhum ato judicial.</p>}

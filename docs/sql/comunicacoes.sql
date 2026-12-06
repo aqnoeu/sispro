@@ -114,7 +114,7 @@ begin
   then raise exception 'Referência indisponível para este cadastro' using errcode='23505'; end if;
   return jsonb_build_object('id',q.id,'created',false);
  end if;
- if operation is null or operation not in ('assign','receive','return') or exists (
+ if operation is null or operation not in ('assign','receive','return','triage') or exists (
   select 1 from jsonb_object_keys(entry) k where k not in ('id','revision',case operation when 'assign' then 'assignee' when 'return' then 'reason' else 'id' end)
  ) then raise exception 'Parâmetros inválidos' using errcode='22023'; end if;
  select * into q from sispro_private.comms_items where id=(entry->>'id')::uuid for update;
@@ -125,11 +125,35 @@ begin
  join public.sispro_roles r on r.id=m.role_id and r.active
  where g.institution=q.institution and g.uid=uid_arg and g.active;
  if not found or not coalesce((
-  (operation='assign' and actor_role='distributor' and q.distributor=uid_arg and q.status in ('new','returned')) or
+  (operation in ('assign','triage') and actor_role='distributor' and q.distributor=uid_arg and q.status in ('new','returned')) or
   (operation in ('receive','return') and actor_role='procurador' and q.assignee=uid_arg and (q.status='assigned' or operation='receive' and q.status='received'))
  ),false) then raise exception 'Comunicação indisponível' using errcode='42501'; end if;
  if operation='receive' and q.status='received' then return jsonb_build_object('deadlineId',q.deadline_id); end if;
  if q.revision is distinct from (entry->>'revision')::bigint then raise exception 'Comunicação alterada' using errcode='40001'; end if;
+ if operation='triage' then
+  -- Reuse the exact standard professional profile for the eligible membership.
+  -- Only the name and bar registration are released, not the profile, signature or cofre.
+  select jsonb_build_object('institutionId',q.institution,'procuradores',coalesce(jsonb_agg(jsonb_build_object(
+   'id',g.uid,'nome',btrim(pp.profile->>'name'),'oab',pp.profile->>'oab','uf',pp.profile->>'uf','institutionId',q.institution,'ativo',true)
+   order by g.uid),'[]'::jsonb)) into who
+  from sispro_private.comms_grants g
+  join public.sispro_profiles p on p.user_id=g.uid and p.active
+  join public.sispro_institutions i on i.id=g.institution and i.active and not i.is_test
+  join public.sispro_members m on m.institution_id=g.institution and m.user_id=g.uid and m.active
+  join public.sispro_roles r on r.id=m.role_id and r.institution_id=g.institution and r.active
+  join sispro_private.professional_profile pp on pp.owner_uid=g.uid and pp.context_key=
+   'standard:'||g.uid::text||':'||m.id::text||':'||m.institution_id::text||':'||coalesce(m.cabinet_id::text,'')||':'||m.role_id::text
+  where g.institution=q.institution and g.role='procurador' and g.active
+   and (m.cabinet_id is null or exists(select 1 from public.sispro_cabinets c where c.id=m.cabinet_id and c.institution_id=i.id and c.active))
+   and (select count(*) from public.sispro_members other
+        join public.sispro_roles ro on ro.id=other.role_id and ro.institution_id=other.institution_id and ro.active
+        join public.sispro_institutions io on io.id=other.institution_id and io.active and not io.is_test
+        where other.user_id=g.uid and other.active and (other.cabinet_id is null or exists(
+         select 1 from public.sispro_cabinets c where c.id=other.cabinet_id and c.institution_id=io.id and c.active)))=1
+   and btrim(pp.profile->>'name')<>'' and pp.profile->>'oab' ~ '^[0-9]{1,12}[A-Za-z]?$'
+   and pp.profile->>'uf' in ('AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PE','PI','PR','RJ','RN','RS','RO','RR','SC','SP','SE','TO');
+  return who;
+ end if;
  hist:=jsonb_build_object('actor',actor_display,'at',now());
  if operation='assign' then
   target_id:=(entry->>'assignee')::uuid;

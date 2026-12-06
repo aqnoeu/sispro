@@ -15,6 +15,12 @@ insert into sispro_private.comms_items(id,institution,distributor,process_number
  ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','PROC1','Intimação','Prazo anterior','2026-12-18','original');
 insert into public.sispro_workspaces(user_id,data,revision)
  values('00000000-0000-4000-8000-000000000002','{"processos":{"linha":{"numero":"PROC1","ownerUid":"00000000-0000-4000-8000-000000000002"}},"prazos":{"original":{"processo":"PROC1","ownerUid":"00000000-0000-4000-8000-000000000002","vencimento":"14/12/2026","item":"Original preservado"}}}',1);
+insert into sispro_private.professional_profile(context_key,owner_uid,profile)
+ select 'standard:'||user_id::text||':'||id::text||':'||institution_id::text||'::'||role_id::text,user_id,
+ case right(user_id::text,1) when '2' then '{"name":"Procuradora Fictícia","position":"Não expor cargo","oab":"12345","uf":"ES","autoSignature":true}'::jsonb
+ when '3' then '{"name":"Sem OAB","oab":"","uf":""}'::jsonb
+ else '{"name":"Não autorizado","oab":"99999","uf":"ES"}'::jsonb end
+ from public.sispro_members;
 set local role authenticated;
 do $$
 declare
@@ -25,14 +31,24 @@ declare
 begin
  perform set_config('request.jwt.claim.sub',u1,true);
  if public.sispro_communication('access','{}') is distinct from '{"roles":["distributor"]}'::jsonb then raise exception 'acesso expõe mais do que papel'; end if;
+ j:=public.sispro_communication('triage',jsonb_build_object('id',c1,'revision',0));
+ if j->>'institutionId'<>'10000000-0000-4000-8000-000000000001' or jsonb_array_length(j->'procuradores')<>1
+  or j#>>'{procuradores,0,id}' is distinct from u2
+  or j#>>'{procuradores,0,oab}' is distinct from '12345'
+  or j#>>'{procuradores,0,nome}' is distinct from 'Procuradora Fictícia'
+  or j#>>'{procuradores,0,position}' is not null or j#>>'{procuradores,0,autoSignature}' is not null
+ then raise exception 'cadastro de triagem fora do escopo ou incompleto'; end if;
+ begin perform public.sispro_communication('triage',jsonb_build_object('id',c1,'revision',9)); raise exception 'triagem aceita revisão obsoleta'; exception when serialization_failure then null; end;
  if jsonb_array_length(public.sispro_communication('list','{}')->'rows')<>2 then raise exception 'distribuidor não vê sua fila'; end if;
  begin perform 1 from sispro_private.comms_items; raise exception 'leitura direta permitida'; exception when insufficient_privilege then null; end;
  begin perform public.sispro_communication('assign',jsonb_build_object('id',c1,'revision',0,'assignee',u5)); raise exception 'destino não procurador permitido'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub',u4,true);
  if jsonb_array_length(public.sispro_communication('list','{}')->'rows')<>0 then raise exception 'outro distribuidor vê fila'; end if;
+ begin perform public.sispro_communication('triage',jsonb_build_object('id',c1,'revision',0)); raise exception 'outro distribuidor acessou triagem'; exception when insufficient_privilege then null; end;
  begin perform public.sispro_communication('assign',jsonb_build_object('id',c1,'revision',0,'assignee',u2)); raise exception 'outro distribuidor atribui'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub',u5,true);
  if jsonb_array_length(public.sispro_communication('list','{}')->'rows')<>0 then raise exception 'vazamento transversal'; end if;
+ begin perform public.sispro_communication('triage',jsonb_build_object('id',c1,'revision',0)); raise exception 'outra instituição acessou triagem'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub',u6,true);
  if public.sispro_communication('list','{}')->'roles'<>'[]'::jsonb then raise exception 'instituição fora do opt-in'; end if;
  perform set_config('request.jwt.claim.sub',u1,true);
@@ -41,6 +57,7 @@ begin
  if jsonb_array_length(public.sispro_communication('list','{}')->'rows')<>0 then raise exception 'caixa transversal'; end if;
  begin perform public.sispro_communication('receive',jsonb_build_object('id',c1,'revision',1)); raise exception 'recebimento transversal'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub',u3,true);
+ begin perform public.sispro_communication('triage',jsonb_build_object('id',c1,'revision',1)); raise exception 'procurador acessou triagem'; exception when insufficient_privilege then null; end;
  begin perform public.sispro_communication('receive',jsonb_build_object('id',c1,'revision',1)); raise exception 'avançou sem processo autorizado'; exception when insufficient_privilege then null; end;
  perform public.sispro_communication('return',jsonb_build_object('id',c1,'revision',1,'reason','Rever atribuição'));
  perform set_config('request.jwt.claim.sub',u4,true);

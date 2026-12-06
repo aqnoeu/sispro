@@ -14,6 +14,10 @@ export function createCommunicationQueue({accounts, communications, linkDeadline
  function append(row,actor,action,extra={}){row.history.push({action,actor:actor.name,at:now(),...extra});row.revision++}
  return Object.freeze({
   view(session){const a=identity(session);return structuredClone({role:a.role,rows:[...rows.values()].filter(r=>visible(a,r)),recipients:a.role==='distributor'?recipients(a):[]})},
+  triage(session,{id,revision}){
+   const a=identity(session);if(a.role!=='distributor')throw denied();get(a,id,revision)
+   return {institutionId:a.institution,procuradores:[...people.values()].filter(p=>p.active&&p.assignable&&p.role==='procurador'&&p.institution===a.institution&&allowed(p.oab)&&allowed(p.uf)).map(p=>({id:p.effectiveUid,nome:p.name,oab:p.oab,uf:p.uf,institutionId:a.institution,ativo:true}))}
+  },
   importSimulation(session,items){return serialized(()=>{
    const a=identity(session);if(a.role!=='distributor')throw denied()
    let added=0

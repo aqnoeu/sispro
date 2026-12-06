@@ -73,3 +73,42 @@ test('intimação exportada pelo Tribunal Simulado: importa sem duplicar e mant�
  await expect(deadline).toHaveCount(1)
  await expect(deadline).toContainText('18/12/2026')
 })
+
+test('PDF fictício do distribuidor: bloqueia processo divergente, conta peças e não seleciona destinatário',async({page})=>{
+ const {PDFDocument,StandardFonts}=require('pdf-lib')
+ async function packet(number){
+  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica)
+  const add=(lines)=>{const p=pdf.addPage();lines.forEach((text,i)=>p.drawText(text,{font,x:45,y:750-i*22,size:12}))}
+  add(['Poder Judiciário','Número: '+number])
+  for(const [id,n] of [['12345672',1],['12345672',2],['12345673',1]]){
+   add(['Contestação','ANA DE TESTE','Procuradora Municipal','OAB/ES nº 1.001','Num. '+id+' - Pág. '+n])
+  }
+  return {name:'autos-ficticios.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())}
+ }
+ const sent=[]
+ await page.route('**/*',route=>{
+  const req=route.request()
+  if(req.method()!=='GET')sent.push(req.method())
+  return new URL(req.url()).origin===origin||req.url().startsWith('blob:')?route.continue():route.abort()
+ })
+ await page.goto(origin+'/#/comunicacoes')
+ const card=page.locator('.comm-card').filter({hasText:'Manifestação sobre documento novo'})
+ await card.getByRole('button',{name:'Encaminhar'}).click()
+ const picker=page.getByLabel('PDF dos autos'), confirm=page.getByRole('checkbox',{name:/Confirmei que o PDF/}), analyze=page.getByRole('button',{name:'Analisar PDF'})
+ const choose=page.getByLabel('Procurador',{exact:true})
+ await picker.setInputFiles(await packet('0000099-00.2026.8.08.0001'))
+ await expect(analyze).toBeDisabled();await confirm.check();await analyze.click()
+ await expect(page.getByRole('alert')).toContainText('diferente da comunicação')
+ await expect(choose).toHaveValue('')
+ await picker.setInputFiles(await packet('0000001-00.2026.8.08.0001'))
+ await expect(analyze).toBeDisabled();await confirm.check();await analyze.click()
+ await expect(page.getByText('Sugestão para conferência:',{exact:true})).toBeVisible()
+ await expect(page.getByText('OAB/ES 1001 · 2 peça(s)',{exact:false})).toBeVisible()
+ await expect(choose).toHaveValue('')
+ await expect(card).toHaveCount(1)
+ expect(sent).toEqual([])
+ await page.getByLabel('Perfil fictício').selectOption('bruno')
+ await expect(page.getByRole('heading',{name:'Quem atuou no processo'})).toHaveCount(0)
+ await page.locator('.comm-card').filter({hasText:'Manifestação em prazo informado'}).getByRole('button',{name:'Redistribuir'}).click()
+ await expect(picker).toHaveCount(0)
+})

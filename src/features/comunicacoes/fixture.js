@@ -3,8 +3,8 @@ import { createCommunicationQueue } from './queue.mjs'
 const institute='instituicao-ficticia'
 const accounts=[
  {session:'distribuidor',name:'Distribuidor de teste',role:'distributor',effectiveUid:'qa-distribuidor'},
- {session:'ana',name:'Dra. Ana de teste',role:'procurador',effectiveUid:'qa-ana',assignable:true},
- {session:'bruno',name:'Dr. Bruno de teste',role:'procurador',effectiveUid:'qa-bruno',assignable:true},
+ {session:'ana',name:'Dra. Ana de teste',role:'procurador',effectiveUid:'qa-ana',assignable:true,oab:'1001',uf:'ES'},
+ {session:'bruno',name:'Dr. Bruno de teste',role:'procurador',effectiveUid:'qa-bruno',assignable:true,oab:'1002',uf:'ES'},
  {session:'pgm',name:'Dra. Ana de teste',role:'procurador',effectiveUid:'qa-ana'},
 ].map(a=>({...a,institution:institute,active:true}))
 export const fixtureProfiles=accounts.map(a=>({id:a.session,label:a.session==='pgm'?'Consulta da PGM (Dra. Ana)':a.name}))

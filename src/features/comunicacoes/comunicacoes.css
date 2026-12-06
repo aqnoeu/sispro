@@ -16,3 +16,8 @@
 .comm-empty{display:flex;align-items:center;color:#456477}
 .comm-page button{min-height:44px}
 @media(max-width:640px){.comm-page .minutas-title{align-items:stretch;flex-wrap:wrap}.comm-profile{width:100%}}
+
+.comm-triage{display:grid;gap:.6rem;padding:.875rem;border:1px solid var(--line,#d9e4ef);border-radius:12px}
+.comm-triage h3,.comm-triage p,.comm-triage ul{margin:0}
+.comm-triage .comm-triage-check{display:flex;align-items:flex-start;gap:.5rem}
+.comm-triage input[type=checkbox]{min-height:auto;margin:.25rem .15rem 0;flex:none}

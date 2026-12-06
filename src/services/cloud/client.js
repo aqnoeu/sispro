@@ -122,7 +122,7 @@ export class CloudClient {
   }
   async communication(operation,entry={}) {
     const s=this.requireSession()
-    if(s.mode!=='standard'||!['access','list','assign','receive','return','register'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
+    if(s.mode!=='standard'||!['access','list','assign','receive','return','register','triage'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
     const result=await this.request('/rest/v1/rpc/sispro_communication',{token:s.token,method:'POST',body:{operation,entry}})
     this.assertSession(s);return result
   }

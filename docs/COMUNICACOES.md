@@ -25,3 +25,22 @@ No modo `communications-fixture` em loopback, use o perfil Distribuidor, escolha
 
 ### Teste isolado
 `tests/sql/comunicacoes-fixture.sql` e `tests/sql/comunicacoes-regression.sql` usam só registros fictícios e rollback. Executar PostgreSQL descartável no GitHub Actions ou PostgreSQL local, aplicando em sequência a fixture profissional, a fixture de comunicações, `docs/sql/granular-workspace.sql`, a migration candidata e a regressão. Não apontar esse comando a um projeto Supabase.
+
+### Conferir atuação antes de encaminhar
+
+Em **Comunicações → Novas/Devolvidas → Encaminhar**, o distribuidor pode selecionar
+um PDF local e confirmar que pertence ao processo indicado na comunicação. O PDF
+e o texto não saem do navegador. Número identificado em capa e incompatível
+com a comunicação bloqueia a análise. O RPC de triagem consulta somente nome e
+OAB/UF dos destinatários ativos da instituição, desde que o solicitante seja o
+distribuidor responsável pela comunicação e que a revisão esteja atual. Usa o
+cadastro profissional da associação institucional atual (etapa 3); não consulta
+cofre, credenciais, tribunal nem perfil de outra instituição. O SQL candidato
+depende de `docs/sql/professional-profile.sql` já instalado no banco isolado.
+
+A contagem é de peças distintas com identidade conferida, não de páginas nem
+de todos os andamentos processuais. O distribuidor pode abrir as evidências
+de cada procurador. Empate, ausência de evidência suficiente ou leitura parcial
+não produzem indicação. A análise não seleciona o destinatário, não altera
+a fila e não encaminha nada. O fluxo manual continua disponível. OCR de
+páginas sem texto e teste com autos reais não fazem parte desta entrega.
