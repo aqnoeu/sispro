@@ -1,12 +1,13 @@
 // Supabase Auth and Data API. Per-tab access-token restoration, never passwords or refresh tokens.
 const unauthorized=message=>Object.assign(new Error(message),{status:403})
 export class CloudClient {
-  constructor({ url, key, fetcher = (...args) => globalThis.fetch(...args), storage = null }) {
+  constructor({ url, key, fetcher = (...args) => globalThis.fetch(...args), storage = null, productivityEnabled = false }) {
     this.url = String(url || '').replace(/\/$/, '')
     this.key = String(key || '')
     this.fetcher = (...args) => fetcher(...args)
     this.session = null
     this.storage=storage
+    this.productivityEnabled=productivityEnabled
     this.storageKey='sispro-web-session-v1:'+this.url
   }
   clearSavedSession(){try{this.storage?.removeItem(this.storageKey)}catch{/* storage blocked */}}
@@ -55,6 +56,8 @@ export class CloudClient {
       if(!ceo){
         const access=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
         user.levels=access.levels||{}
+        const productivity=await this.readProductivityCapability(s.token)
+        if(productivity)user.productivity=productivity
       }
       if(s.expires<=Date.now())throw unauthorized('Sessão expirada.')
       this.session={...s,user,mode:user.profileMode}
@@ -71,6 +74,26 @@ export class CloudClient {
     if(!response.ok)throw Error(payload?.error||'Serviço de jurisprudência indisponível (HTTP '+response.status+').')
     if(!Array.isArray(payload?.rows))throw Error('Resposta inválida do serviço de jurisprudência.')
     return payload
+  }
+  async readProductivityCapability(token){
+    if(!this.productivityEnabled)return null
+    try{
+      const cap=await this.request('/rest/v1/rpc/sispro_productivity_official',{token,method:'POST',body:{action_arg:'capability',month_arg:null,payload:{}}})
+      if(cap?.available===true&&typeof cap.scopeVersion==='string'&&cap.scopeVersion.length<=260&&
+         typeof cap.canAccessCabinet==='boolean'&&typeof cap.institutionReports==='boolean'&&(cap.canAccessCabinet||cap.institutionReports))return cap
+    }catch{/* A disabled or unavailable module never changes session authorization. */}
+    return null
+  }
+  async productivity({action,month,...payload}={}){
+    const s=this.requireSession(), cap=s.user.productivity
+    if(!this.productivityEnabled||s.mode!=='standard'||!cap||
+       !['list','save','remove','import','close','suggest','capture','institution'].includes(action)||
+       (action==='institution'?!cap.institutionReports:!cap.canAccessCabinet))throw unauthorized('Produtividade indisponível.')
+    const result=await this.request('/rest/v1/rpc/sispro_productivity_official',{token:s.token,method:'POST',
+      body:{action_arg:action,month_arg:month,payload:{...payload,scopeVersion:cap.scopeVersion}}})
+    this.assertSession(s)
+    if(s.user.productivity?.scopeVersion!==cap.scopeVersion)throw unauthorized('Lotação alterada.')
+    return result
   }
   async signOut() { const s=this.session; this.session=null; this.clearSavedSession(); if (s) await this.request('/auth/v1/logout?scope=local',{token:s.token,method:'POST'}) }
   async switchProfile(mode) {
@@ -177,8 +200,10 @@ export class CloudClient {
     const result=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
     this.assertSession(s)
     const levels=result.levels||{}
-    if(JSON.stringify(levels)===JSON.stringify(s.user.levels))return null
-    s.user={...s.user,levels}
+    const productivity=await this.readProductivityCapability(s.token)
+    this.assertSession(s)
+    if(JSON.stringify(levels)===JSON.stringify(s.user.levels)&&JSON.stringify(productivity)===JSON.stringify(s.user.productivity??null))return null
+    s.user={...s.user,levels,productivity}
     return s.user
   }
   async changePassword(currentPassword,newPassword) {

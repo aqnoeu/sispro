@@ -1,0 +1,57 @@
+const assert=require('node:assert/strict')
+const {test}=require('@playwright/test')
+test.use({serviceWorkers:'block'})
+const here=(process.env.PRODUCTIVITY_TEST_ORIGIN||'http://127.0.0.1:4189').replace(/\/$/,'')
+if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(here))throw new Error('Apenas localhost com dados fictícios')
+const backend='https://ntvxipvivhhjaebnnvcq.supabase.co'
+const identity='00000000-0000-4000-8000-000000000001'
+for (const kind of ['cabinet','leadership','denied']) test('Produtividade web isolada: '+kind,async({page:p,context:ctx})=>{
+ p.setDefaultTimeout(9000); let closed=false, rows=[], rev='0', ops=[]
+ await ctx.route('**/*',async rt=>{
+  const url=new URL(rt.request().url())
+  if(url.origin===here)return rt.continue()
+  if(url.origin!==backend)return rt.abort()
+  const path=url.pathname
+  const headers={'access-control-allow-origin':here,'access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'}
+  if(rt.request().method()==='OPTIONS')return rt.fulfill({status:204,headers})
+  let body=[], status=200
+  if(path==='/auth/v1/token')body={access_token:'synthetic-browser-fixture',expires_in:300,user:{id:identity,email:'qa@example.invalid'}}
+  else if(path==='/auth/v1/user')body={id:identity,email:'qa@example.invalid',is_anonymous:false}
+  else if(path.endsWith('/sispro_profiles'))body=[{user_id:identity,display_name:'QA fictício',role:'user',active:true}]
+  else if(path.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:{processos:1,prazos:1}}
+  else if(path.endsWith('/sispro_productivity_official')){
+   const q=rt.request().postDataJSON();ops.push(q.action_arg)
+   if(q.action_arg==='capability'){
+    if(kind==='denied'){status=403;body={message:'denied'}}
+    else body={available:true,scopeVersion:'fixture-scope-'+kind,canAccessCabinet:kind==='cabinet',institutionReports:kind==='leadership'}
+   }else{
+    assert.equal(q.payload.scopeVersion,'fixture-scope-'+kind)
+    if(q.action_arg==='institution'){assert.equal(kind,'leadership');body={judicial:2,extrajudicial:1,total:3}}
+    else{
+     assert.equal(kind,'cabinet')
+     if(q.action_arg==='save'){assert.equal(q.payload.expected,rev);rows.push({id:'row-qa',...q.payload.row});rev='r1'}
+     if(q.action_arg==='close'){assert.equal(q.payload.expected,rev);closed=true;rev='r2'}
+     body={revision:rev,rows,closed,canWrite:true,canDelete:true}
+    }
+   }
+  }
+  return rt.fulfill({status,headers,body:JSON.stringify(body)})
+ })
+ await p.goto(here);await p.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await p.getByLabel('Senha',{exact:true}).fill('somente-fixture');await p.getByRole('button',{name:'Entrar',exact:true}).click();await p.getByRole('button',{name:'Menu do usuário',exact:true}).waitFor()
+ const menu=p.getByRole('button',{name:'Produtividade',exact:true})
+ if(kind==='denied'){
+  assert.equal(await menu.count(),0);await p.goto(here+'/#/produtividade');await p.getByRole('button',{name:'Menu do usuário',exact:true}).waitFor();await p.waitForURL(u=>!u.hash.startsWith('#/produtividade'));assert.equal(await p.getByRole('heading',{name:'Produtividade',exact:true}).count(),0);assert.equal(ops.filter(x=>x!=='capability').length,0)
+ }else {
+  await menu.click();await p.getByRole('heading',{name:'Produtividade',exact:true}).waitFor()
+  if(kind==='cabinet'){
+   await p.getByRole('button',{name:'Planilha',exact:true}).click();await p.getByRole('button',{name:'Novo lançamento',exact:true}).click()
+   await p.getByLabel('Atividade',{exact:true}).fill('Atividade fictícia QA');await p.getByRole('button',{name:'Salvar lançamento',exact:true}).click();await p.getByText('Lançamento salvo.',{exact:true}).waitFor()
+   await p.getByRole('button',{name:'Relatórios',exact:true}).click();await p.getByRole('button',{name:'Fechar competência',exact:true}).click();await p.getByRole('button',{name:'Confirmar',exact:true}).click()
+   await p.getByText('Competência fechada',{exact:true}).waitFor();await p.getByRole('button',{name:'Planilha',exact:true}).click();assert.equal(await p.getByRole('button',{name:'Novo lançamento'}).count(),0)
+  }else{
+   await p.getByText('3 lançamentos: 2 judiciais e 1 extrajudiciais.',{exact:true}).waitFor()
+   assert.equal(await p.getByRole('button',{name:'Planilha',exact:true}).count(),0)
+   assert.ok(ops.includes('institution'));assert.ok(!ops.includes('list'))
+  }
+ }
+})

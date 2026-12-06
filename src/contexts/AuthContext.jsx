@@ -4,7 +4,7 @@ import { setDemoMode, initializePreview, configureCloud } from '../services/loca
 import { isCloud, isPreview, createPreviewData } from '../data/preview'
 import { CloudClient } from '../services/cloud/client.js'
 function tabStorage(){try{return globalThis.sessionStorage}catch{return null}}
-const cloud = isCloud ? new CloudClient({url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,storage:tabStorage()}) : null
+const cloud = isCloud ? new CloudClient({url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,storage:tabStorage(),productivityEnabled:import.meta.env.VITE_PRODUCTIVITY_ENABLED==='approved'}) : null
 let restoring=null
 function restoreOnce(){if(!restoring)restoring=cloud.restoreSession().finally(()=>{restoring=null});return restoring}
 if (cloud) configureCloud(cloud)
@@ -41,5 +41,5 @@ export function AuthProvider({ children }) {
     if (cloud) cloud.signOut().catch(()=>{})
     setCurrentUser(null)
   }
-  return <AuthContext.Provider value={{ currentUser, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false, enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body), searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ currentUser, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false, enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body),productivityRequest:cloud?((body)=>cloud.productivity(body)):undefined, searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
 }

@@ -23,7 +23,7 @@ import { ProcessosPage } from '../../pages/ProcessosPage'
 
 export function AppShell() {
  const { currentUser } = useAuth()
- return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={JSON.stringify(currentUser?.levels||{})} /></AppearanceProvider>
+ return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={JSON.stringify(currentUser?.levels||{})+':'+(currentUser?.productivity?.scopeVersion||'')} /></AppearanceProvider>
 }
 function Workspace() {
   const { currentUser } = useAuth()
@@ -33,7 +33,8 @@ function Workspace() {
   const deferredSearch = useDeferredValue(searchTerm)
   const isAdmin = currentUser?.isAdmin
   const isCeo=currentUser?.profileMode==='ceo'
-  const items = isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...navigationItems.filter(item => item.path !== '/')] : navigationItems
+  const baseItems = isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...navigationItems.filter(item => item.path !== '/')] : navigationItems
+  const items=currentUser?.productivity?[...baseItems,{path:'/produtividade',label:'Produtividade',description:'Lançamentos e relatórios do gabinete'}]:baseItems
   const isReadOnlyJurisprudenciaRoute = location.pathname === '/jurisprudencia' || /^\/jurisprudencia\/(precedentes|pareceres|teses|referencias)\//.test(location.pathname)
   const isAutosRoute=/^\/processos\/[^/]+\/autos$/.test(location.pathname)&&canOpenRoute(currentUser,location.pathname)&&!isCeo
   const shouldShowTopbar = location.pathname === '/perfil'
@@ -65,6 +66,7 @@ function Workspace() {
       return <ProcessoDetailPage />
     }
 
+    if (location.pathname === '/produtividade') return <Outlet />
     if (location.pathname === '/minutas') return <MinutasPage />
 
     if (location.pathname === '/minutas/lote') {
