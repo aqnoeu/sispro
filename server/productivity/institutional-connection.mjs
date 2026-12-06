@@ -1,6 +1,6 @@
-// Same web OAuth callback as the existing Drive; never uses the PGM-test connection.
+// Same Drive setup and ledger engine for both native and explicitly bound existing connections.
 import {createHash,randomBytes} from 'node:crypto'
-import {fault,googleId} from './drive-store.mjs'
+import {fault,googleId,uuid} from './drive-store.mjs'
 const google='https://www.googleapis.com', tokenUrl='https://oauth2.googleapis.com/token'
 const driveScope='https://www.googleapis.com/auth/drive.file'
 const fMime='application/vnd.google-apps.folder'
@@ -9,7 +9,7 @@ const accountDigest=x=>createHash('sha256').update(x).digest('hex')
 const okString=(x,n)=>typeof x==='string'&&x.length>0&&x.length<=n
 const json=async r=>{if(!r.ok)throw fault(503,'O Google Drive não confirmou a conexão.');return r.json()}
 const exact=(o,keys)=>Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k))
-export function createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate,broker}){
+export function createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate,broker,legacy}){
  const appId=env.SISPRO_DRIVE_OAUTH_CLIENT_ID,appSecret=env.SISPRO_DRIVE_OAUTH_CLIENT_SECRET
  const configured=/^[\w-]+\.apps\.googleusercontent\.com$/.test(appId||'')&&okString(appSecret,512)
  const redirect=origin+'/drive-callback.html'
@@ -36,6 +36,7 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
  const status=(v,available=Boolean(broker)||configured)=>({configured:available,connected:v.ready===true&&okString(v.refreshToken,4096),recoverable:v.ready!==true&&okString(v.refreshToken,4096),
   account:v.ready===true?(v.accountDisplayName||'Conta Google institucional'):'',busy:false})
  const getCredentials=async()=>{
+  if(legacy)return prepareLegacy()
   const {value:v={}}=await read(context.institutionId)??{}
   if(!status(v).connected||!googleId(v.folderId)||!googleId(v.registryGenesisId)||!/^[0-9a-f]{64}$/.test(v.integrityKey||''))return null
   return v
@@ -60,13 +61,67 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
   await checkContext()
   const ready={...value,ready:true,established:true}
   await write(context.institutionId,rev,ready)
-  return status(ready)
+  return ready
+ }
+ async function boundSource(){
+  const data=await legacy()
+  const v=data?.value
+  if(!uuid(data?.ownerId)||!Number.isSafeInteger(data?.revision)||data.revision<1||
+    !/^[\w-]+\.apps\.googleusercontent\.com$/.test(v?.client_id||'')||
+    !okString(v.client_secret,512)||!okString(v.refresh_token,4096))return null
+  return {v,sourceRevision:data.ownerId+':'+data.revision}
+ }
+ async function prepareLegacy(forceCheck=false){
+  const source=await boundSource()
+  if(!source)return null
+  const {value:current={},revision:rev=null}=await read(context.institutionId)??{}
+  const valid=current.ready===true&&googleId(current.folderId)&&googleId(current.registryGenesisId)&&
+   /^[0-9a-f]{64}$/.test(current.integrityKey||'')&&/^[0-9a-f]{64}$/.test(current.accountTag||'')
+  if(valid&&!forceCheck&&current.sourceRevision===source.sourceRevision)return current
+  if(current.ready===true&&!valid)throw fault(503)
+  await checkContext()
+  const access=await legacyAccess(source)
+  const about=await json(await request('/drive/v3/about',access,{fields:'user(permissionId,emailAddress)'}))
+  if(!okString(about.user?.permissionId,256))throw fault(503)
+  const accountTag=accountDigest(context.institutionId+':'+about.user.permissionId)
+  if(current.accountTag&&current.accountTag!==accountTag)throw fault(409,'Reconecte a mesma conta Google institucional para preservar os livros existentes.')
+  if(valid&&current.sourceRevision===source.sourceRevision){await verifyFolder(current,access,false);await checkContext();return current}
+  let {folderId,registryGenesisId}=current
+  if(!folderId&&!registryGenesisId){
+   const result=await json(await request('/drive/v3/files/generateIds',access,{count:'2',space:'drive',type:'files'}))
+   if(result.ids?.length!==2||result.ids.some(id=>!googleId(id))||result.ids[0]===result.ids[1])throw fault(503)
+   ;[folderId,registryGenesisId]=result.ids
+  }
+  if(!googleId(folderId)||!googleId(registryGenesisId))throw fault(503)
+  const next={folderId,registryGenesisId,accountTag,sourceRevision:source.sourceRevision,integrityKey:current.integrityKey??random(),
+   established:current.established===true,ready:false}
+  if(!/^[0-9a-f]{64}$/.test(next.integrityKey))throw fault(503)
+  await checkContext()
+  const nextRev=await write(context.institutionId,rev,next)
+  const ready=await finish(next,nextRev,access)
+  if((await boundSource())?.sourceRevision!==source.sourceRevision)throw fault(409,'A conexão institucional mudou. Tente novamente.')
+  return ready
+ }
+ async function legacyAccess({v}){
+  const r=await fetcher(tokenUrl,{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(9000),
+   headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:v.client_id,
+    client_secret:v.client_secret,refresh_token:v.refresh_token,grant_type:'refresh_token'})})
+  const p=await json(r)
+  if(!okString(p?.access_token,4096)||p.token_type?.toLowerCase()!=='bearer'||
+     (p.scope&&!String(p.scope).split(' ').includes(driveScope)))throw fault(503)
+  return p.access_token
  }
  async function command(body){
   if(!context.driveAdmin)throw fault(403,'Somente o Procurador-Geral pode gerenciar essa conexão.')
   const {action}=body
   if(!['drive-status','drive-start','drive-complete','drive-check','drive-disconnect'].includes(action)||
      !exact(body,action==='drive-complete'?['action','code','state']:['action']))throw fault(400)
+  if(legacy){
+   const source=await boundSource()
+   if(action==='drive-status')return {configured:Boolean(source),connected:Boolean(source),recoverable:false,account:'',busy:false}
+   if(action==='drive-check'&&await prepareLegacy(true))return {configured:true,connected:true,recoverable:false,account:'',busy:false}
+   throw fault(409,'Gerencie a autorização em Google Drive, na conexão existente da procuradoria.')
+  }
   const current=await read(context.institutionId), rev=current?.revision??null, v=current?.value??{}
   if(action==='drive-status')return status(v,broker?Boolean(await broker.clientId().catch(()=>null)):configured)
   if(action==='drive-start'){
@@ -103,13 +158,13 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
     integrityKey:clean.integrityKey??random(),refreshToken:t.refresh_token,ready:false}
    await checkContext()
    const nextRev=await write(context.institutionId,used,next)
-   return finish(next,nextRev,t.access_token)
+   return status(await finish(next,nextRev,t.access_token))
   }
   if(action==='drive-check'){
    if(!okString(v.refreshToken,4096))throw fault(409,'Nenhuma conta institucional vinculada.')
    const t=await exchange({grant_type:'refresh_token',refresh_token:v.refreshToken})
    if(v.ready===true){await verifyFolder(v,t.access_token,false);await checkContext();return status(v)}
-   return finish(v,rev,t.access_token)
+   return status(await finish(v,rev,t.access_token))
   }
   if(action==='drive-disconnect'){
    await checkContext()
@@ -118,5 +173,19 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
    return status({})
   }
  }
- return {command,getCredentials,accessToken:async v=>(await exchange({grant_type:'refresh_token',refresh_token:v.refreshToken})).access_token}
+ return {command,getCredentials,
+  async unchanged(credentials,fresh){
+   if(!fresh?.ready)return false
+   if(!legacy)return fresh.refreshToken===credentials.refreshToken
+   return fresh.folderId===credentials.folderId&&fresh.integrityKey===credentials.integrityKey&&
+    fresh.sourceRevision===credentials.sourceRevision&&(await boundSource())?.sourceRevision===credentials.sourceRevision
+  },
+  accessToken:async v=>{
+   if(!legacy)return (await exchange({grant_type:'refresh_token',refresh_token:v.refreshToken})).access_token
+   const source=await boundSource()
+   if(!source||source.sourceRevision!==v.sourceRevision)throw fault(409,'A conexão institucional mudou. Tente novamente.')
+   const access=await legacyAccess(source)
+   await verifyFolder(v,access,false)
+   return access
+  }}
 }

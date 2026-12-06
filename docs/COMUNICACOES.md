@@ -60,10 +60,16 @@ membros ativos do gabinete dele podem agir na fila da mesma instituição. Gabin
 recebem esse acesso pelo título de assessor. A devolução preserva o distribuidor
 original; a caixa pessoal continua restrita ao destinatário.
 
-O menu administrativo do CEO não acessa dados de Comunicações. Ao trocar
-para a **Procuradoria de Teste**, o acesso usa uma área própria por CEO, com
-destinatário sintético. A Triagem da instituição de teste também
-usa somente cadastro fictício. É possível cadastrar, encaminhar e receber registros
-fictícios no workspace de teste ativo; o prazo só é criado para processo
-existente ali. Nada é lido do cadastro de procuradores reais e nenhuma fonte
-judicial externa é consultada.
+O menu administrativo do CEO não acessa Comunicações. A troca para a
+**Procuradoria de Teste** exige uma associação ativa do titular na instituição
+designada e workspace operacional ativo. Aplica exatamente o cargo e o gabinete
+cadastrados, sem atribuir permissões de distribuição automaticamente. A Triagem
+usa o mesmo cadastro profissional vinculado à associação institucional, sem
+cadastro fictício nem acesso ao cadastro de outra instituição.
+
+A migração aditiva `docs/sql/comunicacoes-paridade.sql`, após
+`comunicacoes-acesso.sql`, preserva as comunicações e prazos anteriores sem
+regravação. Se houver comunicações no piloto legado, o titular pode consultá-las
+em **Comunicações arquivadas** e abrir o prazo original quando disponível;
+esses registros não se tornam atribuições novas. O fluxo atual usa os mesmos
+critérios institucionais e de autoria, sem consulta judicial externa.

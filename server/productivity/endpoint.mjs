@@ -52,22 +52,22 @@ export function createEndpoint({env=process.env,fetcher=globalThis.fetch,useBrok
       req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site']))throw fault(403)
    if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))throw fault(415)
    const token=officerToken(req.headers.authorization);if(!token)throw fault(401)
-   const command=reqBody(req)
+   const {mode='standard',...command}=reqBody(req)
+   if(mode!=='standard'&&mode!=='pgm')throw fault(400)
    const {url,key}=supabaseSettings(env)
-   const rpc=async(name,max)=>{
+   const rpc=async(name,max,body={})=>{
     const r=await fetcher(url+'/rest/v1/rpc/'+name,{method:'POST',redirect:'error',cache:'no-store',
-     signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+token,apikey:key,'Content-Type':'application/json'},body:'{}'})
+     signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+token,apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body)})
     if(!r.ok)throw fault(r.status===401||r.status===403?r.status:r.status===429?429:503)
     return boundedJson(r,max)
    }
-   const resolve=async()=>{const ctx=await rpc('sispro_productivity_context',12000);if(!contextOk(ctx))throw fault(403);return ctx}
+   const resolve=async()=>{const ctx=await (mode==='pgm'?rpc('sispro_productivity_context_for_mode',12000,{target_mode:mode}):rpc('sispro_productivity_context',12000));if(!contextOk(ctx)||(mode==='pgm'&&!ctx.testInstitution))throw fault(403);return ctx}
    const context=await resolve()
    if(command.action==='capability'){
     if(Object.keys(command).length!==1)throw fault(400)
     return same(res,200,{available:true,canAccessCabinet:context.cabinetId!==null,
      institutionReports:context.institutionReports,testInstitution:context.testInstitution,level:context.level,scopeVersion:context.scopeVersion})
    }
-   if(context.testInstitution)throw fault(403,'Esta procuradoria usa a Produtividade isolada no navegador.')
    if(command.action==='institution'&&!context.institutionReports)throw fault(403)
    if(command.action==='suggest'&&context.level<2)throw fault(403)
    if(typeof command.action==='string'&&!command.action.startsWith('drive-')&&command.action!=='institution'&&context.cabinetId===null)throw fault(403)
@@ -82,13 +82,19 @@ export function createEndpoint({env=process.env,fetcher=globalThis.fetch,useBrok
    const read=id=>vault('sispro_institution_drive_read',{target_institution:id})
    const write=(id,rev,value)=>vault('sispro_institution_drive_write',{target_institution:id,expected_revision:rev,new_value:value})
    let broker
+   const legacy=context.testInstitution?()=>vault('sispro_productivity_legacy_drive',{target_institution:context.institutionId}):undefined
    if(useBroker){
     const config=await vault('sispro_drive_broker_config',{})
     if(config?.enabled!==true)throw fault(403)
-    broker=createBrokerClient({fetcher,read:async()=>config})
+    if(!legacy)broker=createBrokerClient({fetcher,read:async()=>config})
    }
-   const connection=createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate:resolve,broker})
+   const connection=createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate:resolve,broker,legacy})
    if(typeof command.action==='string'&&command.action.startsWith('drive-'))return same(res,200,await connection.command(command))
+   if(!['list','suggest','institution','save','import','close','remove','capture'].includes(command.action)||
+      !/^\d{4}-(0[1-9]|1[0-2])$/.test(command.month||''))throw fault(400)
+   if(command.scopeVersion!==context.scopeVersion)throw fault(409,'Sua lotação ou permissão mudou. Reabra a planilha.')
+   if(!['list','suggest','institution'].includes(command.action)&&(context.level<2||
+      ['close','remove'].includes(command.action)&&context.level<3))throw fault(403)
    const credentials=await connection.getCredentials()
    if(!credentials)throw fault(403,'A procuradoria ainda não vinculou o próprio Drive.')
    const active=[...new Set([...(context.cabinetId?[context.cabinetId]:[]),...(context.institutionReports?context.activeCabinets:[])])]
@@ -96,12 +102,12 @@ export function createEndpoint({env=process.env,fetcher=globalThis.fetch,useBrok
    const beforeWrite=async()=>{
     const [latest,fresh]=await Promise.all([resolve(),read(context.institutionId)])
     if(latest.scopeVersion!==context.scopeVersion||latest.cabinetId!==context.cabinetId||latest.uid!==context.uid||
-       fresh?.value?.ready!==true||fresh.value.refreshToken!==credentials.refreshToken)throw fault(409,'A autorização mudou. Reabra a planilha.')
+       !await connection.unchanged(credentials,fresh?.value))throw fault(409,'A autorização mudou. Reabra a planilha.')
    }
    const store=createInstitutionRegistry({connection:credentials,institutionId:context.institutionId,fetcher,
     accessToken:()=>connection.accessToken(credentials),beforeWrite})
    const execute=createInstitutionProductivity({context,config,store,revalidate:resolve,
-    readWorkspace:()=>rpc('sispro_read_workspace',5*1024*1024)})
+    readWorkspace:()=>rpc(mode==='pgm'?'sispro_pgm_read_workspace':'sispro_read_workspace',5*1024*1024)})
    return same(res,200,await execute(command))
   }catch(error){
    const status=allowedStatuses.has(error?.status)?error.status:503

@@ -66,7 +66,7 @@ function AutosWorkspace({numero,embedded=false,width=0}){
  useEffect(()=>()=>pdfCache.clear(),[pdfCache])
  const input=useRef(null),demo=!!currentUser?.isDemo,bridge=globalThis.siproFiles
  const requestRef=useRef(driveRequest);useEffect(()=>{requestRef.current=driveRequest},[driveRequest])
- const web=!!currentUser?.isTestPgm
+ const web=Boolean(currentUser?.isCloud&&['standard','pgm'].includes(currentUser.profileMode))
  const webDrive=useMemo(()=>createWebDrive(body=>requestRef.current(body)),[])
  const drive=demo?null:web?webDrive:globalThis.siproDrive
  const [contentTerm,setContentTerm]=useState(''),[contentIds,setContentIds]=useState(null),[versionOf,setVersionOf]=useState('')

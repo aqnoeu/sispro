@@ -13,7 +13,8 @@ export function ProcessCreateDialog({values,onChange,busy,canSave,feedback,prior
  const [tab,setTab]=useState('general'),[reading,setReading]=useState(false),[notice,setNotice]=useState(''),[validation,setValidation]=useState('')
  const [documents,setDocuments]=useState([]),[position,setPosition]=useState(0),[savedId,setSavedId]=useState(''),[uploading,setUploading]=useState(false),[uploaded,setUploaded]=useState(0),[failed,setFailed]=useState([]),[progress,setProgress]=useState('')
  const completed=useRef(new Set()),driveRef=useRef(null)
- const canAttach=canAccess(currentUser,'autos',2)&&!currentUser?.isDemo&&(!!globalThis.siproFiles||!!currentUser?.isTestPgm)
+ const webDrive=currentUser?.isCloud&&['standard','pgm'].includes(currentUser.profileMode)
+ const canAttach=canAccess(currentUser,'autos',2)&&!currentUser?.isDemo&&(!!globalThis.siproFiles||webDrive)
  const locked=busy||reading||uploading
  useEffect(()=>{live.current=true;const el=dialog.current;el.showModal();return()=>{live.current=false;if(el.open)el.close()}},[])
  const change=(key,value)=>onChange(old=>({...old,[key]:value}))
@@ -38,7 +39,7 @@ export function ProcessCreateDialog({values,onChange,busy,canSave,feedback,prior
   const errors=[],saved=[]
   try{
    if(!canAttach)throw Error('Armazenamento de autos indisponível neste perfil.')
-   const bridge=globalThis.siproFiles,web=!!currentUser?.isTestPgm
+   const bridge=globalThis.siproFiles,web=Boolean(webDrive)
    if(web&&!driveRef.current)driveRef.current=createWebDrive(driveRequest)
    const drive=driveRef.current
    if(web&&!(await drive.status()).connected)throw Error('Conecte o Google Drive nas configurações para anexar os documentos.')

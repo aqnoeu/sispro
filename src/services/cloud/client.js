@@ -1,5 +1,3 @@
-import { createTestProductivity } from '../../utils/productivity-test.mjs'
-
 // Supabase Auth and Data API. Per-tab access-token restoration, never passwords or refresh tokens.
 const unauthorized=message=>Object.assign(new Error(message),{status:403})
 export class CloudClient {
@@ -15,13 +13,28 @@ export class CloudClient {
   clearSavedSession(){try{this.storage?.removeItem(this.storageKey)}catch{/* storage blocked */}}
   saveSession(){const s=this.session;if(!s)return;try{this.storage?.setItem(this.storageKey,JSON.stringify({token:s.token,uid:s.uid,expires:s.expires,mode:s.mode}))}catch{/* storage blocked; session remains in memory */}}
   async restoreSession(){
-    if(this.session)return this.session.mode==='pgm'?this.pgmUser(this.session.user,this.session.testProductivity):this.session.user
+    if(this.session)return this.session.mode==='pgm'?this.pgmUser(this.session):this.session.user
     let saved;try{saved=JSON.parse(this.storage?.getItem(this.storageKey)||'null')}catch{this.clearSavedSession();return null}
     if(!saved)return null
     if(typeof saved.token!=='string'||!saved.token||typeof saved.uid!=='string'||!Number.isFinite(saved.expires)||saved.expires<=Date.now()){this.clearSavedSession();return null}
     try{const authUser=await this.request('/auth/v1/user',{token:saved.token});if(authUser?.id!==saved.uid||authUser.is_anonymous)throw unauthorized('Sessão não autorizada.');const user=await this.authorizeSession({token:saved.token,uid:authUser.id,expires:saved.expires},authUser);if(saved.mode==='pgm'&&user.canTestPgm)return await this.switchProfile('pgm');return user}catch(e){this.session=null;if(e.status===401||e.status===403){this.clearSavedSession();return null}throw e}
   }
-  pgmUser(user,testProductivity){return {...user,productivityMenu:this.productivityEnabled,productivity:testProductivity?.capability??null,role:'Procurador',isAdmin:false,workspace:'Procuradoria de teste · Procurador',sectorId:'pgm-test',sectorName:'Procuradoria de teste',sectorSigla:'PGM',profileMode:'pgm',accessLevel:3,isTestPgm:true}}
+  pgmUser(session){
+    const {user,institutional,pgmProductivity}=session
+    const {institutionName,institutionId,roleName,cabinetId,acronym,levels}=institutional
+    return {...user,productivityMenu:this.productivityEnabled,productivity:pgmProductivity??null,
+      role:roleName,isAdmin:false,workspace:institutionName+' · '+roleName,
+      sectorId:cabinetId??institutionId,sectorName:institutionName,sectorSigla:acronym,
+      profileMode:'pgm',levels,isTestPgm:true}
+  }
+  async operationalContext(session){
+    const c=await this.request('/rest/v1/rpc/sispro_institutional_context',{
+      token:session.token,method:'POST',body:{target_mode:'pgm'}})
+    if(!c||typeof c.institutionId!=='string'||!c.institutionId||typeof c.institutionName!=='string'||
+      typeof c.roleName!=='string'||typeof c.acronym!=='string'||!c.levels||typeof c.levels!=='object'||
+      Array.isArray(c.levels))throw unauthorized('Vínculo institucional não autorizado.')
+    return c
+  }
   get configured() { return /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(this.url) && /^sb_publishable_[A-Za-z0-9_-]+$/.test(this.key) }
   async request(path, { token, method = 'GET', body, prefer, timeout = 20000 } = {}) {
     if (!this.configured) throw new Error('Servidor ainda não configurado.')
@@ -63,8 +76,7 @@ export class CloudClient {
         if(productivity)user.productivity=productivity
       }
       if(s.expires<=Date.now())throw unauthorized('Sessão expirada.')
-      this.session={...s,user,mode:user.profileMode,
-        testProductivity:user.productivity?.testInstitution===true?createTestProductivity(user.productivity):null}
+      this.session={...s,user,mode:user.profileMode}
       this.saveSession()
       return user
   }
@@ -92,79 +104,62 @@ export class CloudClient {
     }
     return response.json()
   }
-  async readProductivityCapability(token,onDenied){
+  async readProductivityCapability(token,onDenied,mode='standard'){
     if(!this.productivityEnabled)return null
     try{
-      const cap=await this.requestProductivity(token,{action:'capability'})
+      const cap=await this.requestProductivity(token,{action:'capability',...(mode==='pgm'?{mode}:{} )})
       if(cap?.available===true&&typeof cap.scopeVersion==='string'&&cap.scopeVersion.length<=260&&
          typeof cap.canAccessCabinet==='boolean'&&typeof cap.institutionReports==='boolean')return cap
     }catch(error){if(error.status===403||error.status===401)onDenied?.()}
     return null
   }
-  async productivity({action,month,...payload}={}){
-    const s=this.requireSession(), cap=s.user.productivity
-    const testMode=(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm)||(s.mode==='standard'&&cap?.testInstitution===true)
-    if(this.productivityEnabled&&testMode&&s.testProductivity){
-      const result=await s.testProductivity.execute({action,month,...payload})
-      this.assertSession(s)
-      return result
-    }
-    if(testMode)throw unauthorized('Produtividade de teste indisponível.')
+  async productivity({action,month,mode:ignoredMode,...payload}={}){
+    const s=this.requireSession()
+    const pgm=s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm&&s.institutional
+    const cap=pgm?s.pgmProductivity:s.user.productivity
+    if(!this.productivityEnabled||(!pgm&&s.mode!=='standard'))throw unauthorized('Produtividade indisponível.')
     if(['drive-status','drive-start','drive-complete','drive-check','drive-disconnect'].includes(action)){
-      if(!this.productivityEnabled||s.mode!=='standard')throw unauthorized('Drive institucional indisponível.')
+      if(pgm){
+        if(!['PGM','Procurador-Geral'].includes(s.institutional.roleName))throw unauthorized('A coordenação da procuradoria gerencia o Drive.')
+        const r=await this.driveRequest({...payload,action:action.slice(6)})
+        if(action!=='drive-check')return r
+        return this.driveRequest({action:'status'})
+      }
       const r=await this.requestProductivity(s.token,{action,...payload})
       this.assertSession(s)
       return r
     }
-    if(!this.productivityEnabled||s.mode!=='standard'||!cap||
-       !['list','save','remove','import','close','suggest','capture','institution'].includes(action)||
+    if(!cap||!['list','save','remove','import','close','suggest','capture','institution'].includes(action)||
        (action==='institution'?!cap.institutionReports:!cap.canAccessCabinet))throw unauthorized('Produtividade indisponível.')
-    const result=await this.requestProductivity(s.token,{action,month,...payload,scopeVersion:cap.scopeVersion})
+    const result=await this.requestProductivity(s.token,{action,month,...payload,scopeVersion:cap.scopeVersion,...(pgm?{mode:'pgm'}:{})})
     this.assertSession(s)
-    if(s.user.productivity?.scopeVersion!==cap.scopeVersion)throw unauthorized('Lotação alterada.')
+    if((pgm?s.pgmProductivity:s.user.productivity)?.scopeVersion!==cap.scopeVersion)throw unauthorized('Lotação alterada.')
     return result
   }
   async signOut() { const s=this.session; this.session=null; this.clearSavedSession(); if (s) await this.request('/auth/v1/logout?scope=local',{token:s.token,method:'POST'}) }
   async switchProfile(mode) {
     const s=this.requireSession()
     if (!['ceo','pgm'].includes(mode)||s.user.profileMode!=='ceo'||!s.user.canTestPgm) throw new Error('Subperfil não autorizado.')
-    if (mode==='pgm') {
-      const rows=await this.request('/rest/v1/sispro_test_pgm_workspaces?select=user_id,active&user_id=eq.'+encodeURIComponent(s.uid),{token:s.token})
-      this.assertSession(s)
-      if (!rows?.some(g=>g.user_id===s.uid&&g.active===true)) throw unauthorized('Subperfil PGM revogado.')
-    }
+    const institutional=mode==='pgm'?await this.operationalContext(s):null
+    const pgmProductivity=mode==='pgm'?await this.readProductivityCapability(s.token,null,'pgm'):null
     this.assertSession(s)
-    this.session={...s,mode,testProductivity:mode==='pgm'&&this.productivityEnabled?createTestProductivity():null}
+    this.session={...s,mode,institutional,pgmProductivity}
     this.saveSession()
-    return mode==='ceo'?s.user:this.pgmUser(s.user,this.session.testProductivity)
+    return mode==='ceo'?s.user:this.pgmUser(this.session)
   }
-  workspaceTable(s) { return s.mode==='pgm'?'sispro_test_pgm_workspaces':'sispro_workspaces' }
   async read() {
     const s=this.requireSession()
-    if(s.mode!=='pgm'){
-      const result=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
-      this.assertSession(s)
-      return {data:result.data,original:JSON.parse(JSON.stringify(result.data)),revision:result.revision,levels:result.levels,session:s}
-    }
-    const rows=await this.request('/rest/v1/'+this.workspaceTable(s)+'?select=data,revision&user_id=eq.'+encodeURIComponent(s.uid),{token:s.token})
+    const rpc=s.mode==='pgm'?'sispro_pgm_read_workspace':'sispro_read_workspace'
+    const result=await this.request('/rest/v1/rpc/'+rpc,{token:s.token,method:'POST',body:{}})
     this.assertSession(s)
-    if (s.mode==='pgm'&&!rows?.length) throw new Error('Subperfil PGM revogado.')
-    return { data:rows[0]?.data ?? {}, revision:rows[0]?.revision ?? null, session:s }
+    return {data:result.data,original:JSON.parse(JSON.stringify(result.data)),revision:result.revision,levels:result.levels,session:s}
   }
   async write(state, data) {
     const s=state.session; this.assertSession(s)
-    if(s.mode!=='pgm'){
-      const changes=Object.fromEntries(Object.entries(data).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(state.original?.[k])))
-      if(Object.keys(changes).length)await this.request('/rest/v1/rpc/sispro_write_workspace',{token:s.token,method:'POST',body:{expected_revision:state.revision,changes}})
-      this.assertSession(s);return
-    }
-    const initial=state.revision===null
-    if (s.mode==='pgm'&&initial) throw new Error('Subperfil PGM não autorizado.')
-    const body=initial?{user_id:s.uid,data,revision:1}:{data,revision:state.revision+1}
-    const path='/rest/v1/'+this.workspaceTable(s)+(initial?'':'?user_id=eq.'+encodeURIComponent(s.uid)+'&revision=eq.'+state.revision)
-    const rows=await this.request(path,{token:s.token,method:initial?'POST':'PATCH',body,prefer:'return=representation'})
+    const changes=Object.fromEntries(Object.entries(data).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(state.original?.[key])))
+    const rpc=s.mode==='pgm'?'sispro_pgm_write_workspace':'sispro_write_workspace'
+    if(Object.keys(changes).length)await this.request('/rest/v1/rpc/'+rpc,{token:s.token,method:'POST',body:{expected_revision:state.revision,changes}})
     this.assertSession(s)
-    if (!Array.isArray(rows)||rows.length!==1) throw new Error('Conflito de gravação ou acesso negado. Recarregue e tente novamente.')
   }
   async judicialGrants(member,action,entry={}) {
     const s=this.requireSession()
@@ -175,7 +170,7 @@ export class CloudClient {
   async communication(operation,entry={}) {
     const s=this.requireSession()
     if((s.mode!=='standard'&&!(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm))||!['access','list','assign','receive','return','register','triage','triage-roster'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
-    const result=await this.request('/rest/v1/rpc/sispro_communication_v2',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
+    const result=await this.request('/rest/v1/rpc/sispro_communication_v3',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
     this.assertSession(s);return result
   }
   async professionalProfile(action,entry={}) {
@@ -204,8 +199,12 @@ export class CloudClient {
   }
   async driveRequest(body) {
     const s=this.requireSession()
-    if(s.mode!=='pgm'||!s.user.canTestPgm)throw new Error('Acesso restrito ao PGM de teste.')
-    const r=await this.request('/functions/v1/sispro-drive-test',{token:s.token,method:'POST',body,timeout:120000})
+    const files=['files-list','files-search','files-upload','files-read','files-upload-start','files-upload-chunk','files-upload-status','files-read-block']
+    const pgm=s.mode==='pgm'&&s.user.canTestPgm&&s.institutional
+    const standard=s.mode==='standard'&&files.includes(body?.action)
+    if(!pgm&&!standard)throw unauthorized('Acesso institucional ao Drive não autorizado.')
+    const functionName=pgm?'sispro-drive-test':'sispro-drive-documentos'
+    const r=await this.request('/functions/v1/'+functionName,{token:s.token,method:'POST',body,timeout:120000})
     this.assertSession(s)
     return r
   }
@@ -226,10 +225,12 @@ export class CloudClient {
     const p=profiles?.[0]
     if(!p?.active||(s.user.profileMode==='ceo'&&(p.role!=='admin'||p.platform_role!=='ceo'))) {const e=new Error('Sessão revogada.');e.status=403;throw e}
     if(s.mode==='pgm'){
-      const rows=await this.request('/rest/v1/sispro_test_pgm_workspaces?select=user_id,active&user_id=eq.'+encodeURIComponent(s.uid),{token:s.token})
+      const institutional=await this.operationalContext(s)
+      const pgmProductivity=await this.readProductivityCapability(s.token,null,'pgm')
       this.assertSession(s)
-      if(!rows?.some(r=>r.active&&r.user_id===s.uid)){const e=new Error('Subperfil revogado.');e.status=403;throw e}
-      return null
+      if(JSON.stringify(institutional)===JSON.stringify(s.institutional)&&JSON.stringify(pgmProductivity)===JSON.stringify(s.pgmProductivity))return null
+      s.institutional=institutional;s.pgmProductivity=pgmProductivity
+      return this.pgmUser(s)
     }
     if(s.mode==='ceo')return null
     const result=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
@@ -240,9 +241,6 @@ export class CloudClient {
     this.assertSession(s)
     const productivityMenu=Boolean(this.productivityEnabled&&!productivityDenied&&(productivity||s.user.productivityMenu))
     if(JSON.stringify(levels)===JSON.stringify(s.user.levels)&&JSON.stringify(productivity)===JSON.stringify(s.user.productivity??null)&&productivityMenu===Boolean(s.user.productivityMenu))return null
-    if(productivity?.testInstitution!==true)s.testProductivity=null
-    else if(!s.testProductivity||productivity.scopeVersion!==s.user.productivity?.scopeVersion)
-      s.testProductivity=createTestProductivity(productivity)
     s.user={...s.user,levels,productivity,productivityMenu}
     return s.user
   }

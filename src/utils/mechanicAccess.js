@@ -1,8 +1,6 @@
 export function accessLevel(user,mechanic) {
   if(!user)return 0
   if(!user.isCloud||user.profileMode==='ceo')return 3
-  // Legacy pgm session key identifies the isolated test workspace, not an administrative role.
-  if(user.profileMode==='pgm')return ['processos','prazos','agenda','jurisprudencia','autos'].includes(mechanic)?3:0
   const n=user.levels?.[mechanic]
   return Number.isInteger(n)&&n>=0&&n<=3?n:0
 }
