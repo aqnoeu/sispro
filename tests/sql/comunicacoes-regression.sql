@@ -30,7 +30,7 @@ declare
  c1 text:='30000000-0000-4000-8000-000000000001'; c2 text:='30000000-0000-4000-8000-000000000002'; p text; j jsonb;
 begin
  perform set_config('request.jwt.claim.sub',u1,true);
- if public.sispro_communication('access','{}') is distinct from '{"roles":["distributor"]}'::jsonb then raise exception 'acesso expõe mais do que papel'; end if;
+ if public.sispro_communication('access','{}') is distinct from '{"roles":["distributor"],"distributorOnly":false}'::jsonb then raise exception 'acesso expõe mais do que papel'; end if;
  j:=public.sispro_communication('triage',jsonb_build_object('id',c1,'revision',0));
  if j->>'institutionId'<>'10000000-0000-4000-8000-000000000001' or jsonb_array_length(j->'procuradores')<>1
   or j#>>'{procuradores,0,id}' is distinct from u2

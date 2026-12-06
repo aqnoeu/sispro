@@ -22,7 +22,7 @@ export function AuthProvider({ children, fixture }) {
     if(fixture||!isCloud||import.meta.env.VITE_COMMUNICATIONS_ENABLED!=='true'||currentUser?.profileMode!=='standard')return
     let active=true,running=false
     const refresh=async()=>{if(running)return;running=true
-      try{const result=await cloud.communication('access');if(active)setCommunicationAccess(result?.roles?.length?{user:currentUser,roles:result.roles}:null)}
+      try{const result=await cloud.communication('access');if(active)setCommunicationAccess(result?.roles?.length?{user:currentUser,distributorOnly:result.distributorOnly===true}:null)}
       catch{if(active)setCommunicationAccess(null)}
       finally{running=false}
     }
@@ -31,7 +31,7 @@ export function AuthProvider({ children, fixture }) {
   },[fixture,currentUser])
   const serverCommunication=useCallback((op,entry)=>cloud.communication(op,entry),[])
   const allowed=communicationAccess?.user===currentUser
-  const communicationsRole=allowed&&communicationAccess.roles.every(r=>r==='distributor')?'distributor':null
+  const communicationsRole=allowed&&communicationAccess.distributorOnly?'distributor':null
   const [authReady,setAuthReady]=useState(!cloud),[restoreError,setRestoreError]=useState(''),[restoreAttempt,setRestoreAttempt]=useState(0)
   useEffect(()=>{if(!cloud)return;let live=true;restoreOnce().then(user=>{if(live){setCurrentUser(user);setAuthReady(true);setRestoreError('')}}).catch(()=>{if(live)setRestoreError('Não foi possível verificar sua sessão. Confira a conexão e tente novamente.')});return()=>{live=false}},[restoreAttempt])
   function retryRestore(){setRestoreError('');setRestoreAttempt(n=>n+1)}

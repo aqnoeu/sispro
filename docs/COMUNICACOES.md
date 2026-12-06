@@ -44,3 +44,19 @@ de cada procurador. Empate, ausência de evidência suficiente ou leitura parcia
 não produzem indicação. A análise não seleciona o destinatário, não altera
 a fila e não encaminha nada. O fluxo manual continua disponível. OCR de
 páginas sem texto e teste com autos reais não fazem parte desta entrega.
+
+### Vincular os cargos PGM e Distribuidor
+
+Aplique a migração aditiva `docs/sql/comunicacoes-cargos.sql` depois de
+`docs/sql/comunicacoes.sql`. Ela começa sem vincular nenhum cargo nem usuário.
+Na instituição já habilitada, configure em
+`sispro_private.comms_distributor_roles` o UUID do cargo **PGM** com
+`restrict_navigation=false` e o UUID do cargo **Distribuidor** com
+`restrict_navigation=true`; habilite explicitamente cada vínculo com
+`active=true`. Os cargos e a associação ao usuário são administrados no
+cadastro institucional existente. O vínculo tem efeito somente para membro
+ativo no contexto autorizado; não cria conta, não altera cargo de procurador e
+não dá acesso ao CEO. O PGM conserva sua navegação e as permissões de procurador
+já concedidas, se houver. Novas/Devolvidas continuam limitadas ao distribuidor
+responsável por cada comunicação. Para reverter, desligue o vínculo; manter
+referências históricas de registros não preserva a permissão.

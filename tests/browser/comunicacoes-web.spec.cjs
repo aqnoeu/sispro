@@ -22,7 +22,7 @@ test.beforeAll(async()=>{
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4187,'127.0.0.1',resolve)})
 })
 test.afterAll(async()=>{if(server?.listening)await new Promise(resolve=>server.close(resolve))})
-test('Web opt-in usa login existente, abre fila e encaminha somente por RPC',async({page})=>{
+for(const distributorOnly of [true,false])test('Web opt-in: '+(distributorOnly?'Distribuidor tem somente Comunicações':'PGM preserva a navegação')+' e encaminha por RPC',async({page})=>{
  const upstream='https://ntvxipvivhhjaebnnvcq.supabase.co',uid='00000000-0000-4000-8000-000000000001'
  const rb={id:'30000000-0000-4000-8000-000000000001',institution:'10000000-0000-4000-8000-000000000001',process:'PROC1',due:'2026-12-15',subject:'Comunicação RPC fictícia',type:'Intimação',status:'new',revision:0,history:[]}
  const assignee='00000000-0000-4000-8000-000000000002'
@@ -37,11 +37,11 @@ test('Web opt-in usa login existente, abre fila e encaminha somente por RPC',asy
   if(req.method()==='OPTIONS')return out({})
   if(url.pathname==='/auth/v1/token')return out({access_token:'fictitious-token',expires_in:300,user:{id:uid,email:'qa@example.invalid'}})
   if(url.pathname==='/rest/v1/sispro_profiles')return out([{user_id:uid,display_name:'QA distribuidor',role:'user',active:true}])
-  if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{}})
+  if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3}})
   if(url.pathname!=='/rest/v1/rpc/sispro_communication')throw Error('Unexpected upstream RPC: '+url.pathname)
   expect(req.headers().authorization).toBe('Bearer fictitious-token')
   const body=req.postDataJSON()
-  if(body.operation==='access'){expect(body.entry).toEqual({});return out({roles:['distributor']})}
+  if(body.operation==='access'){expect(body.entry).toEqual({});return out({roles:['distributor'],distributorOnly})}
   if(body.operation==='list')return out({roles:['distributor'],rows:[...(assigned?[]:[rb]),...(manual?[manual]:[])],manualInstitutions:[{id:rb.institution,name:'Instituição fictícia'}],recipients:[{id:assignee,name:'Procurador fictício',institution:rb.institution}]})
   if(body.operation==='register'){
    expect(body.entry).toEqual(manualEntry)
@@ -57,7 +57,11 @@ test('Web opt-in usa login existente, abre fila e encaminha somente por RPC',asy
  await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid')
  await page.getByLabel('Senha',{exact:true}).fill('fictitious-password')
  await page.getByRole('button',{name:'Entrar',exact:true}).click()
+ const menu=page.getByRole('navigation',{name:'Menu principal'})
+ if(!distributorOnly)await menu.getByRole('button',{name:'Comunicações',exact:true}).click()
  await expect(page.getByRole('heading',{name:'Comunicações',exact:true})).toBeVisible()
+ if(distributorOnly)await expect(menu.getByRole('button',{name:'Processos',exact:true})).toHaveCount(0)
+ else await expect(menu.getByRole('button',{name:'Processos',exact:true})).toBeVisible()
  await expect(page.getByLabel('Perfil fictício')).toHaveCount(0)
  await page.getByRole('button',{name:'Encaminhar',exact:true}).click()
  await page.getByLabel('Procurador',{exact:true}).selectOption(assignee)
