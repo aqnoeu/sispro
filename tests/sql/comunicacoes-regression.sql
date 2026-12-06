@@ -60,6 +60,31 @@ begin
  if j#>>array['data','prazos',p,'vencimento'] is distinct from '15/12/2026' or j#>>'{data,prazos,original,vencimento}' is distinct from '14/12/2026' or
     (select count(*) from jsonb_object_keys(j#>'{data,prazos}'))<>2 or j->>'revision'<>'2' then raise exception 'data, unicidade ou atomicidade incorreta'; end if;
 end $$;
+do $$
+declare entry jsonb:='{"institution":"10000000-0000-4000-8000-000000000001","origin":"oficio","reference":"  OF  12/2026  ","process":"0000001-00.2026.8.08.0001","type":"Ofício","subject":"Resposta interna","due":"2026-12-23"}';
+ result jsonb; first_id text;
+begin
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+ begin perform public.sispro_communication('register',entry); raise exception 'procurador registrou'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',true);
+ begin perform public.sispro_communication('register',entry); raise exception 'operador de outra instituição registrou'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+ begin perform public.sispro_communication('register',entry-'due'); raise exception 'registro sem vencimento'; exception when invalid_parameter_value then null; end;
+ begin perform public.sispro_communication('register',entry||'{"origin":"pje"}'); raise exception 'origem judicial aceita'; exception when invalid_parameter_value then null; end;
+ begin perform public.sispro_communication('register',entry||'{"origin":"tribunal-simulado"}'); raise exception 'simulador aceito como manual'; exception when invalid_parameter_value then null; end;
+ result:=public.sispro_communication('register',entry);
+ first_id:=result->>'id';
+ if first_id is null or result->>'created'<>'true' then raise exception 'cadastro não efetuado'; end if;
+ result:=public.sispro_communication('register',entry||'{"reference":"of 12/2026"}');
+ if result->>'id' is distinct from first_id or result->>'created'<>'false' then raise exception 'cadastro não idempotente'; end if;
+ begin perform public.sispro_communication('register',entry||'{"due":"2026-12-24"}'); raise exception 'vencimento sobrescrito'; exception when unique_violation then null; end;
+ if (select count(*) from jsonb_array_elements(public.sispro_communication('list','{}')->'rows') e
+     where e->>'id'=first_id and e->>'due'='2026-12-23' and e->>'origin'='oficio' and e->>'reference'='of 12/2026')<>1
+ then raise exception 'cadastro ausente/duplicado na fila'; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
+ begin perform public.sispro_communication('register',entry); raise exception 'outro distribuidor recebeu ID da referência existente'; exception when unique_violation then null; end;
+ if jsonb_array_length(public.sispro_communication('list','{}')->'rows')<>0 then raise exception 'segunda fila mostrou registro'; end if;
+end $$;
 reset role;
 update sispro_private.comms_grants set active=false where uid='00000000-0000-4000-8000-000000000002';
 update sispro_private.comms_enabled set active=false where institution='10000000-0000-4000-8000-000000000001';

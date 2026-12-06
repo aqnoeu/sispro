@@ -10,7 +10,11 @@ create table sispro_private.comms_items(
  id uuid primary key default gen_random_uuid(), institution uuid not null references sispro_private.comms_enabled,
  distributor uuid not null, assignee uuid, process_number text not null check(length(process_number) between 1 and 80),
  kind text not null check(length(kind) between 1 and 100), subject text not null check(length(subject) between 1 and 300),
- due date, existing_deadline text, deadline_id text, status text not null default 'new' check(status in ('new','assigned','returned','received')),
+ due date, source text, reference text, existing_deadline text,
+ constraint comms_source_reference_unique unique(institution,source,reference),
+ check((source is null)=(reference is null)),
+ check(source is null or (source in ('oficio','comunicacao-interna','documento-recebido') and due is not null and length(reference) between 1 and 120)),
+ deadline_id text, status text not null default 'new' check(status in ('new','assigned','returned','received')),
  revision bigint not null default 0, history jsonb not null default '[]' check(jsonb_typeof(history)='array'),
  foreign key(institution,distributor) references sispro_private.comms_grants,
  foreign key(institution,assignee) references sispro_private.comms_grants,
@@ -27,6 +31,7 @@ create function sispro_private.sispro_communication(operation text, entry jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare uid_arg uuid:=auth.uid(); q sispro_private.comms_items; actor_role text; actor_display text; target_id uuid; target_display text;
  workspace jsonb; deadlines jsonb; existing jsonb; linked text; note text; hist jsonb; who jsonb;
+ manual_institution uuid; manual_source text; manual_reference text; manual_process text; manual_kind text; manual_subject text; manual_due date; created_id uuid;
 begin
  if not coalesce(sispro_private.session_valid(),false) or uid_arg is null or jsonb_typeof(entry) is distinct from 'object' then
   raise exception 'Comunicação indisponível' using errcode='42501';
@@ -48,7 +53,7 @@ begin
  if operation='list' then
   if entry <> '{}' then raise exception 'Parâmetros inválidos' using errcode='22023'; end if;
   with roles as (
-   select g.institution,g.role from sispro_private.comms_grants g
+   select g.institution,g.role,i.name as institution_name from sispro_private.comms_grants g
    join sispro_private.comms_enabled e on e.institution=g.institution and e.active
    join public.sispro_institutions i on i.id=g.institution and i.active
    join public.sispro_members m on m.institution_id=g.institution and m.user_id=g.uid and m.active
@@ -64,12 +69,50 @@ begin
   )
   select jsonb_build_object(
    'roles',coalesce((select jsonb_agg(role order by institution) from roles),'[]'::jsonb),
+   'manualInstitutions',coalesce((select jsonb_agg(jsonb_build_object('id',institution,'name',institution_name) order by institution_name) from roles where role='distributor'),'[]'::jsonb),
    'recipients',coalesce((select jsonb_agg(jsonb_build_object('id',uid,'name',display_name,'institution',institution) order by display_name) from recipients),'[]'::jsonb),
-   'rows',coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'institution',a.institution,'status',a.status,'process',a.process_number,'type',a.kind,'subject',a.subject,'due',a.due,'revision',a.revision,'history',a.history,'viewerRole',roles.role) order by a.due nulls last,a.id)
+   'rows',coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'institution',a.institution,'status',a.status,'process',a.process_number,'type',a.kind,'subject',a.subject,'due',a.due,'origin',a.source,'reference',a.reference,'revision',a.revision,'history',a.history,'viewerRole',roles.role) order by a.due nulls last,a.id)
     from sispro_private.comms_items a join roles on roles.institution=a.institution
     where (roles.role='distributor' and a.distributor=uid_arg and a.status in ('new','returned'))
        or (roles.role='procurador' and a.assignee=uid_arg and a.status='assigned')),'[]'::jsonb)) into who;
   return who;
+ end if;
+ if operation='register' then
+  if octet_length(entry::text)>4096 or exists(select 1 from jsonb_object_keys(entry) k where k not in ('institution','origin','reference','process','type','subject','due'))
+    or not (entry ?& array['institution','origin','reference','process','type','subject','due'])
+    or exists(select 1 from jsonb_each(entry) a where jsonb_typeof(a.value)<>'string')
+  then raise exception 'Dados de cadastro inválidos' using errcode='22023'; end if;
+  manual_institution:=(entry->>'institution')::uuid;
+  perform 1 from sispro_private.comms_grants g
+   join sispro_private.comms_enabled e on e.institution=g.institution and e.active
+   join public.sispro_institutions i on i.id=g.institution and i.active
+   join public.sispro_members m on m.institution_id=g.institution and m.user_id=g.uid and m.active
+   join public.sispro_roles r on r.id=m.role_id and r.active
+   where g.institution=manual_institution and g.uid=uid_arg and g.role='distributor' and g.active;
+  if not found then raise exception 'Cadastro indisponível para este perfil' using errcode='42501'; end if;
+  manual_source:=entry->>'origin';
+  manual_reference:=lower(btrim(regexp_replace(entry->>'reference','[[:space:]]+',' ','g')));
+  manual_process:=btrim(entry->>'process');
+  manual_kind:=btrim(entry->>'type');
+  manual_subject:=btrim(entry->>'subject');
+  if manual_source not in ('oficio','comunicacao-interna','documento-recebido')
+     or length(manual_reference) not between 1 and 120
+     or manual_process !~ '^([0-9]{7}-[0-9]{2}[.][0-9]{4}[.][0-9][.][0-9]{2}[.][0-9]{4}|[0-9]{20}|[0-9]{1,10}/[0-9]{4})$'
+     or length(manual_kind) not between 1 and 100 or length(manual_subject) not between 1 and 300
+     or (entry->>'due') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+  then raise exception 'Dados de cadastro inválidos' using errcode='22023'; end if;
+  manual_due:=(entry->>'due')::date;
+  insert into sispro_private.comms_items(institution,distributor,process_number,kind,subject,due,source,reference,history)
+   values(manual_institution,uid_arg,manual_process,manual_kind,manual_subject,manual_due,manual_source,manual_reference,
+     jsonb_build_array(jsonb_build_object('actor',actor_display,'at',now(),'action','Cadastrada manualmente')))
+   on conflict on constraint comms_source_reference_unique do nothing returning id into created_id;
+  if created_id is not null then return jsonb_build_object('id',created_id,'created',true); end if;
+  select * into q from sispro_private.comms_items
+   where institution=manual_institution and source=manual_source and reference=manual_reference;
+  if not found or q.distributor is distinct from uid_arg or q.process_number is distinct from manual_process
+    or q.kind is distinct from manual_kind or q.subject is distinct from manual_subject or q.due is distinct from manual_due
+  then raise exception 'Referência indisponível para este cadastro' using errcode='23505'; end if;
+  return jsonb_build_object('id',q.id,'created',false);
  end if;
  if operation is null or operation not in ('assign','receive','return') or exists (
   select 1 from jsonb_object_keys(entry) k where k not in ('id','revision',case operation when 'assign' then 'assignee' when 'return' then 'reason' else 'id' end)

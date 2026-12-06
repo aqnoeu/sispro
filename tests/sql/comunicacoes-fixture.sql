@@ -5,3 +5,4 @@ create function auth.jwt() returns jsonb language sql as $$select '{}'::jsonb$$;
 create function sispro_private.mechanic_level(m text) returns integer language sql stable as $$select 2$$;
 create function sispro_private.collection_mechanic(k text) returns text language sql stable as $$select k$$;
 create function sispro_private.is_active() returns boolean language sql stable as $$select sispro_private.session_valid()$$;
+alter table public.sispro_institutions add column name text not null default 'Instituição fictícia';

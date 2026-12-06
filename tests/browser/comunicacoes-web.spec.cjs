@@ -26,7 +26,9 @@ test('Web opt-in usa login existente, abre fila e encaminha somente por RPC',asy
  const upstream='https://ntvxipvivhhjaebnnvcq.supabase.co',uid='00000000-0000-4000-8000-000000000001'
  const rb={id:'30000000-0000-4000-8000-000000000001',institution:'10000000-0000-4000-8000-000000000001',process:'PROC1',due:'2026-12-15',subject:'Comunicação RPC fictícia',type:'Intimação',status:'new',revision:0,history:[]}
  const assignee='00000000-0000-4000-8000-000000000002'
- let assigned=false
+ let assigned=false,manual=null
+ const manualEntry={institution:rb.institution,origin:'oficio',reference:'72/2026',process:'000001/2026',type:'Ofício',subject:'Comunicação cadastrada no teste',due:'2026-12-23'}
+ const manualId='30000000-0000-4000-8000-000000000002'
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url())
   if(url.origin===origin)return route.continue()
@@ -40,7 +42,13 @@ test('Web opt-in usa login existente, abre fila e encaminha somente por RPC',asy
   expect(req.headers().authorization).toBe('Bearer fictitious-token')
   const body=req.postDataJSON()
   if(body.operation==='access'){expect(body.entry).toEqual({});return out({roles:['distributor']})}
-  if(body.operation==='list')return out({roles:['distributor'],rows:assigned?[]:[rb],recipients:[{id:assignee,name:'Procurador fictício',institution:rb.institution}]})
+  if(body.operation==='list')return out({roles:['distributor'],rows:[...(assigned?[]:[rb]),...(manual?[manual]:[])],manualInstitutions:[{id:rb.institution,name:'Instituição fictícia'}],recipients:[{id:assignee,name:'Procurador fictício',institution:rb.institution}]})
+  if(body.operation==='register'){
+   expect(body.entry).toEqual(manualEntry)
+   const created=!manual
+   manual={...rb,...manualEntry,id:manualId}
+   return out({id:manualId,created})
+  }
   expect(body).toEqual({operation:'assign',entry:{id:rb.id,revision:0,assignee}})
   assigned=true
   return out({})
@@ -56,4 +64,19 @@ test('Web opt-in usa login existente, abre fila e encaminha somente por RPC',asy
  await page.getByRole('button',{name:'Confirmar encaminhamento'}).click()
  await expect(page.getByText('Nenhuma comunicação nesta caixa.')).toBeVisible()
  expect(assigned).toBe(true)
+ const register=async(expected)=>{
+  await page.getByRole('button',{name:'Cadastrar comunicação'}).click()
+  await page.getByLabel('Origem',{exact:true}).selectOption('oficio')
+  await page.getByLabel('Referência do documento').fill(manualEntry.reference)
+  await page.getByLabel('Número do processo').fill(manualEntry.process)
+  await page.getByLabel('Tipo de comunicação').fill(manualEntry.type)
+  await page.getByLabel('Assunto',{exact:true}).fill(manualEntry.subject)
+  await page.getByLabel('Vencimento informado').fill(manualEntry.due)
+  await page.getByRole('button',{name:'Confirmar cadastro'}).click()
+  await expect(page.getByRole('status')).toContainText(expected)
+ }
+ await register('Comunicação cadastrada em Novas.')
+ await register('Esta comunicação já estava cadastrada.')
+ await expect(page.getByRole('heading',{name:manualEntry.subject})).toHaveCount(1)
+ await expect(page.getByText('Ofício · 72/2026')).toBeVisible()
 })

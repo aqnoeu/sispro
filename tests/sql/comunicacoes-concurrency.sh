@@ -31,3 +31,20 @@ grep -Fx "communication-$case_id" "$work/first"
 grep -Fx "communication-$case_id" "$work/second"
 result=$("${psql[@]}" -c "select revision || ':' || (select count(*) from jsonb_object_keys(data->'prazos')) from public.sispro_workspaces where user_id='$recipient'")
 test "$result" = '2:2'
+register() {
+ "${psql[@]}" <<SQL
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','$distributor',true);
+select (r->>'id') || ':' || (r->>'created') from (select public.sispro_communication('register','{"institution":"10000000-0000-4000-8000-000000000001","origin":"oficio","reference":"DUP/2026","process":"000001/2026","type":"Ofício","subject":"Concorrência","due":"2026-12-23"}') r) f;
+select pg_sleep($1);
+commit;
+SQL
+}
+register 1 >"$work/reg1" & first=$!
+register 0 >"$work/reg2" & second=$!
+wait "$first";wait "$second"
+test "$(sed -n 's/^\([0-9a-f-]\{36\}\):\(true\|false\)$/\1/p' "$work/reg1" "$work/reg2" | sort -u | wc -l)" = '1'
+test "$(grep -hc ':true$' "$work/reg1" "$work/reg2" | awk '{s+=$1} END {print s}')" = '1'
+test "$(grep -hc ':false$' "$work/reg1" "$work/reg2" | awk '{s+=$1} END {print s}')" = '1'
+test "$("${psql[@]}" -c "select count(*) from sispro_private.comms_items where source='oficio' and reference='dup/2026'")" = '1'

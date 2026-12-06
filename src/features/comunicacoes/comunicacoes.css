@@ -12,7 +12,7 @@
 .comm-card ol{padding:0 0 0 1.4rem}
 .comm-card li{margin:.5rem 0}
 .comm-page label{display:grid;gap:.3rem;color:#16324f;font-weight:600}
-.comm-page select,.comm-page textarea{max-width:100%;min-height:44px;padding:.5rem;border:1px solid #cadbe6;border-radius:8px;color:#16324f;background:#fff;font:inherit}
+.comm-page select,.comm-page textarea,.comm-page input{max-width:100%;min-height:44px;padding:.5rem;border:1px solid #cadbe6;border-radius:8px;color:#16324f;background:#fff;font:inherit}
 .comm-empty{display:flex;align-items:center;color:#456477}
 .comm-page button{min-height:44px}
 @media(max-width:640px){.comm-page .minutas-title{align-items:stretch;flex-wrap:wrap}.comm-profile{width:100%}}
