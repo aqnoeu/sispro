@@ -105,6 +105,7 @@ for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triag
    return out({institutionId:inst,institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',
     cabinetId:'30000000-0000-4000-8000-000000000099',levels:{processos:3,prazos:3,agenda:3,autos:3,jurisprudencia:3}})
   }
+  if(url.pathname==='/rest/v1/rpc/sispro_pgm_read_workspace')return out({data:{},revision:1,levels:{processos:3,prazos:3}})
   if(url.pathname==='/rest/v1/sispro_test_pgm_workspaces')return out([{user_id:uid,active:true,data:{},revision:1}])
   if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3}})
   if(url.pathname!=='/rest/v1/rpc/sispro_communication_v3')return out([])

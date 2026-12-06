@@ -5,6 +5,10 @@ on:
       - 'docs/sql/professional-profile.sql'
       - 'docs/sql/institutional-profile-parity.sql'
       - 'tests/sql/institutional-profile-parity-*.sql'
+      - 'docs/sql/minuta-library-parity.sql'
+      - 'docs/sql/test-workspace-parity.sql'
+      - 'tests/sql/test-workspace-parity-regression.sql'
+      - 'tests/sql/minuta-library-parity-regression.sql'
       - 'tests/sql/professional-*.sql'
       - '.github/workflows/professional-profile.yml'
   workflow_dispatch:
@@ -33,6 +37,6 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for file in tests/sql/professional-fixture.sql docs/sql/professional-profile.sql tests/sql/professional-regression.sql tests/sql/institutional-profile-parity-fixture.sql docs/sql/institutional-profile-parity.sql tests/sql/institutional-profile-parity-regression.sql; do
+          for file in tests/sql/professional-fixture.sql docs/sql/professional-profile.sql tests/sql/professional-regression.sql tests/sql/institutional-profile-parity-fixture.sql docs/sql/institutional-profile-parity.sql tests/sql/institutional-profile-parity-regression.sql tests/sql/minuta-library-parity-regression.sql docs/sql/test-workspace-parity.sql tests/sql/test-workspace-parity-regression.sql; do
             docker exec -i "$DB_CONTAINER" psql -U postgres -d sispro_test -v ON_ERROR_STOP=1 < "$file"
           done

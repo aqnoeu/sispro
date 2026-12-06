@@ -119,7 +119,13 @@ export class CloudClient {
     const cap=pgm?s.pgmProductivity:s.user.productivity
     if(!this.productivityEnabled||(!pgm&&s.mode!=='standard'))throw unauthorized('Produtividade indisponível.')
     if(['drive-status','drive-start','drive-complete','drive-check','drive-disconnect'].includes(action)){
-      const r=await this.requestProductivity(s.token,{action,...payload,...(pgm?{mode:'pgm'}:{})})
+      if(pgm){
+        if(!['PGM','Procurador-Geral'].includes(s.institutional.roleName))throw unauthorized('A coordenação da procuradoria gerencia o Drive.')
+        const r=await this.driveRequest({...payload,action:action.slice(6)})
+        if(action!=='drive-check')return r
+        return this.driveRequest({action:'status'})
+      }
+      const r=await this.requestProductivity(s.token,{action,...payload})
       this.assertSession(s)
       return r
     }
@@ -141,33 +147,19 @@ export class CloudClient {
     this.saveSession()
     return mode==='ceo'?s.user:this.pgmUser(this.session)
   }
-  workspaceTable(s) { return s.mode==='pgm'?'sispro_test_pgm_workspaces':'sispro_workspaces' }
   async read() {
     const s=this.requireSession()
-    if(s.mode!=='pgm'){
-      const result=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
-      this.assertSession(s)
-      return {data:result.data,original:JSON.parse(JSON.stringify(result.data)),revision:result.revision,levels:result.levels,session:s}
-    }
-    const rows=await this.request('/rest/v1/'+this.workspaceTable(s)+'?select=data,revision&user_id=eq.'+encodeURIComponent(s.uid),{token:s.token})
+    const rpc=s.mode==='pgm'?'sispro_pgm_read_workspace':'sispro_read_workspace'
+    const result=await this.request('/rest/v1/rpc/'+rpc,{token:s.token,method:'POST',body:{}})
     this.assertSession(s)
-    if (s.mode==='pgm'&&!rows?.length) throw new Error('Subperfil PGM revogado.')
-    return { data:rows[0]?.data ?? {}, revision:rows[0]?.revision ?? null, session:s }
+    return {data:result.data,original:JSON.parse(JSON.stringify(result.data)),revision:result.revision,levels:result.levels,session:s}
   }
   async write(state, data) {
     const s=state.session; this.assertSession(s)
-    if(s.mode!=='pgm'){
-      const changes=Object.fromEntries(Object.entries(data).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(state.original?.[k])))
-      if(Object.keys(changes).length)await this.request('/rest/v1/rpc/sispro_write_workspace',{token:s.token,method:'POST',body:{expected_revision:state.revision,changes}})
-      this.assertSession(s);return
-    }
-    const initial=state.revision===null
-    if (s.mode==='pgm'&&initial) throw new Error('Subperfil PGM não autorizado.')
-    const body=initial?{user_id:s.uid,data,revision:1}:{data,revision:state.revision+1}
-    const path='/rest/v1/'+this.workspaceTable(s)+(initial?'':'?user_id=eq.'+encodeURIComponent(s.uid)+'&revision=eq.'+state.revision)
-    const rows=await this.request(path,{token:s.token,method:initial?'POST':'PATCH',body,prefer:'return=representation'})
+    const changes=Object.fromEntries(Object.entries(data).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(state.original?.[key])))
+    const rpc=s.mode==='pgm'?'sispro_pgm_write_workspace':'sispro_write_workspace'
+    if(Object.keys(changes).length)await this.request('/rest/v1/rpc/'+rpc,{token:s.token,method:'POST',body:{expected_revision:state.revision,changes}})
     this.assertSession(s)
-    if (!Array.isArray(rows)||rows.length!==1) throw new Error('Conflito de gravação ou acesso negado. Recarregue e tente novamente.')
   }
   async judicialGrants(member,action,entry={}) {
     const s=this.requireSession()
@@ -207,8 +199,12 @@ export class CloudClient {
   }
   async driveRequest(body) {
     const s=this.requireSession()
-    if(s.mode!=='pgm'||!s.user.canTestPgm)throw new Error('Acesso restrito ao PGM de teste.')
-    const r=await this.request('/functions/v1/sispro-drive-test',{token:s.token,method:'POST',body,timeout:120000})
+    const files=['files-list','files-search','files-upload','files-read','files-upload-start','files-upload-chunk','files-upload-status','files-read-block']
+    const pgm=s.mode==='pgm'&&s.user.canTestPgm&&s.institutional
+    const standard=s.mode==='standard'&&files.includes(body?.action)
+    if(!pgm&&!standard)throw unauthorized('Acesso institucional ao Drive não autorizado.')
+    const functionName=pgm?'sispro-drive-test':'sispro-drive-documentos'
+    const r=await this.request('/functions/v1/'+functionName,{token:s.token,method:'POST',body,timeout:120000})
     this.assertSession(s)
     return r
   }

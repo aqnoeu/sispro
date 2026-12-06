@@ -107,15 +107,7 @@ export function createEndpoint({env=process.env,fetcher=globalThis.fetch,useBrok
    const store=createInstitutionRegistry({connection:credentials,institutionId:context.institutionId,fetcher,
     accessToken:()=>connection.accessToken(credentials),beforeWrite})
    const execute=createInstitutionProductivity({context,config,store,revalidate:resolve,
-    readWorkspace:async()=>{
-     if(mode!=='pgm')return rpc('sispro_read_workspace',5*1024*1024)
-     const r=await fetcher(url+'/rest/v1/sispro_test_pgm_workspaces?select=data,active&user_id=eq.'+context.uid,
-      {method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+token,apikey:key}})
-     if(!r.ok)throw fault(403)
-     const rows=await boundedJson(r,5*1024*1024)
-     if(!Array.isArray(rows)||rows.length!==1||rows[0].active!==true)throw fault(403)
-     return {data:rows[0].data}
-    }})
+    readWorkspace:()=>rpc(mode==='pgm'?'sispro_pgm_read_workspace':'sispro_read_workspace',5*1024*1024)})
    return same(res,200,await execute(command))
   }catch(error){
    const status=allowedStatuses.has(error?.status)?error.status:503

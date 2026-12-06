@@ -6,6 +6,9 @@ on:
       - 'api/produtividade.js'
       - 'api/drive-token-broker.js'
       - 'server/productivity/**'
+      - 'server/drive-documents/**'
+      - 'supabase/functions/sispro-drive-documentos/**'
+      - 'tests/drive-documents.test.mjs'
       - 'supabase/functions/sispro-drive-institucional/**'
       - 'docs/sql/institution-drive-vault.sql'
       - 'docs/sql/institution-drive-broker.sql'
@@ -53,7 +56,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/productivity-drive.test.mjs tests/productivity-official-client.test.mjs tests/productivity-drive-broker.test.mjs tests/productivity-test-profile.test.mjs
+      - run: node --test tests/productivity-drive.test.mjs tests/productivity-official-client.test.mjs tests/productivity-drive-broker.test.mjs tests/productivity-test-profile.test.mjs tests/drive-documents.test.mjs
 
   scoped-browser:
     runs-on: ubuntu-24.04

@@ -1,4 +1,9 @@
 -- Isolated CI only.
+alter table public.sispro_test_pgm_workspaces add column if not exists data jsonb not null default '{}'::jsonb;
+alter table public.sispro_test_pgm_workspaces add column if not exists revision bigint not null default 1;
+create function sispro_private.collection_mechanic(k text) returns text language sql immutable as $$ select case when k in ('processos','prazos','agenda') then k else null end $$;
+alter table public.sispro_profiles add column if not exists display_name text not null default 'Pessoa fictícia';
+alter table public.sispro_cabinets add constraint institutional_fixture_cabinet_institution_key unique(institution_id,id);
 alter table public.sispro_institutions add column if not exists name text not null default 'Instituição fictícia';
 alter table public.sispro_institutions add column if not exists acronym text not null default 'PGM';
 alter table public.sispro_roles add column if not exists name text not null default 'Procurador';

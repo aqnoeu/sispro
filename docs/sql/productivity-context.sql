@@ -48,21 +48,21 @@ $$;
 revoke all on function sispro_private.productivity_context_for_mode(text) from public,anon,authenticated;
 grant execute on function sispro_private.productivity_context_for_mode(text) to authenticated;
 create or replace function public.sispro_productivity_context_for_mode(target_mode text) returns jsonb
-language sql stable security invoker set search_path='' as $
+language sql stable security invoker set search_path='' as $$
  select sispro_private.productivity_context_for_mode(target_mode)
-$;
+$$;
 revoke all on function public.sispro_productivity_context_for_mode(text) from public,anon,authenticated;
 grant execute on function public.sispro_productivity_context_for_mode(text) to authenticated;
 
 create or replace function sispro_private.productivity_context() returns jsonb
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $$
  select sispro_private.productivity_context_for_mode('standard')
-$;
+$$;
 revoke all on function sispro_private.productivity_context() from public,anon,authenticated;
 grant execute on function sispro_private.productivity_context() to authenticated;
 create or replace function public.sispro_productivity_context() returns jsonb
-language sql stable security invoker set search_path='' as $
+language sql stable security invoker set search_path='' as $$
  select sispro_private.productivity_context()
-$;
+$$;
 revoke all on function public.sispro_productivity_context() from public,anon,authenticated;
 grant execute on function public.sispro_productivity_context() to authenticated;

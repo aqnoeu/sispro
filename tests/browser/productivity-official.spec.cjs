@@ -24,7 +24,7 @@ for (const kind of ['cabinet','leadership','cabinetless','denied','pgm-test','me
    const q=rt.request().postDataJSON();assert.equal(q.target_mode,kind==='pgm-test'?'pgm':'standard')
    if(kind==='denied')status=403
    else body={institutionId:'10000000-0000-4000-8000-000000000001',institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',cabinetId:'20000000-0000-4000-8000-000000000001',levels:{processos:3,prazos:3,agenda:3,autos:3,jurisprudencia:3}}
-  }else if(path.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:{processos:1,prazos:1}}
+  }else if((path.endsWith('/sispro_read_workspace')||path.endsWith('/sispro_pgm_read_workspace')))body={data:{},revision:null,levels:{processos:1,prazos:1}}
   else if(path==='/api/produtividade'){
    const q=rt.request().postDataJSON();ops.push(q.action)
    assert.equal(q.mode??'standard',kind==='pgm-test'?'pgm':'standard')
