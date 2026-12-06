@@ -44,3 +44,5 @@ jobs:
           if grep -R -l -e 'Distribuidor de teste' -e 'qa-prazo-existente' dist/assets; then exit 1; fi
           npx vite build --mode communications-fixture --outDir dist-communications
           npx playwright test tests/browser/comunicacoes.spec.cjs --workers=1 --reporter=line
+          VITE_COMMUNICATIONS_ENABLED=true npx vite build --mode web --outDir dist-comms-web
+          npx playwright test tests/browser/comunicacoes-web.spec.cjs --workers=1 --reporter=line

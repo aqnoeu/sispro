@@ -373,3 +373,5 @@ A etapa 1 prepara estrutura e diagnóstico, não valida acesso autenticado nem l
 
 ### Comunicações: triagem e caixa pessoal (06/12/2026)
 - Candidata em feature/comunicacoes-20261206 no modo fictício fechado em loopback. Aba entre Processos e Minutas para o procurador; distribuidor somente nas filas Novas/Devolvidas; consulta PGM pela identidade efetiva. Encaminhamento com destinatário, devolução com motivo/sugestão e histórico, e vínculo idempotente com Minutas sem alterar o vencimento. Nenhuma função exposta nas versões normal web/Pages/Windows, nenhum ato judicial ou migração. Procedimento, testes e requisitos para integração real em docs/COMUNICACOES.md.
+
+- Evolução do PR #29: integração candidata com PostgREST e armazenamento Supabase privado, desligada por padrão, com autorização por instituição/membro e recebimento transacional via workspace granular. Ligação a processos exige registro acessível do titular; prazos são reutilizados ou criados uma vez sem mudar vencimento. Origem/ingestão de dados reais não habilitada; sem execução de migração, deploy ou operação judicial.

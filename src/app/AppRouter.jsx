@@ -19,13 +19,13 @@ import { ProcessosPage } from '../pages/ProcessosPage'
 
 export function AppRouter() {
   const location = useLocation()
-  const {authReady,restoreError,retryRestore,discardRestore,CommunicationsPage}=useAuth()
+  const {authReady,restoreError,retryRestore,discardRestore,CommunicationsPage,communicationProfiles}=useAuth()
   if(!authReady)return <main className="page-stack" style={{maxWidth:480,margin:'12vh auto',padding:20}}><section className="panel-card" aria-live="polite"><h2>Sistema Procuradorias</h2><p>{restoreError||'Restaurando sua sessão…'}</p>{restoreError&&<div className="record-form__actions"><button className="primary-button" onClick={retryRestore}>Tentar novamente</button><button className="secondary-button" onClick={discardRestore}>Entrar novamente</button></div>}</section></main>
 
   return (
     <Routes location={location} key={location.pathname}>
 
-      <Route path="/login" element={CommunicationsPage?<FixtureLogin/>:<LoginPage />} />
+      <Route path="/login" element={communicationProfiles?<FixtureLogin/>:<LoginPage />} />
       <Route path="/" element={<ProtectedRoute />}>
         <Route path="minutas/:prazoId/editor" element={<MinutaEditorPage />} />
         <Route path="prazos" element={<LegacyDeadlineRedirect />} />
@@ -56,9 +56,9 @@ export function AppRouter() {
 }
 
 function ProtectedRoute() {
-  const {currentUser,CommunicationsPage}=useAuth(),{pathname}=useLocation()
+  const {currentUser,CommunicationsPage,communicationsRole}=useAuth(),{pathname}=useLocation()
   if(!currentUser)return <Navigate to="/login" replace/>
-  if(CommunicationsPage&&currentUser.communicationRole==='distributor'&&pathname!=='/comunicacoes')return <Navigate to="/comunicacoes" replace/>
+  if(CommunicationsPage&&(currentUser.communicationRole==='distributor'||communicationsRole==='distributor')&&pathname!=='/comunicacoes')return <Navigate to="/comunicacoes" replace/>
   return <Outlet/>
 }
 

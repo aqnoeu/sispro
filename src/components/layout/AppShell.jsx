@@ -26,14 +26,14 @@ export function AppShell() {
  return <AppearanceProvider key={currentUser?.uid+':'+(currentUser?.profileMode||'')} userId={currentUser?.uid}><Workspace key={currentUser?.communicationSession??JSON.stringify(currentUser?.levels||{})} /></AppearanceProvider>
 }
 function Workspace() {
-  const { currentUser, CommunicationsPage } = useAuth()
+  const { currentUser, CommunicationsPage, communicationsRole } = useAuth()
   const { appearance } = useAppearance()
   const location = useLocation()
   const [searchTerm, setSearchTerm] = useState('')
   const deferredSearch = useDeferredValue(searchTerm)
   const isAdmin = currentUser?.isAdmin
   const isCeo=currentUser?.profileMode==='ceo'
-  const distributor=Boolean(CommunicationsPage&&currentUser?.communicationRole==='distributor')
+  const distributor=Boolean(CommunicationsPage&&(currentUser?.communicationRole==='distributor'||communicationsRole==='distributor'))
   const communicationItem={path:'/comunicacoes',label:'Comunicações'}
   const operationalItems=CommunicationsPage?navigationItems.flatMap(item=>item.path==='/processos'?[item,communicationItem]:[item]):navigationItems
   const items = distributor?[communicationItem]:isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...operationalItems.filter(item => item.path !== '/')] : operationalItems
