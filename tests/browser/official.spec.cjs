@@ -2,8 +2,8 @@ const {test,expect}=require('@playwright/test');
 const url=(process.env.OFFICIAL_TEST_ORIGIN||'https://sispro-eight.vercel.app').replace(/\/$/,'')+'/';
 const uid='00000000-0000-4000-8000-000000000001';
 const mechs=['processos','prazos','agenda','jurisprudencia','autos','usuarios','setores','gabinetes'];
-async function mock(page,{level=0,ceo=false,seed={}}={}){
- let pgmData=seed,pgmRevision=1;
+async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],memberWrites=[]}={}){
+ let pgmData=seed,pgmRevision=1;members=members.map(row=>({...row}));
  await page.route('https://ntvxipvivhhjaebnnvcq.supabase.co/**',async route=>{
  const u=new URL(route.request().url()),p=u.pathname;
  const headers={'access-control-allow-origin':new URL(url).origin,'access-control-allow-methods':'GET,POST,PATCH,PUT,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'};
@@ -19,7 +19,13 @@ async function mock(page,{level=0,ceo=false,seed={}}={}){
  else if(p.endsWith('/sispro_mechanics'))body=mechs.map(id=>({id,name:id==='processos'?'Processos':id}));
  else if(p.endsWith('/sispro_institution_mechanics'))body=mechs.map(mechanic_id=>({institution_id:'qa-institution',mechanic_id,enabled:true}));
  else if(p.endsWith('/sispro_permissions'))body=[{role_id:'qa-role',mechanic_id:'processos',access_level:1}];
- else if(p.endsWith('/sispro_roles'))body=ceo?[{id:'qa-role',institution_id:'qa-institution',name:'Procurador',active:true}]:[];
+ else if(p.endsWith('/sispro_roles'))body=ceo?[{id:'qa-role',institution_id:'qa-institution',name:'Procurador',active:true},...extraRoles]:[];
+ else if(p.endsWith('/sispro_members')&&ceo){
+   if(route.request().method()==='PATCH'){
+     const row=members.find(m=>u.searchParams.get('id')==='eq.'+m.id);
+     if(row){const change=route.request().postDataJSON();memberWrites.push(change);Object.assign(row,change);body=[row];}
+   }else body=members;
+ }
  else if(p.endsWith('/sispro_institutions'))body=[{id:'qa-institution',name:'Procuradoria de Teste',active:true,is_test:true}];
  return route.fulfill({status:200,headers,body:JSON.stringify(body)});
  });
@@ -27,6 +33,35 @@ async function mock(page,{level=0,ceo=false,seed={}}={}){
 async function login(page){await page.goto(url);await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('qa-fixture-password');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page.getByRole('button',{name:'Menu do usuário',exact:true})).toBeVisible();}
 test('official public page requires login',async({page})=>{await page.goto(url+'#/processos');await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible();await expect(page.getByRole('button',{name:'Entrar',exact:true})).toBeEnabled();await expect(page.getByText('Acesso exclusivo a contas autorizadas. Não há cadastro público.')).toBeVisible()});
 for(const level of [0,1,2,3])test('official UI fixture level '+level,async({page})=>{await mock(page,{level});await login(page);const menu=page.getByRole('button',{name:'Processos',exact:true});if(level===0){await expect(menu).toHaveCount(0);await page.evaluate(()=>location.hash='/processos');await expect.poll(()=>new URL(page.url()).hash).toBe('#/')}else{await expect(menu).toBeVisible();await menu.click();const button=page.getByRole('button',{name:'Cadastrar Processo',exact:true});await expect(button).toBeVisible();if(level===1)await expect(button).toBeDisabled();else await expect(button).toBeEnabled()}});
+test('CEO changes the institutional role on mobile without changing the account',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const memberWrites=[];
+ await mock(page,{ceo:true,memberWrites,members:[{id:'qa-membership',institution_id:'qa-institution',user_id:uid,role_id:'qa-role',cabinet_id:null,active:true}],extraRoles:[
+  {id:'qa-pgm',institution_id:'qa-institution',name:'PGM',active:true},
+  {id:'qa-distributor',institution_id:'qa-institution',name:'Distribuidor',active:true},
+  {id:'inactive',institution_id:'qa-institution',name:'Inativo',active:false},
+  {id:'another',institution_id:'another-institution',name:'De outra instituição',active:true},
+ ]});
+ await login(page);
+ await page.goto(url+'#/setores');
+ await page.getByRole('button',{name:'Acessar Procuradoria de Teste'}).click();
+ await page.getByRole('button',{name:'QA fictício Procurador'}).click();
+ const dialog=page.getByRole('dialog',{name:'Gerenciar conta'}),cargo=dialog.getByLabel('Cargo',{exact:true});
+ await expect(cargo).toHaveValue('qa-role');
+ await expect(cargo.locator('option')).toHaveText(['Procurador','PGM','Distribuidor']);
+ await expect(dialog.getByText('A conta continua CEO',{exact:false})).toBeVisible();
+ await cargo.selectOption('qa-pgm');
+ await dialog.getByRole('button',{name:'Salvar',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'Cargo atualizado.'})).toBeVisible();
+ expect(memberWrites).toEqual([{active:true,cabinet_id:null,role_id:'qa-pgm'}]);
+ await page.getByRole('button',{name:'QA fictício PGM'}).click();
+ await expect(cargo).toHaveValue('qa-pgm');
+ await cargo.selectOption('qa-distributor');
+ await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+ expect(memberWrites).toHaveLength(1);
+ await page.getByRole('button',{name:'Novo usuário',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Cadastrar usuário'}).getByLabel('Cargo').locator('option[value="Distribuidor"]')).toHaveCount(1);
+});
 test('official UI fixture CEO institution and PGM switch',async({page})=>{await mock(page,{ceo:true});await login(page);await expect(page.getByRole('heading',{name:'Gestão da plataforma'})).toBeVisible();await expect(page.getByRole('button',{name:'Níveis de acesso',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Instituições',exact:true}).click();await page.getByRole('button',{name:'Acessar Procuradoria de Teste'}).click();await expect(page.getByRole('heading',{name:'Procuradoria de Teste',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'PGM',exact:true})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'Novo usuário',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Cadastrar usuário'});await expect(dialog.getByLabel('Cargo',{exact:true})).toHaveValue('Procurador');await expect(dialog.getByLabel('Setor',{exact:true})).toBeVisible();await dialog.getByLabel('Setor',{exact:true}).selectOption('new');await expect(dialog.getByLabel('Nome do setor')).toBeVisible();await dialog.getByLabel('Cargo',{exact:true}).selectOption('Assessor');await expect(dialog.getByLabel('Gabinete',{exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Cancelar'}).click();await page.getByRole('button',{name:'Acessar como Procurador',exact:true}).click();await expect(page.getByRole('button',{name:'Trocar para CEO'})).toBeVisible();await expect(page.getByRole('button',{name:'Painel',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Prazos e reuniões'})).toBeVisible();await expect(page.locator('.hero-panel')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Agenda institucional'})).toBeVisible();for(const name of ['Painel ADM','Setores','Usuarios'])await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Trocar para CEO'}).click();await expect(page.getByRole('heading',{name:'Gestão da plataforma'})).toBeVisible()});
 
 test('PGM uses Minutas instead of Prazos, retains deadline creation, batch and Agenda',async({page})=>{
