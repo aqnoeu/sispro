@@ -377,3 +377,5 @@ A etapa 1 prepara estrutura e diagnóstico, não valida acesso autenticado nem l
 - Evolução do PR #29: integração candidata com PostgREST e armazenamento Supabase privado, desligada por padrão, com autorização por instituição/membro e recebimento transacional via workspace granular. Ligação a processos exige registro acessível do titular; prazos são reutilizados ou criados uma vez sem mudar vencimento. Origem/ingestão de dados reais não habilitada; sem execução de migração, deploy ou operação judicial.
 
 - Entrada manual no PR #29: cadastro por distribuidor autorizado em instituição com opt-in, referência idempotente por origem, data obrigatoriamente informada e autoria da sessão. Item nasce em Novas; nada é criado em Processos/Minutas antes do recebimento vinculado. Sem PJe, migração aplicada ou deploy.
+
+- Piloto do Tribunal Simulado no PR #29: exportação GET em loopback e importação JSON em fixture isolada, deduplicada por ID, sem ciência e sem presumir vencimento. Browser testa vínculo com Minutas usando data de teste informada. Nenhum endpoint/credencial/PJe real ou mudança no Tribunal Simulado oficial.

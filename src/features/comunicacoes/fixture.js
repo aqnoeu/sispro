@@ -21,10 +21,12 @@ export function fixtureUser(session){
 }
 const deadlineBase=row=>({processo:row.process,item:row.subject,vencimento:row.due,status:'Planejado',parte:'Parte fictícia',communicationId:row.id})
 export function fixtureSeed(){
- return {processos:Object.fromEntries(items.map(r=>[r.id,{numero:r.process,parte:'Parte fictícia',assunto:r.subject,workspaceCompartilhado:workspace}])),
+ return {processos:{...Object.fromEntries(items.map(r=>[r.id,{numero:r.process,parte:'Parte fictícia',assunto:r.subject,workspaceCompartilhado:workspace}])), 'tribunal-ficticio-default':{numero:'0000000-00.2026.8.08.0000',parte:'Parte fictícia',assunto:'Processo de exemplo do Tribunal Simulado',workspaceCompartilhado:workspace}},
  prazos:{'qa-prazo-existente':{...deadlineBase(items[1]),ownerUid:'qa-bruno',ownerId:'qa-bruno',responsavel:'Dr. Bruno de teste'}}}
 }
 export const communicationsFixture=createCommunicationQueue({accounts,communications:items,async linkDeadline(row,actor){
+ const processes=(await getDocs(collection(database,'processos'))).docs
+ if(!processes.some(x=>x.data().numero===row.process))throw Error('Cadastre primeiro o processo fictício em Processos. Nenhum prazo foi criado.')
  const rows=(await getDocs(collection(database,'prazos'))).docs
  const prior=rows.find(s=>s.id===row.existingDeadlineId||s.data().communicationId===row.id)
  if(prior){const p=prior.data();if(p.processo!==row.process||p.ownerUid!==actor.uid)throw Error('O prazo existente pertence a outro responsável. Nenhum registro foi alterado.');return prior.id}

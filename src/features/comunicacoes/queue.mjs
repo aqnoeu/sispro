@@ -14,6 +14,15 @@ export function createCommunicationQueue({accounts, communications, linkDeadline
  function append(row,actor,action,extra={}){row.history.push({action,actor:actor.name,at:now(),...extra});row.revision++}
  return Object.freeze({
   view(session){const a=identity(session);return structuredClone({role:a.role,rows:[...rows.values()].filter(r=>visible(a,r)),recipients:a.role==='distributor'?recipients(a):[]})},
+  importSimulation(session,items){return serialized(()=>{
+   const a=identity(session);if(a.role!=='distributor')throw denied()
+   let added=0
+   for(const entry of items){
+    const id='simulacao-'+entry.reference;if(rows.has(id))continue
+    rows.set(id,{id,institution:a.institution,distributor:a.effectiveUid,assignee:null,status:'new',revision:0,history:[],process:entry.process,type:entry.type,subject:entry.subject,due:entry.due});added++
+   }
+   return {added}
+  })},
   assign(session,{id,revision,assignee}){return serialized(()=>{const a=identity(session);if(a.role!=='distributor')throw denied();const row=get(a,id,revision);const p=recipients(a).find(p=>p.id===assignee);if(!p)throw denied();row.status='assigned';row.assignee=p.id;append(row,a,'Encaminhada',{destination:p.name})})},
   receive(session,{id,revision}){return serialized(async()=>{const a=identity(session);if(a.role!=='procurador')throw denied();
    const prior=rows.get(id);if(prior?.status==='received'&&prior.institution===a.institution&&own(a,prior))return {deadlineId:prior.deadlineId};
