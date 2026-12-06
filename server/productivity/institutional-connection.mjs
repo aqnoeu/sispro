@@ -9,7 +9,7 @@ const accountDigest=x=>createHash('sha256').update(x).digest('hex')
 const okString=(x,n)=>typeof x==='string'&&x.length>0&&x.length<=n
 const json=async r=>{if(!r.ok)throw fault(503,'O Google Drive não confirmou a conexão.');return r.json()}
 const exact=(o,keys)=>Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k))
-export function createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate}){
+export function createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate,broker}){
  const appId=env.SISPRO_DRIVE_OAUTH_CLIENT_ID,appSecret=env.SISPRO_DRIVE_OAUTH_CLIENT_SECRET
  const configured=/^[\w-]+\.apps\.googleusercontent\.com$/.test(appId||'')&&okString(appSecret,512)
  const redirect=origin+'/drive-callback.html'
@@ -18,6 +18,7 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
   if(c.uid!==context.uid||c.institutionId!==context.institutionId||c.scopeVersion!==context.scopeVersion||c.driveAdmin!==context.driveAdmin)throw fault(403)
  }
  async function exchange(params){
+  if(broker)return broker.exchange(params)
   if(!configured)throw fault(503,'O Sispro não tem cliente OAuth institucional autorizado no servidor.')
   const r=await fetcher(tokenUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(9000),
    headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
@@ -32,7 +33,7 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
   const u=new URL(path,google);u.search=new URLSearchParams(params)
   return fetcher(u,{...options,redirect:'error',signal:AbortSignal.timeout(9000),headers:{Authorization:'Bearer '+access,...options.headers}})
  }
- const status=v=>({configured,connected:v.ready===true&&okString(v.refreshToken,4096),recoverable:v.ready!==true&&okString(v.refreshToken,4096),
+ const status=(v,available=Boolean(broker)||configured)=>({configured:available,connected:v.ready===true&&okString(v.refreshToken,4096),recoverable:v.ready!==true&&okString(v.refreshToken,4096),
   account:v.ready===true?(v.accountDisplayName||'Conta Google institucional'):'',busy:false})
  const getCredentials=async()=>{
   const {value:v={}}=await read(context.institutionId)??{}
@@ -67,15 +68,16 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
   if(!['drive-status','drive-start','drive-complete','drive-check','drive-disconnect'].includes(action)||
      !exact(body,action==='drive-complete'?['action','code','state']:['action']))throw fault(400)
   const current=await read(context.institutionId), rev=current?.revision??null, v=current?.value??{}
-  if(action==='drive-status')return status(v)
+  if(action==='drive-status')return status(v,broker?Boolean(await broker.clientId().catch(()=>null)):configured)
   if(action==='drive-start'){
-   if(!configured)throw fault(503,'O Sispro não tem cliente OAuth institucional autorizado no servidor.')
+   const clientId=broker?await broker.clientId():configured?appId:null
+   if(!clientId)throw fault(503,'O Sispro não tem cliente OAuth institucional autorizado no servidor.')
    if(v.refreshToken)throw fault(409,'Esta instituição já tem uma autorização. Use Verificar conexão.')
    const state=random(),verifier=random(),challenge=createHash('sha256').update(verifier).digest('base64url')
    await checkContext()
    await write(context.institutionId,rev,{...v,pending:{state,verifier,uid:context.uid,expires:Date.now()+600000}})
    const url=new URL('https://accounts.google.com/o/oauth2/v2/auth')
-   url.search=new URLSearchParams({client_id:appId,redirect_uri:redirect,response_type:'code',scope:driveScope,state,
+   url.search=new URLSearchParams({client_id:clientId,redirect_uri:redirect,response_type:'code',scope:driveScope,state,
     code_challenge:challenge,code_challenge_method:'S256',access_type:'offline',prompt:'consent select_account'})
    return {url:url.href,state}
   }

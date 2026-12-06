@@ -3,6 +3,7 @@ import {fault,uuid} from './drive-store.mjs'
 import {createInstitutionDriveConnection} from './institutional-connection.mjs'
 import {createInstitutionRegistry} from './institutional-registry.mjs'
 import {createInstitutionProductivity} from './service.mjs'
+import {createBrokerClient} from './drive-token-broker.mjs'
 const allowedStatuses=new Set([400,401,403,405,409,413,415,429,503])
 const MAX_INPUT=180000
 const same=(res,status,value)=>res.status(status).json(value)
@@ -38,7 +39,7 @@ function contextOk(c){
  typeof c.driveAdmin==='boolean'&&Array.isArray(c.activeCabinets)&&c.activeCabinets.length<=100&&c.activeCabinets.every(uuid)&&
  typeof c.scopeVersion==='string'&&c.scopeVersion.length>2&&c.scopeVersion.length<=260
 }
-export function createEndpoint({env=process.env,fetcher=globalThis.fetch}={}){
+export function createEndpoint({env=process.env,fetcher=globalThis.fetch,useBroker=false}={}){
  return async function endpoint(req,res){
   res.setHeader('Cache-Control','private, no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -71,7 +72,13 @@ export function createEndpoint({env=process.env,fetcher=globalThis.fetch}={}){
    }
    const read=id=>vault('sispro_institution_drive_read',{target_institution:id})
    const write=(id,rev,value)=>vault('sispro_institution_drive_write',{target_institution:id,expected_revision:rev,new_value:value})
-   const connection=createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate:resolve})
+   let broker
+   if(useBroker){
+    const config=await vault('sispro_drive_broker_config',{})
+    if(config?.enabled!==true)throw fault(403)
+    broker=createBrokerClient({fetcher,read:async()=>config})
+   }
+   const connection=createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate:resolve,broker})
    if(typeof command.action==='string'&&command.action.startsWith('drive-'))return same(res,200,await connection.command(command))
    const credentials=await connection.getCredentials()
    if(!credentials)throw fault(403,'A procuradoria ainda não vinculou o próprio Drive.')

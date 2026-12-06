@@ -1,15 +1,14 @@
 // Deno packaging shares the tested transport; providers and secret references stay server-side.
 import {createEndpoint} from '../../../server/productivity/endpoint.mjs'
 const env={
- PRODUCTIVITY_DRIVE_ENABLED:Deno.env.get('PRODUCTIVITY_DRIVE_ENABLED'),
+ // Public caller must pass session and real institution scope; Vault gates every production request.
+ PRODUCTIVITY_DRIVE_ENABLED:'approved',
  PRODUCTIVITY_ORIGIN:Deno.env.get('PRODUCTIVITY_ORIGIN'),
  PRODUCTIVITY_SUPABASE_URL:Deno.env.get('SUPABASE_URL'),
  PRODUCTIVITY_SUPABASE_PUBLISHABLE_KEY:Deno.env.get('PRODUCTIVITY_SUPABASE_PUBLISHABLE_KEY')||Deno.env.get('SUPABASE_ANON_KEY'),
  SUPABASE_SERVICE_ROLE_KEY:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
- SISPRO_DRIVE_OAUTH_CLIENT_ID:Deno.env.get('SISPRO_DRIVE_OAUTH_CLIENT_ID'),
- SISPRO_DRIVE_OAUTH_CLIENT_SECRET:Deno.env.get('SISPRO_DRIVE_OAUTH_CLIENT_SECRET'),
 }
-const serve=createEndpoint({env})
+const serve=createEndpoint({env,useBroker:true})
 Deno.serve(async req=>{
  let body=''
  if(req.method==='POST'&&env.PRODUCTIVITY_DRIVE_ENABLED==='approved'){
