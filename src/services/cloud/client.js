@@ -75,10 +75,23 @@ export class CloudClient {
     if(!Array.isArray(payload?.rows))throw Error('Resposta inválida do serviço de jurisprudência.')
     return payload
   }
+  async requestProductivity(token,body){
+    let response
+    try{
+      response=await this.fetcher('/api/produtividade',{method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',
+       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)})
+    }catch{throw new Error('O serviço de Produtividade não respondeu. Confira a conexão ou tente novamente.')}
+    if(!response.ok){
+      let message='Não foi possível concluir a operação de Produtividade.'
+      try{const body=await response.json();if(typeof body?.error==='string'&&body.error.length<=200)message=body.error}catch{/* resposta sem JSON */}
+      throw Object.assign(new Error(message),{status:response.status})
+    }
+    return response.json()
+  }
   async readProductivityCapability(token){
     if(!this.productivityEnabled)return null
     try{
-      const cap=await this.request('/rest/v1/rpc/sispro_productivity_official',{token,method:'POST',body:{action_arg:'capability',month_arg:null,payload:{}}})
+      const cap=await this.requestProductivity(token,{action:'capability'})
       if(cap?.available===true&&typeof cap.scopeVersion==='string'&&cap.scopeVersion.length<=260&&
          typeof cap.canAccessCabinet==='boolean'&&typeof cap.institutionReports==='boolean'&&(cap.canAccessCabinet||cap.institutionReports))return cap
     }catch{/* A disabled or unavailable module never changes session authorization. */}
@@ -89,8 +102,7 @@ export class CloudClient {
     if(!this.productivityEnabled||s.mode!=='standard'||!cap||
        !['list','save','remove','import','close','suggest','capture','institution'].includes(action)||
        (action==='institution'?!cap.institutionReports:!cap.canAccessCabinet))throw unauthorized('Produtividade indisponível.')
-    const result=await this.request('/rest/v1/rpc/sispro_productivity_official',{token:s.token,method:'POST',
-      body:{action_arg:action,month_arg:month,payload:{...payload,scopeVersion:cap.scopeVersion}}})
+    const result=await this.requestProductivity(s.token,{action,month,...payload,scopeVersion:cap.scopeVersion})
     this.assertSession(s)
     if(s.user.productivity?.scopeVersion!==cap.scopeVersion)throw unauthorized('Lotação alterada.')
     return result

@@ -9,8 +9,8 @@ for (const kind of ['cabinet','leadership','denied']) test('Produtividade web is
  p.setDefaultTimeout(9000); let closed=false, rows=[], rev='0', ops=[]
  await ctx.route('**/*',async rt=>{
   const url=new URL(rt.request().url())
-  if(url.origin===here)return rt.continue()
-  if(url.origin!==backend)return rt.abort()
+  if(url.origin===here&&url.pathname!=='/api/produtividade')return rt.continue()
+  if(url.origin!==backend&&!(url.origin===here&&url.pathname==='/api/produtividade'))return rt.abort()
   const path=url.pathname
   const headers={'access-control-allow-origin':here,'access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'}
   if(rt.request().method()==='OPTIONS')return rt.fulfill({status:204,headers})
@@ -19,18 +19,18 @@ for (const kind of ['cabinet','leadership','denied']) test('Produtividade web is
   else if(path==='/auth/v1/user')body={id:identity,email:'qa@example.invalid',is_anonymous:false}
   else if(path.endsWith('/sispro_profiles'))body=[{user_id:identity,display_name:'QA fictício',role:'user',active:true}]
   else if(path.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:{processos:1,prazos:1}}
-  else if(path.endsWith('/sispro_productivity_official')){
-   const q=rt.request().postDataJSON();ops.push(q.action_arg)
-   if(q.action_arg==='capability'){
+  else if(path==='/api/produtividade'){
+   const q=rt.request().postDataJSON();ops.push(q.action)
+   if(q.action==='capability'){
     if(kind==='denied'){status=403;body={message:'denied'}}
     else body={available:true,scopeVersion:'fixture-scope-'+kind,canAccessCabinet:kind==='cabinet',institutionReports:kind==='leadership'}
    }else{
-    assert.equal(q.payload.scopeVersion,'fixture-scope-'+kind)
-    if(q.action_arg==='institution'){assert.equal(kind,'leadership');body={judicial:2,extrajudicial:1,total:3}}
+    assert.equal(q.scopeVersion,'fixture-scope-'+kind)
+    if(q.action==='institution'){assert.equal(kind,'leadership');body={judicial:2,extrajudicial:1,total:3}}
     else{
      assert.equal(kind,'cabinet')
-     if(q.action_arg==='save'){assert.equal(q.payload.expected,rev);rows.push({id:'row-qa',...q.payload.row});rev='r1'}
-     if(q.action_arg==='close'){assert.equal(q.payload.expected,rev);closed=true;rev='r2'}
+     if(q.action==='save'){assert.equal(q.expected,rev);rows.push({id:'row-qa',...q.row});rev='r1'}
+     if(q.action==='close'){assert.equal(q.expected,rev);closed=true;rev='r2'}
      body={revision:rev,rows,closed,canWrite:true,canDelete:true}
     }
    }

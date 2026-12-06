@@ -10,8 +10,8 @@ function setup(fetcher,cap=capability,mode='standard'){
 }
 test('official productivity attaches current authorized context to every operation',async()=>{
  const client=setup(async(url,init)=>{
-  assert.match(url,/sispro_productivity_official$/)
-  assert.deepEqual(JSON.parse(init.body),{action_arg:'save',month_arg:'2026-12',payload:{expected:'0',scopeVersion:'trusted-fixture'}})
+  assert.equal(url,'/api/produtividade')
+  assert.deepEqual(JSON.parse(init.body),{action:'save',month:'2026-12',expected:'0',scopeVersion:'trusted-fixture'})
   return Response.json({revision:'next',rows:[]})
  })
  assert.equal((await client.productivity({action:'save',month:'2026-12',expected:'0',scopeVersion:'forged'})).revision,'next')
