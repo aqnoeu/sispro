@@ -53,7 +53,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/productivity-drive.test.mjs tests/productivity-official-client.test.mjs tests/productivity-drive-broker.test.mjs
+      - run: node --test tests/productivity-drive.test.mjs tests/productivity-official-client.test.mjs tests/productivity-drive-broker.test.mjs tests/productivity-test-profile.test.mjs
 
   scoped-browser:
     runs-on: ubuntu-24.04

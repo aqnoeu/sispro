@@ -73,7 +73,7 @@ test('production entry resolves cabinet before Vault and never falls back to Edg
   if(action==='sispro_productivity_context'){
    if(opts.headers.Authorization==='Bearer test.bad.jwt')return Response.json({}, {status:403})
    return Response.json({uid,institutionId,cabinetId:null,level:3,activeCabinets:[],
-    driveAdmin:true,institutionReports:true,scopeVersion:'test-version'})
+    driveAdmin:true,institutionReports:true,testInstitution:opts.headers.Authorization==='Bearer test.demo.jwt',scopeVersion:'test-version'})
   }
   if(action==='sispro_drive_broker_config'){
    assert.equal(opts.headers.Authorization,'Bearer local-fixture-only')
@@ -81,13 +81,21 @@ test('production entry resolves cabinet before Vault and never falls back to Edg
   }
   assert.fail('Unexpected request '+action)
  }})
- const go=async(token)=>{
+ const go=async(token,action='drive-start')=>{
   const res={setHeader(){},status(n){this.code=n;return this},json(){return this.code}}
   return route({method:'POST',headers:{origin,'content-type':'application/json',authorization:'Bearer '+token},
-   body:{action:'drive-start'}},res)
+   body:{action}},res)
  }
  assert.equal(await go('test.bad.jwt'),403)
  assert.deepEqual(hit,['sispro_productivity_context'])
  assert.equal(await go('test.good.jwt'),403)
  assert.deepEqual(hit,['sispro_productivity_context','sispro_productivity_context','sispro_drive_broker_config'])
+ hit.length=0
+ assert.equal(await go('test.good.jwt','capability'),200)
+ assert.deepEqual(hit,['sispro_productivity_context'])
+ hit.length=0
+ assert.equal(await go('test.demo.jwt','capability'),200)
+ assert.equal(await go('test.demo.jwt','drive-start'),403)
+ assert.equal(await go('test.demo.jwt','institution'),403)
+ assert.deepEqual(hit,Array(3).fill('sispro_productivity_context'))
 })

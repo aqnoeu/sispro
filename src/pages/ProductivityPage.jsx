@@ -20,8 +20,12 @@ function download(data,type,name){
 
 export function ProductivityPage() {
  const {productivityRequest:request,currentUser}=useAuth()
- const capability=currentUser?.productivity
- const cabinet=capability ? capability.canAccessCabinet : true
+ return <ProductivityWorkspace key={currentUser?.productivity?.scopeVersion??currentUser?.uid??'local'}
+  request={request} capability={currentUser?.productivity} cloud={currentUser?.isCloud===true}/>
+}
+
+function ProductivityWorkspace({request,capability,cloud}) {
+ const cabinet=capability ? capability.canAccessCabinet : !cloud
  const institutional=capability?.institutionReports===true
  const [state,setState]=useState(null),[tab,setTab]=useState(tabs[0]),[month,setMonth]=useState(today().slice(0,7))
  const [category,setCategory]=useState(''),[term,setTerm]=useState(''),[form,setForm]=useState(null),[pending,setPending]=useState(null)
@@ -89,11 +93,11 @@ export function ProductivityPage() {
 
  return <section className="page-stack productivity-page">
   <header className="minutas-title"><div><h1>Produtividade</h1><p>Lançamentos e relatórios do gabinete</p></div>
-   <label className="productivity-month">Competência <input type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setForm(null);setPending(null)}}}/></label>
+   {sections.length>0&&<label className="productivity-month">Competência <input type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setForm(null);setPending(null)}}}/></label>}
   </header>
-  <nav aria-label="Seções de Produtividade" className="minutas-tabs">{sections.map(item=><button key={item} type="button" aria-pressed={activeTab===item} onClick={()=>navigate(item)}>{item}</button>)}</nav>
+  {sections.length>0&&<nav aria-label="Seções de Produtividade" className="minutas-tabs">{sections.map(item=><button key={item} type="button" aria-pressed={activeTab===item} onClick={()=>navigate(item)}>{item}</button>)}</nav>}
   {error&&<p className="productivity-alert" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  {activeTab==='Consolidado da procuradoria'?<section className="panel-card">
+  {!sections.length?<section className="panel-card">{cloud&&!capability?<><h2>Produtividade indisponível</h2><p>Não foi possível verificar seu acesso agora. Tente recarregar a página.</p></>:<><h2>Sem gabinete vinculado</h2><p>Os lançamentos ficam disponíveis após sua vinculação a um gabinete.</p></>}</section>:activeTab==='Consolidado da procuradoria'?<section className="panel-card">
    <h2><BarChart3 size={20}/> Consolidado da procuradoria</h2>
    {institutionReport?<p>{institutionReport.total} lançamentos: {institutionReport.judicial} judiciais e {institutionReport.extrajudicial} extrajudiciais.</p>:!error&&<p role="status">Carregando consolidado…</p>}
   </section>:!state?<section className="panel-card">{error?<button className="secondary-button" onClick={()=>{setError('');setRefresh(n=>n+1)}}>Tentar novamente</button>:'Carregando lançamentos…'}</section>:<>

@@ -43,6 +43,7 @@ export function AppRouter() {
 
           <Route path="processos" element={<ProcessosPage />} />
           {CommunicationsPage&&<Route path="comunicacoes" element={<CommunicationsPage />} />}
+          {CommunicationsPage&&!communicationProfiles&&<Route path="triagem" element={<CommunicationsPage />} />}
           <Route path="processos/:numero/autos" element={<AutosPage />} />
           <Route path="processos/:numero" element={<ProcessoDetailPage />} />
           <Route path="usuarios" element={<AdminPreviewPage kind="users" />} />
@@ -59,9 +60,9 @@ export function AppRouter() {
 }
 
 function ProtectedRoute() {
-  const {currentUser,CommunicationsPage,communicationsRole}=useAuth(),{pathname}=useLocation()
+  const {currentUser,CommunicationsPage,communicationProfiles}=useAuth(),{pathname}=useLocation()
   if(!currentUser)return <Navigate to="/login" replace/>
-  if(CommunicationsPage&&(currentUser.communicationRole==='distributor'||communicationsRole==='distributor')&&pathname!=='/comunicacoes')return <Navigate to="/comunicacoes" replace/>
+  if(CommunicationsPage&&communicationProfiles&&currentUser.communicationRole==='distributor'&&pathname!=='/comunicacoes')return <Navigate to="/comunicacoes" replace/>
   return <Outlet/>
 }
 

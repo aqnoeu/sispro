@@ -36,7 +36,7 @@ function reqBody(req){
 function contextOk(c){
  return uuid(c?.uid)&&uuid(c.institutionId)&&(c.cabinetId===null||uuid(c.cabinetId))&&
  Number.isInteger(c.level)&&c.level>=1&&c.level<=3&&typeof c.institutionReports==='boolean'&&
- typeof c.driveAdmin==='boolean'&&Array.isArray(c.activeCabinets)&&c.activeCabinets.length<=100&&c.activeCabinets.every(uuid)&&
+ typeof c.driveAdmin==='boolean'&&typeof c.testInstitution==='boolean'&&Array.isArray(c.activeCabinets)&&c.activeCabinets.length<=100&&c.activeCabinets.every(uuid)&&
  typeof c.scopeVersion==='string'&&c.scopeVersion.length>2&&c.scopeVersion.length<=260
 }
 export function createEndpoint({env=process.env,fetcher=globalThis.fetch,useBroker=false}={}){
@@ -62,6 +62,15 @@ export function createEndpoint({env=process.env,fetcher=globalThis.fetch,useBrok
    }
    const resolve=async()=>{const ctx=await rpc('sispro_productivity_context',12000);if(!contextOk(ctx))throw fault(403);return ctx}
    const context=await resolve()
+   if(command.action==='capability'){
+    if(Object.keys(command).length!==1)throw fault(400)
+    return same(res,200,{available:true,canAccessCabinet:context.cabinetId!==null,
+     institutionReports:context.institutionReports,testInstitution:context.testInstitution,level:context.level,scopeVersion:context.scopeVersion})
+   }
+   if(context.testInstitution)throw fault(403,'Esta procuradoria usa a Produtividade isolada no navegador.')
+   if(command.action==='institution'&&!context.institutionReports)throw fault(403)
+   if(command.action==='suggest'&&context.level<2)throw fault(403)
+   if(typeof command.action==='string'&&!command.action.startsWith('drive-')&&command.action!=='institution'&&context.cabinetId===null)throw fault(403)
    const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY
    if(typeof serviceKey!=='string'||!serviceKey)throw fault(503)
    async function vault(name,body){

@@ -26,3 +26,18 @@ test('CEO saves changed permission cells using composite upsert; standard user d
 const tabStore=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}}
 test('reload restores authorized PGM without password or refresh token and logout clears storage',async()=>{const storage=tabStore();const responses=[ok({access_token:'test-token',refresh_token:'must-not-persist',expires_in:300,user:{id:uid,email:'test@example.invalid'}}),ok([{user_id:uid,active:true,role:'admin',platform_role:'ceo'}]),ok([{user_id:uid,active:true}]),ok([{user_id:uid,active:true}])];const c=new CloudClient({...config,storage,fetcher:async()=>responses.shift()});await c.signIn('a','password');await c.switchProfile('pgm');const saved=JSON.parse(storage.getItem(c.storageKey));assert.equal(saved.mode,'pgm');assert.deepEqual(Object.keys(saved).sort(),['expires','mode','token','uid']);responses.push(ok({id:uid,email:'test@example.invalid'}),ok([{user_id:uid,active:true,role:'admin',platform_role:'ceo'}]),ok([{user_id:uid,active:true}]),ok([{user_id:uid,active:true}]),ok(null,204));const next=new CloudClient({...config,storage,fetcher:async()=>responses.shift()});const restored=await next.restoreSession();assert.equal(restored.profileMode,'pgm');assert.equal(restored.role,'Procurador');assert.equal(restored.isAdmin,false);await next.signOut();assert.equal(storage.getItem(next.storageKey),null)});
 test('expired or revoked restored session never authorizes',async()=>{const storage=tabStore();const c=new CloudClient({...config,storage,fetcher:async()=>ok({},401)});storage.setItem(c.storageKey,JSON.stringify({token:'x',uid,expires:Date.now()-1,mode:'pgm'}));assert.equal(await c.restoreSession(),null);storage.setItem(c.storageKey,JSON.stringify({token:'x',uid,expires:Date.now()+10000,mode:'pgm'}));assert.equal(await c.restoreSession(),null);assert.equal(storage.getItem(c.storageKey),null)});
+
+test('Communications v2 uses the authenticated selected profile, never the supplied route or payload',async()=>{
+ const {c,reply,calls}=fixture('admin')
+ reply[1]=ok([{user_id:uid,display_name:'Teste',role:'admin',active:true,platform_role:'ceo'}]);reply.splice(2)
+ reply.push(ok([{user_id:uid,active:true}]))
+ await c.signIn('a','b')
+ await assert.rejects(c.communication('list'),/não autorizado/)
+ reply.push(ok([{user_id:uid,active:true}]),ok({roles:['member','distributor'],rows:[]}))
+ await c.switchProfile('pgm')
+ await c.communication('list')
+ assert.match(calls.at(-1).url,/sispro_communication_v2$/)
+ assert.deepEqual(JSON.parse(calls.at(-1).opts.body),{operation:'list',entry:{},mode_arg:'pgm'})
+ await c.switchProfile('ceo')
+ await assert.rejects(c.communication('triage-roster'),/não autorizado/)
+})
