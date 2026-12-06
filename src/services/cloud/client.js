@@ -120,6 +120,12 @@ export class CloudClient {
     const result=await this.request('/rest/v1/rpc/sispro_judicial_grants',{token:s.token,method:'POST',body:{member_arg:member,action_arg:action,entry_arg:entry}})
     this.assertSession(s);return result
   }
+  async communication(operation,entry={}) {
+    const s=this.requireSession()
+    if(s.mode!=='standard'||!['access','list','assign','receive','return','register','triage'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
+    const result=await this.request('/rest/v1/rpc/sispro_communication',{token:s.token,method:'POST',body:{operation,entry}})
+    this.assertSession(s);return result
+  }
   async professionalProfile(action,entry={}) {
     const s=this.requireSession()
     if(!['standard','pgm'].includes(s.mode))throw new Error('Perfil profissional não autorizado.')

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AuthContext } from './auth-context'
 import { setDemoMode, initializePreview, configureCloud } from '../services/local/database'
+import { ComunicacoesPage } from '../features/comunicacoes/ComunicacoesPage'
 import { isCloud, isPreview, isLab, createPreviewData } from '../data/preview'
 import { CloudClient } from '../services/cloud/client.js'
 import { LabClient } from '../services/cloud/lab-client.js'
@@ -15,8 +16,23 @@ const localUser = Object.freeze({ uid: 'sipro-local', displayName: 'Usuário loc
 const demoUser = Object.freeze({ ...localUser, uid: 'sipro-demo-user', email: 'usuario@sipro.local', displayName: 'Usuário de demonstração', workspace: 'Setor de demonstração', sectorId: 'demo', sectorName: 'Setor de demonstração', sectorSigla: 'DEMO', isDemo: true })
 const demoAdmin = Object.freeze({ ...localUser, uid: 'sipro-demo-admin', email: 'admin@sipro.local', displayName: 'Administrador de demonstração', role: 'Administrador', workspace: 'Administração da Procuradoria', sectorId: 'pgm', sectorName: 'PGM', isAdmin: true, isDemo: true })
 
-export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null)
+export function AuthProvider({ children, fixture }) {
+  const [currentUser, setCurrentUser] = useState(()=>fixture?.user('distribuidor')??null)
+  const [communicationAccess,setCommunicationAccess]=useState(null)
+  useEffect(()=>{
+    if(fixture||!isCloud||isLab||import.meta.env.VITE_COMMUNICATIONS_ENABLED!=='true'||currentUser?.profileMode!=='standard')return
+    let active=true,running=false
+    const refresh=async()=>{if(running)return;running=true
+      try{const result=await cloud.communication('access');if(active)setCommunicationAccess(result?.roles?.length?{user:currentUser,roles:result.roles}:null)}
+      catch{if(active)setCommunicationAccess(null)}
+      finally{running=false}
+    }
+    refresh();const interval=setInterval(refresh,30000)
+    return()=>{active=false;clearInterval(interval)}
+  },[fixture,currentUser])
+  const serverCommunication=useCallback((op,entry)=>cloud.communication(op,entry),[])
+  const allowed=communicationAccess?.user===currentUser
+  const communicationsRole=allowed&&communicationAccess.roles.every(r=>r==='distributor')?'distributor':null
   const [authReady,setAuthReady]=useState(!cloud),[restoreError,setRestoreError]=useState(''),[restoreAttempt,setRestoreAttempt]=useState(0)
   useEffect(()=>{if(!cloud)return;let live=true;restoreOnce().then(user=>{if(live){setCurrentUser(user);setAuthReady(true);setRestoreError('')}}).catch(()=>{if(live)setRestoreError('Não foi possível verificar sua sessão. Confira a conexão e tente novamente.')});return()=>{live=false}},[restoreAttempt])
   function retryRestore(){setRestoreError('');setRestoreAttempt(n=>n+1)}
@@ -32,6 +48,7 @@ export function AuthProvider({ children }) {
   async function signIn(email,password) { if (!cloud) throw new Error('Login web indisponível.'); const user=await cloud.signIn(email,password); setCurrentUser(user) }
   async function switchProfile(mode) { if (!cloud) throw new Error('Subperfil indisponível.'); const user=await cloud.switchProfile(mode); setCurrentUser(user) }
   function enter(mode) {
+    if(fixture){const user=fixture.user(mode);if(user)setCurrentUser(user);return}
     if (isCloud) return
     const user = { local: localUser, user: demoUser, admin: demoAdmin }[mode]
     if (!user || (isPreview && mode === 'local')) return
@@ -42,5 +59,5 @@ export function AuthProvider({ children }) {
     if (cloud) cloud.signOut().catch(()=>{})
     setCurrentUser(null)
   }
-  return <AuthContext.Provider value={{ currentUser, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false, enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body), searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ currentUser, CommunicationsPage:fixture?.page||(allowed?ComunicacoesPage:null), communicationService:fixture?.service||(allowed?serverCommunication:null), communicationProfiles:fixture?.profiles, communicationsRole, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false, enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body), searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
 }
