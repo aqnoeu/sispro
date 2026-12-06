@@ -1,4 +1,7 @@
-import {createDriveBookStore,fault,readDriveConfiguration,uuid} from './drive-store.mjs'
+import {Buffer} from 'node:buffer'
+import {fault,uuid} from './drive-store.mjs'
+import {createInstitutionDriveConnection} from './institutional-connection.mjs'
+import {createInstitutionRegistry} from './institutional-registry.mjs'
 import {createInstitutionProductivity} from './service.mjs'
 const allowedStatuses=new Set([400,401,403,405,409,413,415,429,503])
 const MAX_INPUT=180000
@@ -6,7 +9,7 @@ const same=(res,status,value)=>res.status(status).json(value)
 const officerToken=value=>typeof value==='string'&&/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value)&&value.length<8192?value.slice(7):null
 function supabaseSettings(env){
  const url=env.PRODUCTIVITY_SUPABASE_URL||env.VITE_SUPABASE_URL,key=env.PRODUCTIVITY_SUPABASE_PUBLISHABLE_KEY||env.VITE_SUPABASE_PUBLISHABLE_KEY
- if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url||'')||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key||''))throw fault(503)
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url||'')||!(/^(?:sb_publishable_[A-Za-z0-9_-]+|[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.test(key||'')))throw fault(503)
  return {url,key}
 }
 async function boundedJson(response,max){
@@ -32,6 +35,7 @@ function reqBody(req){
 function contextOk(c){
  return uuid(c?.uid)&&uuid(c.institutionId)&&(c.cabinetId===null||uuid(c.cabinetId))&&
  Number.isInteger(c.level)&&c.level>=1&&c.level<=3&&typeof c.institutionReports==='boolean'&&
+ typeof c.driveAdmin==='boolean'&&Array.isArray(c.activeCabinets)&&c.activeCabinets.length<=100&&c.activeCabinets.every(uuid)&&
  typeof c.scopeVersion==='string'&&c.scopeVersion.length>2&&c.scopeVersion.length<=260
 }
 export function createEndpoint({env=process.env,fetcher=globalThis.fetch}={}){
@@ -57,9 +61,30 @@ export function createEndpoint({env=process.env,fetcher=globalThis.fetch}={}){
    }
    const resolve=async()=>{const ctx=await rpc('sispro_productivity_context',12000);if(!contextOk(ctx))throw fault(403);return ctx}
    const context=await resolve()
-   const config=readDriveConfiguration(env.PRODUCTIVITY_DRIVE_CONFIGURATION,context.institutionId)
-   if(!config)throw fault(403)
-   const execute=createInstitutionProductivity({context,config,store:createDriveBookStore({config,institutionId:context.institutionId,fetcher}),revalidate:resolve,
+   const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY
+   if(typeof serviceKey!=='string'||!serviceKey)throw fault(503)
+   async function vault(name,body){
+    const r=await fetcher(url+'/rest/v1/rpc/'+name,{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),
+     headers:{Authorization:'Bearer '+serviceKey,apikey:serviceKey,'Content-Type':'application/json'},body:JSON.stringify(body)})
+    if(!r.ok)throw fault(r.status===409?409:503)
+    return await boundedJson(r,20000)
+   }
+   const read=id=>vault('sispro_institution_drive_read',{target_institution:id})
+   const write=(id,rev,value)=>vault('sispro_institution_drive_write',{target_institution:id,expected_revision:rev,new_value:value})
+   const connection=createInstitutionDriveConnection({env,origin,fetcher,read,write,context,revalidate:resolve})
+   if(typeof command.action==='string'&&command.action.startsWith('drive-'))return same(res,200,await connection.command(command))
+   const credentials=await connection.getCredentials()
+   if(!credentials)throw fault(403,'A procuradoria ainda não vinculou o próprio Drive.')
+   const active=[...new Set([...(context.cabinetId?[context.cabinetId]:[]),...(context.institutionReports?context.activeCabinets:[])])]
+   const config={ledgers:Object.fromEntries(active.map(id=>[id,typeof command.month==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(command.month)?{[command.month]:{}}:{}]))}
+   const beforeWrite=async()=>{
+    const [latest,fresh]=await Promise.all([resolve(),read(context.institutionId)])
+    if(latest.scopeVersion!==context.scopeVersion||latest.cabinetId!==context.cabinetId||latest.uid!==context.uid||
+       fresh?.value?.ready!==true||fresh.value.refreshToken!==credentials.refreshToken)throw fault(409,'A autorização mudou. Reabra a planilha.')
+   }
+   const store=createInstitutionRegistry({connection:credentials,institutionId:context.institutionId,fetcher,
+    accessToken:()=>connection.accessToken(credentials),beforeWrite})
+   const execute=createInstitutionProductivity({context,config,store,revalidate:resolve,
     readWorkspace:()=>rpc('sispro_read_workspace',5*1024*1024)})
    return same(res,200,await execute(command))
   }catch(error){

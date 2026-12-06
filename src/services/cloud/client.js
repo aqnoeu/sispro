@@ -99,6 +99,12 @@ export class CloudClient {
   }
   async productivity({action,month,...payload}={}){
     const s=this.requireSession(), cap=s.user.productivity
+    if(['drive-status','drive-start','drive-complete','drive-check','drive-disconnect'].includes(action)){
+      if(!this.productivityEnabled||s.mode!=='standard')throw unauthorized('Drive institucional indisponível.')
+      const r=await this.requestProductivity(s.token,{action,...payload})
+      this.assertSession(s)
+      return r
+    }
     if(!this.productivityEnabled||s.mode!=='standard'||!cap||
        !['list','save','remove','import','close','suggest','capture','institution'].includes(action)||
        (action==='institution'?!cap.institutionReports:!cap.canAccessCabinet))throw unauthorized('Produtividade indisponível.')

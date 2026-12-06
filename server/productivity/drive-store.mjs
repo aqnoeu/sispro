@@ -1,6 +1,6 @@
 import {createCipheriv,createDecipheriv,createHmac,randomBytes} from 'node:crypto'
+import {Buffer} from 'node:buffer'
 const google='https://www.googleapis.com'
-const oauth='https://oauth2.googleapis.com/token'
 const magic='sispro-productivity-v1'
 const maxBytes=262144
 export const monthOk=x=>typeof x==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x)
@@ -21,35 +21,14 @@ async function bounded(response,max=maxBytes){
  finally{reader.releaseLock()}
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{throw fault(503)}
 }
-export function readDriveConfiguration(text,iid){
- if(!uuid(iid)||typeof text!=='string'||text.length>48384)return null
- let all;try{all=JSON.parse(text)}catch{return null}
- const c=all?.[iid]
- if(!object(c)||![c.clientId,c.clientSecret,c.refreshToken].every(configText)||!/^[0-9a-f]{64}$/.test(c.integrityKey||'')||!object(c.ledgers))return null
- const seenIds=new Set();const seenScopes=new Set()
- for(const [cab,months] of Object.entries(c.ledgers)){
-  if(!uuid(cab)||!object(months))return null
-  for(const [month,record] of Object.entries(months)){
-   if(!monthOk(month)||!object(record)||!googleId(record.folderId)||!googleId(record.genesisId)||record.driveId&&!googleId(record.driveId))return null
-   if(seenIds.has(record.genesisId)||seenScopes.has(cab+':'+month))return null
-   seenIds.add(record.genesisId);seenScopes.add(cab+':'+month)
-  }
- }
- return c
-}
-export function createDriveBookStore({config,institutionId,fetcher=globalThis.fetch}){
+export function createDriveBookStore({config,institutionId,fetcher=globalThis.fetch,accessToken,beforeWrite=async()=>{},rowLimit=250}){
  const key=Buffer.from(config.integrityKey,'hex')
  let access
  async function token(){
   if(!access)access=(async()=>{
-   const response=await fetcher(oauth,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),body:new URLSearchParams({
-    grant_type:'refresh_token',client_id:config.clientId,client_secret:config.clientSecret,refresh_token:config.refreshToken
-   })})
-   if(!response.ok)throw fault(503)
-   const r=await bounded(response,16000)
-   if(!configText(r.access_token)||r.token_type?.toLowerCase()!=='bearer')throw fault(503)
-   if(r.scope&&!String(r.scope).split(' ').includes('https://www.googleapis.com/auth/drive.file'))throw fault(503)
-   return r.access_token
+   const value=await accessToken()
+   if(!configText(value))throw fault(503)
+   return value
   })()
   return access
  }
@@ -78,7 +57,7 @@ export function createDriveBookStore({config,institutionId,fetcher=globalThis.fe
   }catch{throw fault(503)}
   if(d.schema!==magic||d.scope!==digest(s)||d.revision!==id||!googleId(d.nextId)||d.nextId===id||
      !Number.isSafeInteger(d.generation)||d.generation<1||d.generation>999999999999||
-     !Array.isArray(d.rows)||d.rows.length>250||typeof d.closed!=='boolean')throw fault(503)
+     !Array.isArray(d.rows)||d.rows.length>rowLimit||typeof d.closed!=='boolean')throw fault(503)
   return d
  }
  async function snapshot(id,s){
@@ -109,20 +88,26 @@ export function createDriveBookStore({config,institutionId,fetcher=globalThis.fe
   }
   throw fault(503,'O índice do Drive ainda está sincronizando. Tente novamente.')
  }
+ async function generate(){
+  const response=await call('/drive/v3/files/generateIds',{count:'1',space:'drive',type:'files'})
+  if(!response.ok)throw fault(503)
+  const ids=(await bounded(response,16000)).ids
+  if(!Array.isArray(ids)||ids.length!==1||!googleId(ids[0]))throw fault(503)
+  return ids[0]
+ }
  async function save(s,prior,rows,closed){
   const l=ledger(s)
-  if(!googleId(prior?.nextId)||!Array.isArray(rows)||rows.length>250||typeof closed!=='boolean')throw fault(400)
-  const generated=await call('/drive/v3/files/generateIds',{count:'1',space:'drive',type:'files'})
-  if(!generated.ok)throw fault(503)
-  const ids=(await bounded(generated,16000)).ids
-  if(!Array.isArray(ids)||ids.length!==1||!googleId(ids[0])||ids[0]===prior.nextId)throw fault(503)
-  const next={schema:magic,scope:digest(s),revision:prior.nextId,previous:prior.revision,nextId:ids[0],generation:prior.generation+1,rows,closed}
+  if(!googleId(prior?.nextId)||!Array.isArray(rows)||rows.length>rowLimit||typeof closed!=='boolean')throw fault(400)
+  const id=await generate()
+  if(id===prior.nextId)throw fault(503)
+  const next={schema:magic,scope:digest(s),revision:prior.nextId,previous:prior.revision,nextId:id,generation:prior.generation+1,rows,closed}
   const blob=encode(next,s)
   if(Buffer.byteLength(blob)>maxBytes)throw fault(413)
   const boundary='sispro_'+randomBytes(20).toString('hex')
   const meta={id:next.revision,name:padded(next.generation)+'.json',mimeType:'application/json',parents:[l.folderId],appProperties:{sisproLedger:digest(s)}}
   const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+
    '\r\n--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+blob+'\r\n--'+boundary+'--\r\n'
+  await beforeWrite()
   const result=await call('/upload/drive/v3/files',{uploadType:'multipart',supportsAllDrives:'true',fields:'id'},{
    method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body
   })
@@ -130,5 +115,5 @@ export function createDriveBookStore({config,institutionId,fetcher=globalThis.fe
   if(!result.ok||(await bounded(result,16000)).id!==next.revision)throw fault(503,'Não foi possível confirmar a gravação. Reabra a planilha antes de tentar novamente.')
   return next
  }
- return Object.freeze({head,save})
+ return Object.freeze({head,save,generate})
 }

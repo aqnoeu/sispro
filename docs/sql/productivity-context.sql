@@ -34,6 +34,8 @@ begin
  end if;
  return jsonb_build_object('uid',actor,'institutionId',institution_id_value,'cabinetId',cabinet_id_value,
   'level',access_level_value,'institutionReports',is_leadership,
+  'driveAdmin',role_name_value in ('Procurador-Geral','PGM'),
+  'activeCabinets',case when is_leadership then coalesce((select jsonb_agg(a.id order by a.id) from public.sispro_cabinets a where a.institution_id=institution_id_value and a.active),'[]'::jsonb) else '[]'::jsonb end,
   'scopeVersion',concat_ws(':',actor,member_id,institution_id_value,coalesce(cabinet_id_value::text,'-'),role_id_value,access_level_value,is_leadership));
 end;
 $$;

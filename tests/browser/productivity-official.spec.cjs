@@ -21,7 +21,10 @@ for (const kind of ['cabinet','leadership','denied']) test('Produtividade web is
   else if(path.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:{processos:1,prazos:1}}
   else if(path==='/api/produtividade'){
    const q=rt.request().postDataJSON();ops.push(q.action)
-   if(q.action==='capability'){
+   if(q.action==='drive-status'){
+    if(kind!=='leadership'){status=403;body={error:'Acesso negado'}}
+    else body={configured:true,connected:false,recoverable:false,account:''}
+   }else if(q.action==='capability'){
     if(kind==='denied'){status=403;body={message:'denied'}}
     else body={available:true,scopeVersion:'fixture-scope-'+kind,canAccessCabinet:kind==='cabinet',institutionReports:kind==='leadership'}
    }else{
@@ -52,6 +55,10 @@ for (const kind of ['cabinet','leadership','denied']) test('Produtividade web is
    await p.getByText('3 lançamentos: 2 judiciais e 1 extrajudiciais.',{exact:true}).waitFor()
    assert.equal(await p.getByRole('button',{name:'Planilha',exact:true}).count(),0)
    assert.ok(ops.includes('institution'));assert.ok(!ops.includes('list'))
+   await p.goto(here+'/#/configuracoes');await p.getByRole('button',{name:'Google Drive',exact:true}).click()
+   await p.getByRole('button',{name:'Conectar conta institucional',exact:true}).waitFor()
+   assert.equal(await p.getByLabel('ID do cliente OAuth',{exact:true}).count(),0)
+   assert.ok(ops.includes('drive-status'))
   }
  }
 })
