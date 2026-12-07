@@ -24,10 +24,10 @@ test.beforeAll(async()=>{
 test.afterAll(async()=>{if(server?.listening)await new Promise(resolve=>server.close(resolve))})
 test('Distribuidor preserva a navegação e encaminha somente por RPC',async({page})=>{
  const upstream='https://ntvxipvivhhjaebnnvcq.supabase.co',uid='00000000-0000-4000-8000-000000000001'
- const rb={id:'30000000-0000-4000-8000-000000000001',institution:'10000000-0000-4000-8000-000000000001',process:'PROC1',due:'2026-12-15',subject:'Comunicação RPC fictícia',type:'Intimação',status:'new',revision:0,history:[]}
+ const rb={id:'30000000-0000-4000-8000-000000000001',institution:'10000000-0000-4000-8000-000000000001',process:'0000001-00.2026.8.08.0001',processClass:'Procedimento comum',due:'2026-12-15',subject:'Comunicação RPC fictícia',type:'Intimação',status:'new',revision:0,history:[]}
  const assignee='00000000-0000-4000-8000-000000000002'
  let assigned=false,manual=null
- const manualEntry={institution:rb.institution,origin:'oficio',reference:'72/2026',process:'000001/2026',type:'Ofício',subject:'Comunicação cadastrada no teste',due:'2026-12-23'}
+ const manualEntry={institution:rb.institution,origin:'oficio',reference:'72/2026',process:'000001/2026',type:'Ofício',processClass:'Execução fiscal',subject:'Comunicação cadastrada no teste',due:'2026-12-23'}
  const manualId='30000000-0000-4000-8000-000000000002'
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url())
@@ -49,6 +49,10 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
    manual={...rb,...manualEntry,id:manualId}
    return out({id:manualId,created})
   }
+  if(body.operation==='triage'){
+   expect(body.entry).toEqual({id:rb.id,revision:0})
+   return out({institutionId:rb.institution,procuradores:[{id:assignee,nome:'Ana Fictícia',oab:'1001',uf:'ES',ativo:true,institutionId:rb.institution}]})
+  }
   expect(body).toEqual({mode_arg:'standard',operation:'assign',entry:{id:rb.id,revision:0,assignee}})
   assigned=true
   return out({})
@@ -62,7 +66,24 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
  await expect(page.getByRole('heading',{name:'Comunicações',exact:true})).toBeVisible()
  await expect(menu.getByRole('button',{name:'Processos',exact:true})).toBeVisible()
  await expect(page.getByLabel('Perfil fictício')).toHaveCount(0)
- await page.getByRole('button',{name:'Encaminhar',exact:true}).click()
+ await expect(menu.getByRole('button',{name:'Triagem',exact:true})).toHaveCount(0)
+ await expect(page.getByRole('button',{name:'Fila de triagem (1)'})).toBeVisible()
+ await page.getByLabel('Filtrar por classe processual').selectOption('Procedimento comum')
+ await page.getByRole('button',{name:'Triar e encaminhar',exact:true}).click()
+ const {PDFDocument,StandardFonts}=require('pdf-lib')
+ const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica)
+ for(const lines of [['Poder Judiciário','Número: '+rb.process,'Classe: Procedimento Comum'],['Contestação','ANA FICTÍCIA','Procuradora Municipal','OAB/ES nº 1.001','Num. 12345672 - Pág. 1']]){
+  const p=pdf.addPage()
+  lines.forEach((text,i)=>p.drawText(text,{font,x:45,y:750-i*22,size:12}))
+ }
+ await page.getByLabel('PDF dos autos').setInputFiles({name:'autos-ficticios.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())})
+ await page.getByRole('checkbox',{name:/Confirmei que o PDF/}).check()
+ await page.getByRole('button',{name:'Analisar PDF'}).click()
+ await expect(page.getByText('Sugestão para conferência:',{exact:true})).toBeVisible()
+ await expect(page.getByText('Classe na capa dos autos:',{exact:false})).toContainText('Procedimento Comum')
+ await expect(page.getByText('OAB/ES 1001 · 1 peça(s)',{exact:false})).toBeVisible()
+ await expect(page.getByLabel('Procurador',{exact:true})).toHaveValue('')
+ expect(assigned).toBe(false)
  await page.getByLabel('Procurador',{exact:true}).selectOption(assignee)
  await page.getByRole('button',{name:'Confirmar encaminhamento'}).click()
  await expect(page.getByText('Nenhuma comunicação nesta caixa.')).toBeVisible()
@@ -73,18 +94,20 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
   await page.getByLabel('Referência do documento').fill(manualEntry.reference)
   await page.getByLabel('Número do processo').fill(manualEntry.process)
   await page.getByLabel('Tipo de comunicação').fill(manualEntry.type)
+  await page.getByLabel('Classe processual (opcional)',{exact:true}).fill(manualEntry.processClass)
   await page.getByLabel('Assunto',{exact:true}).fill(manualEntry.subject)
   await page.getByLabel('Vencimento informado').fill(manualEntry.due)
   await page.getByRole('button',{name:'Confirmar cadastro'}).click()
   await expect(page.getByRole('status')).toContainText(expected)
  }
- await register('Comunicação cadastrada em Novas.')
+ await register('Comunicação incluída na fila de triagem.')
  await register('Esta comunicação já estava cadastrada.')
  await expect(page.getByRole('heading',{name:manualEntry.subject})).toHaveCount(1)
  await expect(page.getByText('Ofício · 72/2026')).toBeVisible()
+ await expect(page.getByLabel('Filtrar por classe processual').getByRole('option',{name:'Execução fiscal'})).toHaveCount(1)
 })
 
-for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triagem da Procuradoria de Teste':'Membro comum abre caixa pessoal e Triagem sem opção de distribuir',async({page})=>{
+for(const pgm of [false,true])test(pgm?'Só trocar do CEO para Procurador não libera a fila':'Membro comum abre a caixa pessoal, não a fila de triagem',async({page})=>{
  const upstream='https://ntvxipvivhhjaebnnvcq.supabase.co',uid='00000000-0000-4000-8000-000000000001'
  const inst=pgm?'10000000-0000-4000-8000-000000000099':'10000000-0000-4000-8000-000000000001'
  const roles=pgm?['member','procurador']:['member']
@@ -112,9 +135,8 @@ for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triag
   const body=req.postDataJSON();operations.push(body.operation)
   expect(body.mode_arg).toBe(pgm?'pgm':'standard')
   if(body.operation==='access')return out({available:true,roles})
-  if(body.operation==='list')return out({available:true,roles,rows:[],recipients:[],manualInstitutions:[],archivedRows:pgm?[{id:'legacy-row',subject:'Histórico preservado',process:'7/2026',due:'2026-12-18',deadlineId:'legacy-deadline',history:[]}]:[],triageInstitutions:[{id:inst,name:'Instituição fictícia'}]})
-  expect(body).toEqual({mode_arg:pgm?'pgm':'standard',operation:'triage-roster',entry:{institution:inst}})
-  return out({institutionId:inst,procuradores:[{id:uid,nome:'Ana Fictícia',oab:'1001',uf:'ES',ativo:true,institutionId:inst}]})
+  if(body.operation==='list')return out({available:true,roles,rows:[],recipients:[],manualInstitutions:[],archivedRows:pgm?[{id:'legacy-row',subject:'Histórico preservado',process:'7/2026',due:'2026-12-18',deadlineId:'legacy-deadline',history:[]}]:[],triageInstitutions:[]})
+  throw Error('Unexpected operation: '+body.operation)
  })
  await page.goto(origin+'/#/login')
  await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid')
@@ -127,7 +149,7 @@ for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triag
  }
  await menu.getByRole('button',{name:'Comunicações',exact:true}).click()
  await expect(page.getByRole('button',{name:'Minhas',exact:true})).toBeVisible()
- await expect(page.getByRole('button',{name:/^Novas/})).toHaveCount(0)
+ await expect(page.getByRole('button',{name:/^Fila de triagem/})).toHaveCount(0)
  await expect(page.getByRole('button',{name:/^Devolvidas/})).toHaveCount(0)
  await expect(page.getByRole('button',{name:'Cadastrar comunicação'})).toHaveCount(0)
  if(pgm){
@@ -135,17 +157,12 @@ for(const pgm of [false,true])test(pgm?'CEO abre somente a comunicação e triag
   await expect(page.getByText('Histórico preservado',{exact:true})).toBeVisible()
   await expect(page.getByRole('link',{name:'Abrir em Minutas'})).toHaveAttribute('href',/#\/minutas\?prazo=legacy-deadline$/)
  }else await expect(page.getByText(/Comunicações arquivadas/)).toHaveCount(0)
- await menu.getByRole('button',{name:'Triagem',exact:true}).click()
- await expect(page).toHaveURL(/#\/triagem$/)
- await expect(page.getByRole('heading',{name:'Triagem',exact:true})).toBeVisible()
- const {PDFDocument,StandardFonts}=require('pdf-lib')
- const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage()
- ;['Contestação','ANA FICTÍCIA','Procurador Municipal','OAB/ES nº 1.001','Num. 12345672 - Pág. 1'].forEach((text,i)=>p.drawText(text,{font,x:45,y:750-i*22,size:12}))
- await page.getByLabel('PDF dos autos').setInputFiles({name:'autos-ficticios.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())})
- await page.getByRole('button',{name:'Analisar PDF'}).click()
- await expect(page.getByText('OAB/ES 1001 · 1 peça(s)',{exact:false})).toBeVisible()
- await expect(page.getByRole('button',{name:'Encaminhar',exact:true})).toHaveCount(0)
- expect(operations).toContain('triage-roster')
+ await expect(menu.getByRole('button',{name:'Triagem',exact:true})).toHaveCount(0)
+ await page.evaluate(()=>{location.hash='/triagem'})
+ await expect(page).toHaveURL(/#\/comunicacoes$/)
+ await expect(page.getByRole('button',{name:/^Fila de triagem/})).toHaveCount(0)
+ await expect(page.getByLabel('PDF dos autos')).toHaveCount(0)
+ expect(operations).not.toContain('triage-roster')
  if(pgm){
   await page.getByRole('button',{name:'Trocar para CEO'}).click()
   await expect(menu.getByRole('button',{name:'Triagem',exact:true})).toHaveCount(0)

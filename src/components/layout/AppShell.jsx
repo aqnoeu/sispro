@@ -35,8 +35,7 @@ function Workspace() {
   const isCeo=currentUser?.profileMode==='ceo'
   const distributor=Boolean(CommunicationsPage&&communicationProfiles&&currentUser?.communicationRole==='distributor')
   const communicationItem={path:'/comunicacoes',label:'Comunicações'}
-  const triageItem={path:'/triagem',label:'Triagem'}
-  const operationalItems=CommunicationsPage?navigationItems.flatMap(item=>item.path==='/processos'?[item,communicationItem,...(communicationProfiles?[]:[triageItem])]:[item]):navigationItems
+  const operationalItems=CommunicationsPage?navigationItems.flatMap(item=>item.path==='/processos'?[item,communicationItem]:[item]):navigationItems
   const baseItems=distributor?[communicationItem]:isCeo ? [{path:'/',label:'Gestão da plataforma'},{path:'/usuarios',label:'Administração interna'},{path:'/setores',label:'Instituições'}] : isAdmin ? [...adminNavigationItems, ...operationalItems.filter(item => item.path !== '/')] : operationalItems
   const items=!distributor&&!isCeo&&(currentUser?.productivityMenu||currentUser?.productivity)?[...baseItems,{path:'/produtividade',label:'Produtividade',description:'Lançamentos e relatórios do gabinete'}]:baseItems
   const isReadOnlyJurisprudenciaRoute = location.pathname === '/jurisprudencia' || /^\/jurisprudencia\/(precedentes|pareceres|teses|referencias)\//.test(location.pathname)
@@ -70,7 +69,7 @@ function Workspace() {
       return <ProcessoDetailPage />
     }
 
-    if (CommunicationsPage&&['/comunicacoes','/triagem'].includes(location.pathname)) return <CommunicationsPage />
+    if (CommunicationsPage&&location.pathname==='/comunicacoes') return <CommunicationsPage />
     if (location.pathname === '/produtividade') return <Outlet />
     if (location.pathname === '/minutas') return <MinutasPage />
 

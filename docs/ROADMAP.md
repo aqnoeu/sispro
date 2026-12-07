@@ -1,5 +1,8 @@
 # Roteiro — Sistema Procuradorias
 
+## Candidata Web 1.21.0 — fila de triagem em Comunicações
+- Comunicações recebe a fila de triagem de novas intimações e devoluções; somente Distribuidor e Procurador-Geral titular da instituição podem acessá-la. Menu Triagem separado removido. A classe é opcional no cadastro e está disponível para filtrar a fila. A contagem de manifestações depende da análise local do PDF; quem tria escolhe o destino sem encaminhamento automático. Sem novas operações judiciais reais.
+
 ## Candidata Web 1.20.3 — funções do Procurador-Geral
 - PGM e Procurador-Geral recebem acesso operacional às mecânicas habilitadas da própria procuradoria: Processos, Prazos/Minutas, Agenda, Autos e Jurisprudência. A mesma regra vale para a Procuradoria de Teste. O backend aplica os níveis efetivos também no recebimento de comunicações, na Produtividade, no perfil e na biblioteca de minutas. Não altera vínculos, permissões de assessores, dados, Drive ou acesso à administração geral do Sispro.
 
