@@ -1,4 +1,10 @@
 # Comunicações: validação local
+
+## Fila de triagem Web (1.21.0)
+A entrada de novas intimações e as devoluções ficam na fila em Comunicações. A aba do menu principal e a análise isolada foram retiradas. Distribuidores veem a fila sob sua responsabilidade; o Procurador-Geral titular pode ver a fila da própria instituição. Assessor do gabinete, outro vínculo institucional ou grant legado de distribuição não dão acesso à triagem. As comunicações atribuídas continuam na seção Minhas.
+
+A classe processual, quando informada no cadastro, aparece no cartão e no encaminhamento, com filtro na fila. Quando identificável, a classe da capa do PDF aparece para conferência, sem substituir a classe cadastrada. A triagem usa as peças assinadas encontradas no PDF local, com contagem por procurador; a sugestão não é atribuição nem seleção automática. O destinatário é escolhido e confirmado manualmente. O PDF e as contagens não são enviados. Não habilita recebimento nem protocolo real em tribunal; o cadastro manual continua disponível.
+
 A rota e o menu estão disponíveis exclusivamente na execução com `--mode communications-fixture` em loopback. Os builds web, preview, Lab e Windows não incluem nem ativam os perfis de teste. Não há chave, tabela, requisição ao Supabase, calendário de feriados presumido, chamada ao tribunal ou protocolo nesta entrega.
 
 ## Reproduzir

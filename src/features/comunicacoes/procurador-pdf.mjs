@@ -147,15 +147,21 @@ export function extrairAtuacaoPaginas(pages,{index}={}){
  return groups.map(g=>toDocument(g,index)).filter(Boolean)
 }
 
-function confirmCoverProcess(pages){
- const found=new Set()
+function coverDetails(pages){
+ const found=new Set(),classes=new Set()
  for(const p of pages.slice(0,4)){
   if(marker(p.texto))break
   const text=lines(p.texto).slice(0,60).join('\n')
   if(!/\b(?:poder judiciario|processo judicial eletronico|pje|tribunal de justica)\b/.test(normalized(text.replace(/\n/g,' '))))continue
-  for(const m of text.matchAll(/^(?:N[uú]mero(?:\s+do\s+processo)?|Processo(?:\s+Judicial)?(?:\s+n[º°.o])?)\s*:\s*(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})\s*$/gim))found.add(m[1])
+  const numbers=[...text.matchAll(/^(?:N[uú]mero(?:\s+do\s+processo)?|Processo(?:\s+Judicial)?(?:\s+n[º°.o])?)\s*:\s*(\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})\s*$/gim)].map(m=>m[1])
+  for(const number of numbers)found.add(number)
+  if(numbers.length===1)for(const m of text.matchAll(/^Classe(?:[ \t]+processual)?[ \t]*:[ \t]*([^\n]+)$/gim)){
+   const value=m[1].trim().replace(/[ \t]+/g,' ')
+   if(value.length>0&&value.length<=160&&!/[\u0000-\u001f]/.test(value))classes.add(value)
+  }
  }
- return found.size===1?[...found][0]:null
+ const processNumber=found.size===1?[...found][0]:null
+ return {processNumber,...(processNumber&&classes.size===1?{processClass:[...classes][0]}:{})}
 }
 function textFromItems(items){
  const rows=new Map()
@@ -245,7 +251,7 @@ export async function extrairAtuacaoProcuradorPdf(file,{index,grupos,signal,onPr
   abort(signal)
   if(visited&&visited<pdf.numPages&&visited%10!==0)onProgress(visited,pdf.numPages)
   return {documents:extrairAtuacaoPaginas(pages,{index}),diagnostics:{paginasLidas,paginasPuladas,paginasSemTexto,
-   totalPaginas:pdf.numPages,limiteAtingido:visited<pdf.numPages,ocrDisponivel:false,processNumber:confirmCoverProcess(pages)}}
+   totalPaginas:pdf.numPages,limiteAtingido:visited<pdf.numPages,ocrDisponivel:false,...coverDetails(pages)}}
  }catch(e){abort(signal);throw e}
  finally{signal?.removeEventListener('abort',destroyed);try{await task.destroy()}catch{abort(signal)}}
 }

@@ -36,4 +36,5 @@ jobs:
             -f tests/sql/comunicacoes-pgm-operational-fixture.sql \
             -f docs/sql/institutional-profile-parity.sql -f docs/sql/test-workspace-parity.sql \
             -f docs/sql/productivity-context.sql -f docs/sql/pgm-operational-permissions.sql \
-            -f tests/sql/comunicacoes-pgm-operational.sql
+            -f tests/sql/comunicacoes-pgm-operational.sql \
+            -f docs/sql/comunicacoes-fila-triagem.sql -f tests/sql/comunicacoes-fila-triagem.sql

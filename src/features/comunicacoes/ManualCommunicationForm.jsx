@@ -12,7 +12,7 @@ export function ManualCommunicationForm({institutions,onCancel,onSubmit}){
   event.preventDefault()
   if(busy)return
   const form=new FormData(event.currentTarget)
-  const entry=Object.fromEntries(['institution','origin','reference','process','type','subject','due'].map(key=>[key,String(form.get(key)??'').trim()]))
+  const entry=Object.fromEntries(['institution','origin','reference','process','type','subject','due','processClass'].map(key=>[key,String(form.get(key)??'').trim()]))
   setBusy(true);setError('')
   try{await onSubmit(entry)}
   catch(e){setError(e.status===409?'Já existe um cadastro com essa referência. Confira os dados informados.':e.message)}
@@ -26,6 +26,7 @@ export function ManualCommunicationForm({institutions,onCancel,onSubmit}){
   <label>Referência do documento<input name="reference" required maxLength={120} placeholder="Ex.: SEMUS · 72/2026" /></label>
   <label>Número do processo<input name="process" required maxLength={25} placeholder="Número exato cadastrado para o procurador" /></label>
   <label>Tipo de comunicação<input name="type" required maxLength={100} placeholder="Ex.: Intimação" /></label>
+  <label>Classe processual (opcional)<input name="processClass" maxLength={160} placeholder="Ex.: Execução fiscal" /></label>
   <label>Assunto<input name="subject" required maxLength={300}/></label>
   <label>Vencimento informado<input name="due" type="date" required/></label>
   {error&&<p role="alert">{error}</p>}
