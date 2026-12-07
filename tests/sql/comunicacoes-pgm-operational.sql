@@ -14,7 +14,8 @@ insert into public.sispro_roles(id,institution_id,name) values
  ('20000000-0000-4000-8400-000000000003','10000000-0000-4000-8400-000000000002','Assessor do Procurador-Geral');
 insert into public.sispro_members(user_id,institution_id,role_id)
 select u.id,r.institution_id,r.id from auth.users u join public.sispro_roles r
- on right(r.id::text,1)=right(u.id::text,1) and u.id::text like '00000000-0000-4000-8400-%';
+ on r.id=('20000000-0000-4000-8400-00000000000'||right(u.id::text,1))::uuid
+ where u.id::text like '00000000-0000-4000-8400-%';
 insert into public.sispro_institution_mechanics
 select id,m,k from public.sispro_institutions cross join (values ('processos',true),('prazos',true),('autos',true),('agenda',false),('jurisprudencia',true),('usuarios',true)) a(m,k)
 where id::text like '10000000-0000-4000-8400-%';
