@@ -69,12 +69,13 @@ test('institutional menus show in the isolated PGM workspace but not in the CEO 
  test.skip(process.env.TEST_INSTITUTIONAL_MENUS!=='true','Feature flags required on fixture build.')
  await mock(page,{ceo:true})
  await login(page)
- const labels=['Comunicações','Triagem','Produtividade']
+ const labels=['Comunicações','Produtividade']
  for(const name of labels)await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0)
  await page.getByRole('button',{name:'Instituições',exact:true}).click()
  await page.getByRole('button',{name:'Acessar Procuradoria de Teste'}).click()
  await page.getByRole('button',{name:'Acessar como Procurador',exact:true}).click()
  for(const name of labels)await expect(page.getByRole('button',{name,exact:true})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Triagem',exact:true})).toHaveCount(0)
  await page.getByRole('button',{name:'Produtividade',exact:true}).click()
  await expect(page.getByRole('heading',{name:'Produtividade',exact:true})).toBeVisible()
  await page.getByRole('button',{name:'Trocar para CEO',exact:true}).click()
