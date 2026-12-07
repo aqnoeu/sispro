@@ -4,6 +4,7 @@ on:
     paths:
       - 'docs/sql/comunicacoes*.sql'
       - 'docs/sql/professional-profile.sql'
+      - 'docs/sql/pgm-operational-permissions.sql'
       - 'tests/sql/comunicacoes-*'
       - '.github/workflows/comunicacoes-sql.yml'
 permissions:
@@ -31,3 +32,8 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f tests/sql/professional-fixture.sql -f tests/sql/comunicacoes-fixture.sql -f docs/sql/granular-workspace.sql -f docs/sql/professional-profile.sql -f docs/sql/comunicacoes.sql -f docs/sql/comunicacoes-cargos.sql -f tests/sql/comunicacoes-regression.sql -f tests/sql/comunicacoes-cargos.sql -f docs/sql/comunicacoes-acesso.sql -f tests/sql/comunicacoes-acesso.sql -f docs/sql/comunicacoes-paridade.sql -f tests/sql/comunicacoes-paridade.sql
           bash tests/sql/comunicacoes-concurrency.sh
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres \
+            -f tests/sql/comunicacoes-pgm-operational-fixture.sql \
+            -f docs/sql/institutional-profile-parity.sql -f docs/sql/test-workspace-parity.sql \
+            -f docs/sql/productivity-context.sql -f docs/sql/pgm-operational-permissions.sql \
+            -f tests/sql/comunicacoes-pgm-operational.sql
