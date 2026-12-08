@@ -1,5 +1,8 @@
 # Roteiro — Sistema Procuradorias
 
+## Segurança comercial — MFA configurável (candidata, não publicada)
+- Políticas independentes por procuradoria e administração geral, controladas pelo CEO. Padrão desligado; alteração exige confirmação AAL2 do CEO. Código e SQL em revisão; não aplicar à produção antes da homologação de autenticação, endpoints, recuperação e regressão. Lab descontinuado. Ver [MFA-POLITICA.md](MFA-POLITICA.md).
+
 ## Candidata Web 1.21.0 — fila de triagem em Comunicações
 - Comunicações recebe a fila de triagem de novas intimações e devoluções; somente Distribuidor e Procurador-Geral titular da instituição podem acessá-la. Menu Triagem separado removido. A classe é opcional no cadastro e está disponível para filtrar a fila. A contagem de manifestações depende da análise local do PDF; quem tria escolhe o destino sem encaminhamento automático. Sem novas operações judiciais reais.
 

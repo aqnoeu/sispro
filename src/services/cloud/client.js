@@ -1,11 +1,14 @@
 // Supabase Auth and Data API. Per-tab access-token restoration, never passwords or refresh tokens.
+import {readMfaStatus,prepareMfa,verifyMfa,discardMfa} from './mfa.mjs'
 const unauthorized=message=>Object.assign(new Error(message),{status:403})
 export class CloudClient {
-  constructor({ url, key, fetcher = (...args) => globalThis.fetch(...args), storage = null, productivityEnabled = false }) {
+  constructor({ url, key, fetcher = (...args) => globalThis.fetch(...args), storage = null, productivityEnabled = false, mfaEnabled = false }) {
     this.url = String(url || '').replace(/\/$/, '')
     this.key = String(key || '')
     this.fetcher = (...args) => fetcher(...args)
     this.session = null
+    this.mfaEnabled=mfaEnabled
+    this.pendingMfa=null
     this.storage=storage
     this.productivityEnabled=productivityEnabled
     this.storageKey='sispro-web-session-v1:'+this.url
@@ -53,12 +56,29 @@ export class CloudClient {
     return response.status === 204 ? null : response.json()
   }
   async signIn(email, password) {
+    await discardMfa(this)
     this.session = null
     this.clearSavedSession()
     const auth = await this.request('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })
     if (!auth?.access_token || !auth?.user?.id || !Number.isFinite(auth.expires_in) || auth.expires_in <= 0) throw new Error('Sessão inválida.')
     const s = { token: auth.access_token, uid: auth.user.id, expires: Date.now() + auth.expires_in * 1000 }
-    try{return await this.authorizeSession(s,auth.user)}catch(e){try{await this.request('/auth/v1/logout?scope=local',{token:s.token,method:'POST'})}catch{/* session discarded */}throw e}
+    try{if(this.mfaEnabled){const status=await readMfaStatus(this,s.token);if(status.required&&!status.aal2){await prepareMfa(this,s);return null}}return await this.authorizeSession(s,auth.user)}catch(e){try{await this.request('/auth/v1/logout?scope=local',{token:s.token,method:'POST'})}catch{/* session discarded */}throw e}
+  }
+  async startMfaStepUp(){
+    const s=this.requireSession()
+    if(!this.mfaEnabled||s.mode!=='ceo')throw unauthorized('Acesso não autorizado.')
+    await prepareMfa(this,s)
+    this.assertSession(s)
+    this.session=null;this.clearSavedSession()
+    return this.pendingMfa.view
+  }
+  async verifyMfa(code,factorId){return verifyMfa(this,code,factorId)}
+  async cancelMfa(){await discardMfa(this)}
+  async mfaPolicy(action='list',scope=null,required=null){
+    const s=this.requireSession()
+    if(!this.mfaEnabled||s.mode!=='ceo')throw unauthorized('Acesso não autorizado.')
+    const result=await this.request('/rest/v1/rpc/sispro_mfa_policy',{token:s.token,method:'POST',body:{action_arg:action,scope_arg:scope,required_arg:required}})
+    this.assertSession(s);return result
   }
   async authorizeSession(s,authUser){
       const rows = await this.request('/rest/v1/sispro_profiles?select=user_id,display_name,role,active,platform_role&user_id=eq.' + encodeURIComponent(s.uid), { token:s.token })
@@ -136,7 +156,7 @@ export class CloudClient {
     if((pgm?s.pgmProductivity:s.user.productivity)?.scopeVersion!==cap.scopeVersion)throw unauthorized('Lotação alterada.')
     return result
   }
-  async signOut() { const s=this.session; this.session=null; this.clearSavedSession(); if (s) await this.request('/auth/v1/logout?scope=local',{token:s.token,method:'POST'}) }
+  async signOut() { await discardMfa(this); const s=this.session; this.session=null; this.clearSavedSession(); if (s) await this.request('/auth/v1/logout?scope=local',{token:s.token,method:'POST'}) }
   async switchProfile(mode) {
     const s=this.requireSession()
     if (!['ceo','pgm'].includes(mode)||s.user.profileMode!=='ceo'||!s.user.canTestPgm) throw new Error('Subperfil não autorizado.')

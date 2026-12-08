@@ -1,0 +1,35 @@
+name: MFA - politica institucional isolada
+on:
+  pull_request:
+    paths:
+      - 'src/services/cloud/**'
+      - 'src/components/admin/MfaPolicyControls.jsx'
+      - 'src/components/ui/MfaChallenge.jsx'
+      - 'docs/sql/mfa-policy.sql'
+      - 'tests/mfa.test.mjs'
+      - 'tests/sql/mfa-policy-*'
+      - '.github/workflows/mfa-policy.yml'
+permissions:
+  contents: read
+jobs:
+  mfa:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Testes unitarios MFA
+        run: node --test tests/mfa.test.mjs
+      - name: Politicas SQL e RLS com dados ficticios
+        env:
+          PGPASSWORD: fixture-password
+        run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f tests/sql/mfa-policy-fixture.sql -f docs/sql/mfa-policy.sql -f tests/sql/mfa-policy-regression.sql
