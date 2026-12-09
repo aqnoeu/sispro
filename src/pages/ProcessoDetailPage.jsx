@@ -3,6 +3,7 @@ import { canAccess } from '../utils/mechanicAccess.js'
 import { ArrowLeft, ArrowUpRight, Save, Plus, Trash2, FolderOpen, Tags, CalendarClock, ClipboardList, History, FilePenLine, CheckCircle2, Send } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ProcessHistoryButton } from '../components/ui/ProcessHistory'
 import { CollectionStatus } from '../components/ui/CollectionStatus'
 import { useAuth } from '../contexts/useAuth'
 import {
@@ -295,6 +296,7 @@ export function ProcessoDetailPage({embedded=false}={}) {
               <ArrowUpRight size={16} aria-hidden="true"/> Abrir documento
             </a>
           ) : null}
+          <ProcessHistoryButton key={processo?.documentId} processId={processo?.documentId}/>
         </div>
       </section>}
 

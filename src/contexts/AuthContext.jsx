@@ -9,6 +9,8 @@ const cloud = isCloud ? new CloudClient({url:import.meta.env.VITE_SUPABASE_URL,k
 let restoring=null
 function restoreOnce(){if(!restoring)restoring=cloud.restoreSession().finally(()=>{restoring=null});return restoring}
 if (cloud) configureCloud(cloud)
+const processHistory=cloud&&import.meta.env.VITE_PROCESS_HISTORY_ENABLED==='approved'?
+ (...args)=>cloud.processHistory(...args):undefined
 if (isPreview) initializePreview(createPreviewData())
 
 const localUser = Object.freeze({ uid: 'sipro-local', displayName: 'Usuário local', role: 'Procurador', workspace: 'Procuradoria', sectorId: 'local', sectorName: 'Procuradoria', sectorSigla: 'PGM', isAdmin: false })
@@ -48,5 +50,5 @@ export function AuthProvider({ children, fixture }) {
     if (cloud) cloud.signOut().catch(()=>{})
     setCurrentUser(null)
   }
-  return <AuthContext.Provider value={{ currentUser, CommunicationsPage:fixture?.page||(allowed?ComunicacoesPage:null), communicationService:fixture?.service||(allowed?serverCommunication:null), communicationProfiles:fixture?.profiles, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false, enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body), productivityRequest:cloud?productionRequest:undefined, searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ currentUser, processHistory, CommunicationsPage:fixture?.page||(allowed?ComunicacoesPage:null), communicationService:fixture?.service||(allowed?serverCommunication:null), communicationProfiles:fixture?.profiles, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false, enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body), productivityRequest:cloud?productionRequest:undefined, searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
 }

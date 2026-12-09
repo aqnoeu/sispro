@@ -1,0 +1,53 @@
+name: Histórico do processo — PostgreSQL isolado
+on:
+  pull_request:
+    paths:
+      - 'docs/sql/process-history.sql'
+      - 'tests/sql/process-history-*'
+      - 'tests/browser/process-history.spec.cjs'
+      - 'src/components/ui/ProcessHistory*'
+      - '.github/workflows/process-history.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Captura, atribuição, consulta e isolamento
+        env:
+          PGPASSWORD: fixture-password
+        run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f tests/sql/process-history-fixture.sql -f docs/sql/process-history.sql -f tests/sql/process-history-regression.sql
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      VITE_SUPABASE_URL: https://ntvxipvivhhjaebnnvcq.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+      VITE_PROCESS_HISTORY_ENABLED: approved
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.59.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build --mode web
+      - name: Autos no celular e consulta sem acesso a Autos
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4177 >/tmp/process-history-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4177/ >/dev/null && break; sleep 1; done
+          npx playwright test tests/browser/process-history.spec.cjs --workers=1 --reporter=line
