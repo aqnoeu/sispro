@@ -66,7 +66,7 @@ jobs:
             -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
             -e API_EXTERNAL_URL=http://127.0.0.1:9999 -e GOTRUE_SITE_URL=http://127.0.0.1:9999 \
             -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
-            -e 'GOTRUE_DB_DATABASE_URL=postgres://postgres:fixture-password@127.0.0.1:5432/postgres?sslmode=disable' \
+            -e 'GOTRUE_DB_DATABASE_URL=postgres://postgres:fixture-password@127.0.0.1:5432/postgres?sslmode=disable&search_path=auth%2Cpublic' \
             -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_AUD=authenticated \
             -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e "GOTRUE_JWT_SECRET=$jwt" \
             -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_DISABLE_SIGNUP=true \
@@ -91,6 +91,11 @@ jobs:
           curl -fsS http://127.0.0.1:3100/ >/dev/null || { docker logs --tail 40 sispro-mfa-rest; exit 1; }
       - name: Login, TOTP e recuperação com serviços reais
         run: node --test tests/integration/mfa-auth.test.mjs
+      - name: Diagnóstico dos serviços descartáveis
+        if: failure()
+        run: |
+          docker logs sispro-mfa-auth 2>&1 | jq -Rr 'fromjson? | select(.level=="error") | {msg,error}' || true
+          docker logs --tail 20 sispro-mfa-rest 2>&1 || true
       - name: Remover serviços descartáveis
         if: always()
         run: docker rm -f sispro-mfa-auth sispro-mfa-rest 2>/dev/null || true
