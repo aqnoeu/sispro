@@ -196,6 +196,17 @@ export class CloudClient {
     if(Object.keys(changes).length)await this.request('/rest/v1/rpc/'+rpc,{token:s.token,method:'POST',body:{expected_revision:state.revision,changes}})
     this.assertSession(s)
   }
+  async processHistory(processId,operation,{opening=null,before=null,filter=null}={}) {
+    const s=this.requireSession()
+    if(!['standard','pgm'].includes(s.mode)||!['open','list'].includes(operation))throw Error('Histórico não autorizado.')
+    const result=await this.request('/rest/v1/rpc/sispro_process_history',{token:s.token,method:'POST',
+      body:{mode_arg:s.mode,process_arg:processId,operation_arg:operation,opening_arg:opening,before_arg:before,filter_arg:filter}})
+    this.assertSession(s)
+    if(operation==='list'&&(!Array.isArray(result)||result.length>51||result.some(r=>typeof r?.id!=='string'||!/^\d+$/.test(r.id)||
+      typeof r.name!=='string'||typeof r.action!=='string'||typeof r.date!=='string'||!Number.isFinite(Date.parse(r.date)))))throw Error('Histórico indisponível.')
+    if(operation==='open'&&result?.recorded!==true)throw Error('Abertura não registrada.')
+    return result
+  }
   async judicialGrants(member,action,entry={}) {
     const s=this.requireSession()
     if(s.mode!=='ceo')throw Error('Acesso administrativo não autorizado.')

@@ -7,6 +7,7 @@ on:
       - 'src/components/ui/MfaChallenge.jsx'
       - 'docs/sql/mfa-policy.sql'
       - 'tests/mfa.test.mjs'
+      - 'tests/browser/mfa.spec.cjs'
       - 'tests/integration/mfa-auth*'
       - 'tests/sql/mfa-policy-*'
       - '.github/workflows/mfa-policy.yml'
@@ -99,3 +100,26 @@ jobs:
       - name: Remover serviços descartáveis
         if: always()
         run: docker rm -f sispro-mfa-auth sispro-mfa-rest 2>/dev/null || true
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      VITE_SUPABASE_URL: https://fixture.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+      VITE_MFA_POLICY_ENABLED: approved
+      VITE_PROCESS_HISTORY_ENABLED: approved
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.59.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build --mode web
+      - name: Validação de MFA, cadastro móvel e Histórico no mesmo build
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4177 >/tmp/mfa-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4177/ >/dev/null && break; sleep 1; done
+          npx playwright test tests/browser/mfa.spec.cjs tests/browser/process-history.spec.cjs --workers=1 --reporter=line

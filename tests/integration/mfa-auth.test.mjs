@@ -69,6 +69,7 @@ function seedProfiles(ceo,member,other){
 }
 async function complete(client,view){
  assert.ok(typeof view?.secret==='string'&&view.secret.length>0,'fixture enrollment returned no secret')
+ assert.match(view.qr??'',/^data:image\/svg\+xml(?:;charset=utf-8,|;base64,)/,'Auth must return a usable local QR image')
  const windowLeft=30000-Date.now()%30000
  if(windowLeft<3000)await delay(windowLeft+100)
  return client.verifyMfa(currentTotp(view.secret),view.factors[0].id)

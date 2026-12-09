@@ -6,22 +6,30 @@ export async function readMfaStatus(client,token){
  if(typeof x?.required!=='boolean'||typeof x?.aal2!=='boolean')throw fail('Não foi possível verificar a política de segurança.')
  return x
 }
+// Treat the provider QR only as a local, inert image, never as HTML or a remote URL.
+function qrImage(value){
+ if(typeof value!=='string'||value.length>100000)return null
+ if(/^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value
+ const decoded=value.startsWith('data:image/svg+xml;utf-8,')?value.slice('data:image/svg+xml;utf-8,'.length):value
+ if(!/^\s*(?:<\?xml[^?]*\?>\s*)?<svg[\s>]/i.test(decoded))return null
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(decoded)
+}
 export async function prepareMfa(client,s){
  if(!s||s.expires<=Date.now())throw fail('Sessão expirada.')
  const user=await client.request('/auth/v1/user',{token:s.token})
  if(user?.id!==s.uid||user.is_anonymous)throw fail('Identidade não autorizada.')
  const factors=Array.isArray(user.factors)?user.factors:[]
  let available=factors.filter(f=>f.status==='verified'&&f.factor_type==='totp'&&validId(f.id)).map((f,i)=>({id:f.id,name:'Autenticador '+(i+1)}))
- let secret=null
+ let secret=null,qr=null
  if(!available.length){
   if(factors.some(f=>f.status==='verified'))throw fail('A conta possui outro tipo de verificação. Solicite suporte.')
   // Only unverified TOTP factors belonging to the current user can be removed.
   for(const f of factors.filter(f=>f.status==='unverified'&&f.factor_type==='totp'&&validId(f.id)))await client.request('/auth/v1/factors/'+f.id,{token:s.token,method:'DELETE'})
   const f=await client.request('/auth/v1/factors',{token:s.token,method:'POST',body:{factor_type:'totp',friendly_name:'Sistema Procuradorias',issuer:'Sistema Procuradorias'}})
   if(!validId(f?.id)||typeof f?.totp?.secret!=='string'||!/^[A-Z2-7]+=*$/i.test(f.totp.secret))throw fail('Não foi possível cadastrar o autenticador.')
-  available=[{id:f.id,name:'Novo autenticador'}];secret=f.totp.secret
+  available=[{id:f.id,name:'Novo autenticador'}];secret=f.totp.secret;qr=qrImage(f.totp.qr_code)
  }
- client.pendingMfa={token:s.token,uid:s.uid,expires:s.expires,view:{factors:available,secret}}
+ client.pendingMfa={token:s.token,uid:s.uid,expires:s.expires,view:{factors:available,secret,qr}}
  return client.pendingMfa.view
 }
 export async function discardMfa(client){
