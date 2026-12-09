@@ -12,7 +12,11 @@ create or replace function sispro_private.mfa_base_session_valid() returns boole
  select auth.uid() is not null and not coalesce(auth.jwt()->>'is_anonymous'='true',false) and exists(
  select 1 from auth.sessions s join public.sispro_profiles p on p.user_id=s.user_id
  where s.user_id=auth.uid() and s.id::text=auth.jwt()->>'session_id' and p.active and (s.not_after is null or s.not_after>now())
- and (p.sessions_revoked_before is null or s.created_at>p.sessions_revoked_before))
+ and (p.sessions_revoked_before is null or s.created_at>p.sessions_revoked_before)
+ -- A signed AAL2 token may outlive a deleted factor. Recheck its live session binding.
+ and (auth.jwt()->>'aal' is distinct from 'aal2' or (
+  s.aal='aal2' and exists(select 1 from auth.mfa_factors f where f.id=s.factor_id and f.user_id=s.user_id and f.status='verified')
+ )))
 $$;
 create or replace function sispro_private.mfa_required() returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from sispro_private.mfa_policy p where p.required and (
