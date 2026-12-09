@@ -7,6 +7,7 @@ on:
       - 'src/components/ui/MfaChallenge.jsx'
       - 'docs/sql/mfa-policy.sql'
       - 'tests/mfa.test.mjs'
+      - 'tests/integration/mfa-auth*'
       - 'tests/sql/mfa-policy-*'
       - '.github/workflows/mfa-policy.yml'
 permissions:
@@ -33,3 +34,63 @@ jobs:
         env:
           PGPASSWORD: fixture-password
         run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f tests/sql/mfa-policy-fixture.sql -f docs/sql/mfa-policy.sql -f tests/sql/mfa-policy-regression.sql
+  auth-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 8
+    env:
+      PGHOST: 127.0.0.1
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGPASSWORD: fixture-password
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Iniciar serviços locais de homologação
+        run: |
+          set -euo pipefail
+          jwt="$(openssl rand -hex 32)"
+          echo "::add-mask::$jwt"
+          echo "SISPRO_MFA_FIXTURE_JWT=$jwt" >> "$GITHUB_ENV"
+          psql -X -v ON_ERROR_STOP=1 -f tests/integration/mfa-auth-fixture.sql
+          docker run -d --network host --name sispro-mfa-auth \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 -e GOTRUE_SITE_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e 'GOTRUE_DB_DATABASE_URL=postgres://postgres:fixture-password@127.0.0.1:5432/postgres?sslmode=disable' \
+            -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_JWT_AUD=authenticated \
+            -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e "GOTRUE_JWT_SECRET=$jwt" \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_DISABLE_SIGNUP=true \
+            -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_MFA_TOTP_ENROLL_ENABLED=true -e GOTRUE_MFA_TOTP_VERIFY_ENABLED=true \
+            supabase/gotrue:v2.199.0 >/dev/null
+          for n in $(seq 1 35); do
+            if curl -fsS http://127.0.0.1:9999/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:9999/health >/dev/null || { docker logs --tail 40 sispro-mfa-auth; exit 1; }
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/mfa-policy.sql
+          docker run -d --network host --name sispro-mfa-rest \
+            -e 'PGRST_DB_URI=postgres://authenticator:fixture-rest@127.0.0.1:5432/postgres?sslmode=disable' \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 -e "PGRST_JWT_SECRET=$jwt" \
+            postgrest/postgrest:v14.18 >/dev/null
+          for n in $(seq 1 35); do
+            if curl -fsS http://127.0.0.1:3100/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3100/ >/dev/null || { docker logs --tail 40 sispro-mfa-rest; exit 1; }
+      - name: Login, TOTP e recuperação com serviços reais
+        run: node --test tests/integration/mfa-auth.test.mjs
+      - name: Remover serviços descartáveis
+        if: always()
+        run: docker rm -f sispro-mfa-auth sispro-mfa-rest 2>/dev/null || true

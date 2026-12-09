@@ -1,6 +1,7 @@
 # Roteiro — Sistema Procuradorias
 
 ## Segurança comercial — MFA configurável (candidata, não publicada)
+- CI descartável com Supabase Auth e Data API para validar cadastro TOTP, sessão e recuperação assistida após perda do autenticador. Não usa o projeto oficial.
 - Restauração de sessão revalida a exigência de MFA antes de ler o perfil. Sessões salvas sem segundo fator voltam ao login quando a política passa a exigir a verificação.
 - Políticas independentes por procuradoria e administração geral, controladas pelo CEO. Padrão desligado; alteração exige confirmação AAL2 do CEO. Código e SQL em revisão; não aplicar à produção antes da homologação de autenticação, endpoints, recuperação e regressão. Lab descontinuado. Ver [MFA-POLITICA.md](MFA-POLITICA.md).
 
