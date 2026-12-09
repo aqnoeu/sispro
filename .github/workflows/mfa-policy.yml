@@ -104,7 +104,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
-      VITE_SUPABASE_URL: https://fixture.supabase.co
+      VITE_SUPABASE_URL: https://ntvxipvivhhjaebnnvcq.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
       VITE_MFA_POLICY_ENABLED: approved
       VITE_PROCESS_HISTORY_ENABLED: approved

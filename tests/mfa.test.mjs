@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {CloudClient} from '../src/services/cloud/client.js'
 import {readMfaStatus,prepareMfa,verifyMfa,discardMfa} from '../src/services/cloud/mfa.mjs'
 const factor='12345678-1234-1234-1234-123456789abc',challenge='12345678-1234-1234-1234-123456789abd'
-function mock({enrolled=true,aal2=true}={}){
+function mock({enrolled=true,aal2=true,qrCode=null}={}){
  const calls=[],client={pendingMfa:null,session:null,clearSavedSession(){},async authorizeSession(s,u){this.session=s;return u},async request(path,opts){
  calls.push({path,opts})
  if(path.endsWith('/user'))return {id:'user',factors:enrolled?[{id:factor,status:'verified',factor_type:'totp'}]:[]}
- if(path.endsWith('/factors'))return {id:factor,totp:{secret:'ABCDEF2345'}}
+ if(path.endsWith('/factors'))return {id:factor,totp:{secret:'ABCDEF2345',qr_code:qrCode}}
  if(path.endsWith('/challenge'))return {id:challenge}
  if(path.endsWith('/verify'))return {access_token:'verified',expires_in:60}
  if(path.endsWith('/sispro_mfa_status'))return {required:true,aal2:opts.token==='verified'&&aal2}
@@ -87,4 +87,13 @@ test('the unactivated feature does not call the new RPC when restoring',async()=
  const {client,paths}=restoringClient({mfaEnabled:false})
  assert.equal((await client.restoreSession()).role,'CEO')
  assert.deepEqual(paths,['/auth/v1/user','/rest/v1/sispro_profiles','/rest/v1/sispro_test_pgm_workspaces'])
+})
+
+test('provider SVG prologue is dropped and remote QR URLs are not accepted',async()=>{
+ const svg='<svg xmlns="http://www.w3.org/2000/svg"><rect width="3" height="3"/></svg>'
+ const local=mock({enrolled:false,qrCode:'<?xml version="1.0"?>\n<!-- provider metadata -->\n'+svg})
+ const view=await prepareMfa(local.client,local.s)
+ assert.equal(decodeURIComponent(view.qr.split(',')[1]),svg)
+ const remote=mock({enrolled:false,qrCode:'https://example.invalid/qr'})
+ assert.equal((await prepareMfa(remote.client,remote.s)).qr,null)
 })

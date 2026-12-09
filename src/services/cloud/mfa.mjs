@@ -8,11 +8,12 @@ export async function readMfaStatus(client,token){
 }
 // Treat the provider QR only as a local, inert image, never as HTML or a remote URL.
 function qrImage(value){
- if(typeof value!=='string'||value.length>100000)return null
+ if(typeof value!=='string'||value.length>1000000)return null
  if(/^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return value
- const decoded=value.startsWith('data:image/svg+xml;utf-8,')?value.slice('data:image/svg+xml;utf-8,'.length):value
- if(!/^\s*(?:<\?xml[^?]*\?>\s*)?<svg[\s>]/i.test(decoded))return null
- return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(decoded)
+ if(!value.trimStart().startsWith('<')&&!value.startsWith('data:image/svg+xml;utf-8,'))return null
+ const start=value.search(/<svg[\s>]/i), end=value.lastIndexOf('</svg>')
+ if(start<0||end<start)return null
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(value.slice(start,end+6))
 }
 export async function prepareMfa(client,s){
  if(!s||s.expires<=Date.now())throw fail('Sessão expirada.')

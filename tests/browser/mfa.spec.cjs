@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test')
 const origin='http://127.0.0.1:4177'
-const supabase=process.env.VITE_SUPABASE_URL??'https://fixture.supabase.co'
+const supabase=process.env.VITE_SUPABASE_URL??'https://ntvxipvivhhjaebnnvcq.supabase.co'
 const uid='00000000-0000-0000-0000-000000000088'
 const factor='00000000-0000-0000-0000-000000000089'
 const challenge='00000000-0000-0000-0000-000000000090'
