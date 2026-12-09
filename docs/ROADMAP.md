@@ -1,6 +1,7 @@
 # Roteiro — Sistema Procuradorias
 
 ## Segurança comercial — MFA configurável (candidata, não publicada)
+- Restauração de sessão revalida a exigência de MFA antes de ler o perfil. Sessões salvas sem segundo fator voltam ao login quando a política passa a exigir a verificação.
 - Políticas independentes por procuradoria e administração geral, controladas pelo CEO. Padrão desligado; alteração exige confirmação AAL2 do CEO. Código e SQL em revisão; não aplicar à produção antes da homologação de autenticação, endpoints, recuperação e regressão. Lab descontinuado. Ver [MFA-POLITICA.md](MFA-POLITICA.md).
 
 ## Candidata Web 1.21.0 — fila de triagem em Comunicações

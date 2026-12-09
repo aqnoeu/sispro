@@ -20,7 +20,22 @@ export class CloudClient {
     let saved;try{saved=JSON.parse(this.storage?.getItem(this.storageKey)||'null')}catch{this.clearSavedSession();return null}
     if(!saved)return null
     if(typeof saved.token!=='string'||!saved.token||typeof saved.uid!=='string'||!Number.isFinite(saved.expires)||saved.expires<=Date.now()){this.clearSavedSession();return null}
-    try{const authUser=await this.request('/auth/v1/user',{token:saved.token});if(authUser?.id!==saved.uid||authUser.is_anonymous)throw unauthorized('Sessão não autorizada.');const user=await this.authorizeSession({token:saved.token,uid:authUser.id,expires:saved.expires},authUser);if(saved.mode==='pgm'&&user.canTestPgm)return await this.switchProfile('pgm');return user}catch(e){this.session=null;if(e.status===401||e.status===403){this.clearSavedSession();return null}throw e}
+    try {
+      const authUser=await this.request('/auth/v1/user',{token:saved.token})
+      if(authUser?.id!==saved.uid||authUser.is_anonymous)throw unauthorized('Sessão não autorizada.')
+      if(this.mfaEnabled){
+        const status=await readMfaStatus(this,saved.token)
+        // Start MFA only after a fresh sign-in. Restoring an old tab must not enroll a factor.
+        if(status.required&&!status.aal2)throw unauthorized('Entre novamente para confirmar sua identidade.')
+      }
+      const user=await this.authorizeSession({token:saved.token,uid:authUser.id,expires:saved.expires},authUser)
+      if(saved.mode==='pgm'&&user.canTestPgm)return await this.switchProfile('pgm')
+      return user
+    }catch(e){
+      this.session=null
+      if(e.status===401||e.status===403){this.clearSavedSession();return null}
+      throw e
+    }
   }
   pgmUser(session){
     const {user,institutional,pgmProductivity}=session
