@@ -54,4 +54,4 @@ jobs:
       - run: |
           npx vite preview --host 127.0.0.1 --port 4181 --strictPort >/tmp/header-search-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS "$OFFICIAL_TEST_ORIGIN/" >/dev/null && break; sleep 1; done
-          npx playwright test tests/browser/official.spec.cjs --workers=1 --reporter=line -g 'busca de processos no cabeçalho'
+          npx playwright test tests/browser/official.spec.cjs --workers=1 --reporter=line -g 'busca de processos no cabeçalho|Aba Processos Web'

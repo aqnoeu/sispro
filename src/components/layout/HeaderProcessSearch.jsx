@@ -76,7 +76,7 @@ export function HeaderProcessSearch({ lookup, pinned }) {
     <form id="header-process-search-form" className="header-case-search__form" role="search" aria-label="Busca de processos" inert={!active} onSubmit={submit}>
       <div className="header-case-search__field">
         <Search size={17} aria-hidden="true"/>
-        <input ref={input} aria-label="Número do processo" placeholder="Buscar pelo número do processo" value={query} inputMode="numeric" autoComplete="off" maxLength={40} onChange={event => {
+        <input ref={input} aria-label="Número do processo para busca" placeholder="Buscar pelo número do processo" value={query} inputMode="numeric" autoComplete="off" maxLength={40} onChange={event => {
           sequence.current += 1
           setFeedback(null)
           setQuery(event.target.value)

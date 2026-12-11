@@ -1,6 +1,7 @@
 # Roteiro — Sistema Procuradorias
 
 ## Candidata Web 1.24.0 — busca e cards no cabeçalho
+- A aba Processos Web fica para consulta e organização, sem criação avulsa. Minutas mantém cadastro de prazos individual e em lote; Autos existentes, registros e a edição desktop não mudam.
 - Busca CNJ fixa no Painel, lupa expansível nas demais páginas, sem cards de Pendências e Jurisprudência. Com acesso aos Autos, card completo; sem acesso, CNJ, procurador e “Autos restritos” sem link.
 - O servidor reaproveita o espaço autorizado e as atribuições institucionais de Comunicações, sem cruzar procuradorias. Não inclui compartilhamento dos autos legados entre contas. Migração e ativação pendentes; ver [Busca de processos](BUSCA-INSTITUCIONAL-E-SIGILO.md).
 

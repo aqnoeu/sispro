@@ -8,7 +8,7 @@ Candidata Web, sem alterações no Drive, no controle de acesso dos autos ou no 
 - **Card restrito:** só número e procurador; no lugar do botão, texto **Autos restritos**. Nenhum campo reservado, link, PDF ou identificador de armazenamento sai no retorno. A mesma procura em outra instituição não vê o registro.
 - A procura institucional mínima usa atribuições já encaminhadas ou recebidas em Comunicações. Não trata conta de OCR, responsável sugerido pela IA ou comunicação devolvida como atribuição válida. Atribuições simultâneas divergentes mostram responsável não informado. Para um registro visível no próprio espaço sem atribuição, usa o responsável cadastrado.
 - Casos legados não distribuídos e salvos na conta de outra pessoa continuam fora da busca institucional. A candidata não cruza espaços de trabalho legados, não presume classificação de sigilo e não amplia permissões do Drive. Para abrir autos entre contas, permanece necessário vincular o processo institucional ao registro e ao armazenamento corretos, com autorização no servidor.
-- Classe e valor da causa são opcionais no novo cadastro Web. A leitura da capa só os sugere quando estão explicitamente rotulados. Não há preenchimento retroativo automático.
+- Classe e valor da causa aparecem quando já constam no registro; não há preenchimento retroativo automático. Na Web, a aba Processos não oferece criação avulsa. A importação nos Autos existentes e o cadastro de prazos em Minutas permanecem.
 
 ## Habilitação controlada
 

@@ -1,5 +1,6 @@
 const {test,expect}=require('@playwright/test');
 const url=(process.env.OFFICIAL_TEST_ORIGIN||'https://sispro-eight.vercel.app').replace(/\/$/,'')+'/';
+const legacyStandalone=process.env.TEST_LEGACY_STANDALONE_PROCESS==='true';
 const uid='00000000-0000-4000-8000-000000000001';
 const mechs=['processos','prazos','agenda','jurisprudencia','autos','usuarios','setores','gabinetes'];
 async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],memberWrites=[]}={}){
@@ -45,7 +46,7 @@ async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],mem
 }
 async function login(page){await page.goto(url);await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('qa-fixture-password');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page.getByRole('button',{name:'Menu do usuário',exact:true})).toBeVisible();}
 test('official public page requires login',async({page})=>{await page.goto(url+'#/processos');await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible();await expect(page.getByRole('button',{name:'Entrar',exact:true})).toBeEnabled();await expect(page.getByText('Acesso exclusivo a contas autorizadas. Não há cadastro público.')).toBeVisible()});
-for(const level of [0,1,2,3])test('official UI fixture level '+level,async({page})=>{await mock(page,{level});await login(page);const menu=page.getByRole('button',{name:'Processos',exact:true});if(level===0){await expect(menu).toHaveCount(0);await page.evaluate(()=>location.hash='/processos');await expect.poll(()=>new URL(page.url()).hash).toBe('#/')}else{await expect(menu).toBeVisible();await menu.click();const button=page.getByRole('button',{name:'Cadastrar Processo',exact:true});await expect(button).toBeVisible();if(level===1)await expect(button).toBeDisabled();else await expect(button).toBeEnabled()}});
+for(const level of [0,1,2,3])test('official UI fixture level '+level,async({page})=>{await mock(page,{level});await login(page);const menu=page.getByRole('button',{name:'Processos',exact:true});if(level===0){await expect(menu).toHaveCount(0);await page.evaluate(()=>location.hash='/processos');await expect.poll(()=>new URL(page.url()).hash).toBe('#/')}else{await expect(menu).toBeVisible();await menu.click();const button=page.getByRole('button',{name:'Cadastrar Processo',exact:true});await expect(page.getByRole('heading',{name:'Monitoramento processual e prioridades'})).toBeVisible();if(!legacyStandalone)await expect(button).toHaveCount(0);else if(level===1)await expect(button).toBeDisabled();else await expect(button).toBeEnabled()}});
 test('CEO changes the institutional role on mobile without changing the account',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  const memberWrites=[];
@@ -132,15 +133,30 @@ test('compact account menu and no switch for normal user',async({page})=>{await 
 
 test('account header icons follow institutional white-on-blue rule',async({page})=>{await mock(page,{ceo:true});await login(page);const trigger=page.getByRole('button',{name:'Menu do usuário'});await expect(trigger.locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)');await expect(page.getByRole('button',{name:'Trocar para Procurador'}).locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)');await trigger.click();await expect(page.getByRole('button',{name:'Perfil',exact:true}).locator('svg')).toHaveCSS('stroke','rgb(0, 107, 154)');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Trocar para Procurador'}).click();await expect(page.getByRole('button',{name:'Trocar para CEO'}).locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)');await expect(page.getByRole('button',{name:'Menu do usuário'}).locator('svg')).toHaveCSS('stroke','rgb(255, 255, 255)')});
 
-test('process creation fits desktop and saves without deadline',async({page})=>{await page.setViewportSize({width:1366,height:768});await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador',exact:true}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('button',{name:'Cadastrar Processo',exact:true}).click();const d=page.getByRole('dialog',{name:'Cadastrar processo'});await expect(d.getByRole('button',{name:'Ler PDF'})).toBeVisible();await expect(d.getByRole('button',{name:'Salvar processo'})).toBeInViewport();expect(await d.locator('.work-dialog__body').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBeTruthy();for(const [k,v] of [['Número CNJ','0000001-00.2026.8.08.0011'],['Nome da parte','Parte fictícia']])await d.getByLabel(k,{exact:true}).fill(v);const save=page.waitForRequest(r=>r.url().endsWith('/rpc/sispro_pgm_write_workspace')&&r.method()==='POST');await d.getByRole('button',{name:'Salvar processo'}).click();const data=(await save).postDataJSON().changes;const row=Object.values(data.processos).find(r=>r.numero==='0000001-00.2026.8.08.0011');expect(row).toBeTruthy();expect(row.prazo||'').toBe('');await expect(d).toHaveCount(0)});
+test('process creation fits desktop and saves without deadline',async({page})=>{test.skip(!legacyStandalone,'Cadastro avulso foi retirado da Web; fluxo desktop inalterado.');await page.setViewportSize({width:1366,height:768});await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador',exact:true}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('button',{name:'Cadastrar Processo',exact:true}).click();const d=page.getByRole('dialog',{name:'Cadastrar processo'});await expect(d.getByRole('button',{name:'Ler PDF'})).toBeVisible();await expect(d.getByRole('button',{name:'Salvar processo'})).toBeInViewport();expect(await d.locator('.work-dialog__body').evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBeTruthy();for(const [k,v] of [['Número CNJ','0000001-00.2026.8.08.0011'],['Nome da parte','Parte fictícia']])await d.getByLabel(k,{exact:true}).fill(v);const save=page.waitForRequest(r=>r.url().endsWith('/rpc/sispro_pgm_write_workspace')&&r.method()==='POST');await d.getByRole('button',{name:'Salvar processo'}).click();const data=(await save).postDataJSON().changes;const row=Object.values(data.processos).find(r=>r.numero==='0000001-00.2026.8.08.0011');expect(row).toBeTruthy();expect(row.prazo||'').toBe('');await expect(d).toHaveCount(0)});
 
-test('reload keeps PGM and current route; explicit logout clears session',async({page})=>{await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador'}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await expect(page.getByRole('button',{name:'Cadastrar Processo',exact:true})).toBeVisible();const before=page.url();await page.reload();await expect(page.getByRole('button',{name:'Trocar para CEO'})).toBeVisible();await expect(page.getByRole('button',{name:'Cadastrar Processo',exact:true})).toBeVisible();expect(page.url()).toBe(before);await page.getByRole('button',{name:'Menu do usuário'}).click();await page.getByRole('button',{name:'Sair',exact:true}).click();await page.reload();await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible()});
+test('Aba Processos Web não tem cadastro avulso nem em lote; Minutas mantém prazos',async({page})=>{
+ test.skip(legacyStandalone,'Requer a candidata Web.')
+ const numero='0000001-00.2026.8.08.0011'
+ await mock(page,{ceo:true,seed:{processos:{qa:{numero,parte:'Parte fictícia',ownerUid:uid}}}})
+ await login(page)
+ await page.getByRole('button',{name:'Trocar para Procurador',exact:true}).click()
+ await page.getByRole('button',{name:'Processos',exact:true}).click()
+ await expect(page.getByRole('link',{name:'Acessar autos de '+numero})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Cadastrar Processo',exact:true})).toHaveCount(0)
+ await expect(page.getByRole('link',{name:'Cadastro em Lote',exact:true})).toHaveCount(0)
+ await page.getByRole('button',{name:'Minutas',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Cadastrar prazo',exact:true})).toBeVisible()
+ await expect(page.getByRole('link',{name:'Cadastro em Lote',exact:true})).toBeVisible()
+})
+
+test('reload keeps PGM and current route; explicit logout clears session',async({page})=>{await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador'}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await expect(page.getByRole('heading',{name:'Monitoramento processual e prioridades'})).toBeVisible();const before=page.url();await page.reload();await expect(page.getByRole('button',{name:'Trocar para CEO'})).toBeVisible();await expect(page.getByRole('heading',{name:'Monitoramento processual e prioridades'})).toBeVisible();expect(page.url()).toBe(before);await page.getByRole('button',{name:'Menu do usuário'}).click();await page.getByRole('button',{name:'Sair',exact:true}).click();await page.reload();await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible()});
 
 test('autos toolbar is white, compact, read-only labels and export in menu',async({page})=>{await page.setViewportSize({width:1366,height:768});const numero='0000001-00.2026.8.08.0011';await mock(page,{ceo:true,seed:{processos:{qa:{numero,parte:'Parte fictícia',assunto:'Saúde',orgao:'Fazenda Pública',andamentoAtual:'Fazer',ownerUid:uid}}}});await login(page);await page.getByRole('button',{name:'Trocar para Procurador'}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('link',{name:'Acessar autos de '+numero}).click();const bar=page.locator('.case-header');await expect(bar).toBeVisible();await expect(bar).toHaveCSS('background-color','rgb(255, 255, 255)');expect((await bar.boundingBox()).height).toBeLessThanOrEqual(56);const tags=bar.getByLabel('Etiquetas do processo');await expect(tags.getByText('Saúde',{exact:true})).toBeVisible();await expect(tags.getByRole('button')).toHaveCount(0);await expect(bar.getByRole('button',{name:'Baixar autos (ZIP)'})).toHaveCount(0);await bar.getByRole('button',{name:'Menu do processo'}).click();await expect(bar.getByRole('button',{name:'Baixar autos (ZIP)'})).toBeVisible()});
 
 test('autos fill available viewport without bottom gap or page scroll',async({page})=>{const numero='0000001-00.2026.8.08.0011';await mock(page,{ceo:true,seed:{processos:{qa:{numero,parte:'Parte fictícia',assunto:'Saúde',orgao:'Fazenda Pública',andamentoAtual:'Fazer',ownerUid:uid}}}});await login(page);await page.getByRole('button',{name:'Trocar para Procurador'}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('link',{name:'Acessar autos de '+numero}).click();await expect(page.locator('.case-split')).toBeVisible();for(const [width,height] of [[1920,1080],[1366,768],[1024,768]]){await page.setViewportSize({width,height});await expect.poll(async()=>Math.abs((await page.locator('.case-split').boundingBox()).y+(await page.locator('.case-split').boundingBox()).height-height)).toBeLessThanOrEqual(2);expect(await page.evaluate(()=>document.documentElement.scrollHeight-window.innerHeight)).toBeLessThanOrEqual(2);await expect(page.locator('.case-pdf-area')).toBeVisible()}await page.locator('.case-identity').click();await expect(page.locator('#case-details')).toBeVisible();await expect.poll(async()=>{const b=await page.locator('.case-split').boundingBox();return Math.abs(b.y+b.height-768)}).toBeLessThanOrEqual(2)});
 
-test('imports a synthetic PJe PDF and separates its pieces without deadlines',async({page})=>{
+test('imports a synthetic PJe PDF and separates its pieces without deadlines',async({page})=>{test.skip(!legacyStandalone,'Cadastro avulso foi retirado da Web; fluxo desktop inalterado.');
  const {PDFDocument,StandardFonts}=require('pdf-lib');
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
  const sheets=[['Número: 0000001-00.2026.8.08.0011','A. B. C. (REQUERENTE) ADVOGADA FICTÍCIA (ADVOGADO)','Assunto: Saúde'],['Petição inicial','Num. 123456 - Pág. 1'],['Continuação','Num. 123456 - Pág. 2'],['Decisão','Num. 234567 - Pág. 1']];
@@ -163,7 +179,7 @@ test('compact autos tree and actions in process menu',async({page})=>{await page
 
 test('tree resize by drag and keyboard persists and timeline dots are centered',async({page})=>{await page.setViewportSize({width:1680,height:900});const numero='0000001-00.2026.8.08.0011';await mock(page,{ceo:true,seed:{processos:{qa:{numero,parte:'Parte fictícia',assunto:'Saúde',orgao:'Fazenda Pública',ownerUid:uid,historico:[{descricao:'Cadastro inicial do processo',data:'2026-11-27'}]}}}});await login(page);await page.getByRole('button',{name:'Trocar para Procurador'}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('link',{name:'Acessar autos de '+numero}).click();const tree=page.getByRole('complementary',{name:'Árvore do processo'}),divider=page.getByRole('separator',{name:'Ajustar largura da árvore'});await expect(divider).toBeVisible();await expect(divider).toHaveAttribute('aria-valuenow','330');const b=await divider.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+100,b.y+b.height/2,{steps:10});await page.mouse.up();await expect(divider).toHaveAttribute('aria-valuenow','430');expect((await tree.boundingBox()).width).toBeCloseTo(430,0);await divider.focus();await page.keyboard.press('ArrowLeft');await expect(divider).toHaveAttribute('aria-valuenow','414');await page.reload();await expect(divider).toHaveAttribute('aria-valuenow','414');const dot=tree.locator('.case-event-dot').first(),card=tree.locator('.case-event-card').first();await expect(dot).toHaveCSS('width','8px');await expect(dot.locator('svg')).toHaveCount(0);await expect(card).toHaveCSS('border-radius','8px');const d=await dot.boundingBox(),c=await card.boundingBox();expect(Math.abs(d.y+d.height/2-c.y-c.height/2)).toBeLessThanOrEqual(1);await expect(card).toBeVisible();const event=tree.locator('.case-event').first();expect(await event.evaluate(e=>[getComputedStyle(e,'::before').display,getComputedStyle(e,'::after').display])).toEqual(['none','none']);await divider.dblclick();await expect(divider).toHaveAttribute('aria-valuenow','330');await page.setViewportSize({width:700,height:900});await expect(divider).toBeHidden()});
 
-test('process registration wraps its content without empty space beneath actions',async({page})=>{
+test('process registration wraps its content without empty space beneath actions',async({page})=>{test.skip(!legacyStandalone,'Cadastro avulso foi retirado da Web; fluxo desktop inalterado.');
  await mock(page,{ceo:true});await login(page);await page.getByRole('button',{name:'Trocar para Procurador',exact:true}).click();await page.getByRole('button',{name:'Processos',exact:true}).click();await page.getByRole('button',{name:'Cadastrar Processo',exact:true}).click();
  const d=page.getByRole('dialog',{name:'Cadastrar processo'});
  for(const [width,height] of [[1920,1080],[1366,768],[1024,768]]){
@@ -236,7 +252,7 @@ test.describe('busca de processos no cabeçalho (candidata)',()=>{
    const number='0000001-00.2026.8.08.0011'
    await mock(page,{ceo:true,seed:{processos:{qa:{numero:number,parte:'Parte fictícia',assunto:'Saúde',ownerUid:uid,responsavel:'Procuradora Fictícia',classe:'Procedimento comum',valorCausa:'R$ 15.000,00'}}}})
    await login(page)
-   const field=page.getByRole('textbox',{name:'Número do processo',exact:true})
+   const field=page.getByRole('textbox',{name:'Número do processo para busca',exact:true})
    await expect(field).toHaveCount(0)
    await page.getByRole('button',{name:'Trocar para Procurador',exact:true}).click()
    await expect(field).toBeVisible()
@@ -274,7 +290,7 @@ test.describe('busca de processos no cabeçalho (candidata)',()=>{
  test('Card restrito omite a parte, a classe, o valor e qualquer link',async({page})=>{
    await mock(page,{level:1})
    await login(page)
-   const field=page.getByRole('textbox',{name:'Número do processo',exact:true})
+   const field=page.getByRole('textbox',{name:'Número do processo para busca',exact:true})
    await field.fill('00000010020268080011')
    await field.press('Enter')
    const card=page.getByRole('article',{name:'Resultado da busca'})
@@ -289,7 +305,7 @@ test.describe('busca de processos no cabeçalho (candidata)',()=>{
    await page.setViewportSize({width:390,height:844})
    await mock(page,{level:3})
    await login(page)
-   const field=page.getByRole('textbox',{name:'Número do processo',exact:true})
+   const field=page.getByRole('textbox',{name:'Número do processo para busca',exact:true})
    await expect(field).toBeInViewport()
    await page.evaluate(()=>{location.hash='/agenda'})
    await page.getByRole('button',{name:'Buscar processos',exact:true}).click()
