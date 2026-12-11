@@ -58,7 +58,6 @@ export function ProcessoDetailPage({embedded=false}={}) {
   const processosCollection = useCollectionData({
     collectionName: 'processos',
     fallbackData: fallbackProcessos,
-    clientFilter: isAdmin ? null : (item) => canAccessOwnedRow(item, currentUser),
   })
   const tagsCollection = useCollectionData({
     collectionName: 'tags',
@@ -69,24 +68,23 @@ export function ProcessoDetailPage({embedded=false}={}) {
   const prazosCollection = useCollectionData({
     collectionName: 'prazos',
     fallbackData: fallbackPrazos,
-    clientFilter: isAdmin ? null : (item) => canAccessOwnedRow(item, currentUser),
   })
 
   const processo = useMemo(
-    () => processosCollection.rows.find((item) => item.numero === numero) ?? null,
-    [numero, processosCollection.rows],
+    () => processosCollection.rows.find(item => item.numero === numero && (isAdmin || canAccessOwnedRow(item, currentUser))) ?? null,
+    [numero, processosCollection.rows, isAdmin, currentUser],
   )
   const processTags = useMemo(
     () => enrichProcessoTags({ tags: buildTagAssignmentValue(draft.tags) }, tagsCollection.rows),
     [draft.tags, tagsCollection.rows],
   )
-  const processDemandas = useMemo(() => mergeProcessDeadlines(processo,prazosCollection.rows).map(item=>({
+  const processDemandas = useMemo(() => mergeProcessDeadlines(processo, isAdmin ? prazosCollection.rows : prazosCollection.rows.filter(item => canAccessOwnedRow(item, currentUser))).map(item=>({
     ...item,id:item.id??item.documentId??item.deadlineKey,documentId:item.documentId||'',
     item:item.item??'Prazo processual',parte:item.parte??processo?.parte??'',
     vencimento:item.vencimento??'',status:item.status??'Planejado',
     origem:item.origem??'Cadastro de prazo',responsavel:item.responsavel??currentUser?.displayName??'',
     observacoes:item.observacoes??'',nomeDocumento:item.anexo??item.nomeDocumento??'',linkPeticao:item.anexoUrl??item.linkPeticao??'',
-  })).sort((left,right)=>compareByDateDesc(left.vencimento,right.vencimento)),[currentUser?.displayName,processo,prazosCollection.rows])
+  })).sort((left,right)=>compareByDateDesc(left.vencimento,right.vencimento)),[currentUser, isAdmin, processo, prazosCollection.rows])
 
   useEffect(() => {
     setDraft(EMPTY_DRAFT)

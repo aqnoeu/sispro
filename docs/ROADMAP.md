@@ -1,5 +1,9 @@
 # Roteiro — Sistema Procuradorias
 
+## Candidata Web 1.24.0 — barra de busca de processos
+- Campo CNJ fixo e transparente no cabeçalho do Painel. Nas demais rotas do cabeçalho institucional, a lupa ao lado do perfil abre o campo e Esc ou clique fora recolhe. Exibe o responsável cadastrado e o gabinete, quando disponível. Nenhum card novo de Pendências ou Jurisprudência.
+- A busca reaproveita somente o espaço de trabalho que o servidor já permite abrir. Não lê registros entre gabinetes ou contas e não implementa uma regra nova de sigilo. Busca institucional e autorização granular permanecem pendentes; ver [Busca institucional e sigilo](BUSCA-INSTITUCIONAL-E-SIGILO.md). Sem migração de dados, mudanças no Drive ou publicação oficial nesta etapa.
+
 ## Candidata Web 1.23.0 — MFA configurável
 - CI descartável com Supabase Auth e Data API para validar cadastro TOTP, sessão e recuperação assistida após perda do autenticador. Não usa o projeto oficial. O backend rejeita a sessão antiga quando seu fator verificado é removido.
 - Restauração de sessão revalida a exigência de MFA antes de ler o perfil. Sessões salvas sem segundo fator voltam ao login quando a política passa a exigir a verificação.

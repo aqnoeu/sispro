@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/useAuth'
 import siproLogo from '../../assets/sipro.svg'
 import { useAppearance } from './AppearanceContext'
+import { canAccess } from '../../utils/mechanicAccess.js'
+import { HeaderProcessSearch } from './HeaderProcessSearch'
 
 const icons = { '/':LayoutDashboard, '/processos':FolderOpen, '/comunicacoes':Inbox, '/minutas':FilePenLine, '/produtividade':BarChart3, '/agenda':CalendarDays, '/jurisprudencia':Scale, '/usuarios':Users, '/setores':Building2, '/configuracoes':Settings }
 function NavIcon({ path }) { const Icon=icons[path] || LayoutDashboard; return <Icon aria-hidden="true" size={22} strokeWidth={1.8}/> }
@@ -16,6 +18,8 @@ export function Sidebar({ items, restricted=false }) {
   const [switchError,setSwitchError]=useState('')
   const location = useLocation()
   const navigate = useNavigate()
+  const searchEnabled = currentUser?.isCloud === true && !currentUser.isDemo && currentUser.profileMode !== 'ceo' && !restricted && canAccess(currentUser, 'processos')
+  const dashboardSearch = searchEnabled && location.pathname === '/'
   const [accountOpen,setAccountOpen]=useState(false)
   const accountRef=useRef(null),accountButton=useRef(null)
   useEffect(()=>{setAccountOpen(false)},[location.pathname,currentUser?.profileMode])
@@ -29,7 +33,7 @@ export function Sidebar({ items, restricted=false }) {
 
   return (
     <header className="site-header">
-      <div className="site-header__inner">
+      <div className={'site-header__inner' + (dashboardSearch ? ' site-header__inner--process-search' : '')}>
         <div className="brand-mark">
           <div className="brand-mark__shield">
             <img src={siproLogo} alt="" className="brand-mark__image" />
@@ -59,7 +63,9 @@ export function Sidebar({ items, restricted=false }) {
           ))}
         </nav>
 
+        {dashboardSearch && <HeaderProcessSearch key={location.key} user={currentUser} pinned />}
         <div className="site-header__meta">
+          {searchEnabled && !dashboardSearch && <HeaderProcessSearch key={location.key} user={currentUser} pinned={false} />}
           <div className="account-control" ref={accountRef}>
             <button ref={accountButton} type="button" className="user-chip user-chip--interactive account-trigger" aria-label="Menu do usuário" aria-expanded={accountOpen} aria-controls="account-options" onClick={()=>setAccountOpen(v=>!v)}>
               <span className="account-name"><strong>{currentUser?.displayName ?? 'Usuário'}</strong><small>{currentUser?.workspace ?? currentUser?.role ?? 'Perfil não informado'}</small></span><ChevronDown size={16} strokeWidth={1.8} aria-hidden="true"/>

@@ -1,9 +1,9 @@
 # Busca institucional de processos e sigilo
 
-Proposta de implementação. Nenhuma migração aplicada; privilégio atual de edição inalterado.
+A barra Web candidata pesquisa apenas no espaço de trabalho autorizado da conta. As regras institucionais abaixo são a próxima etapa, não habilitada. Nenhuma migração aplicada; privilégio atual de edição inalterado.
 
 ## Painel inicial
-- Bloco no centro do painel operacional, antes da agenda, com campo “Buscar processo” pelo número CNJ, com ou sem pontuação. Sem aba adicional. Disponível aos perfis ativos da procuradoria, inclusive PGM e Distribuidor, nunca no modo de administração geral sem vínculo operacional.
+- Campo fixo no centro do cabeçalho azul do Painel, sem fundo branco. Nas demais páginas que usam esse cabeçalho, lupa ao lado do perfil, com expansão, foco no campo e recolhimento por Esc ou clique fora. Busca pelo número CNJ, com ou sem pontuação. Sem aba adicional ou cards novos. A futura consulta institucional deve estar disponível aos perfis ativos da procuradoria, inclusive PGM e Distribuidor, nunca no modo de administração geral sem vínculo operacional.
 - Resultados provenientes do servidor: número, procurador formalmente responsável pela distribuição, gabinete e ação “Abrir processo”. Quando ainda não distribuído, mostrar “Aguardando distribuição”. Não promover a sugestão da triagem/OCR a responsável real.
 - Mensagem de ausência igual para inexistente e não autorizado; não vazar presença, contagem ou sugestão de sigiloso. Sem busca no payload do workspace de outras pessoas.
 - Abrir em consulta. Acesso para leitura não concede edição, redistribuição, alterações em minutas/prazos ou permissão universal de download externo.
