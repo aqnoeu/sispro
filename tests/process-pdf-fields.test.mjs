@@ -15,3 +15,10 @@ test('applicant role on a separate line and multiple applicants are handled cons
  assert.equal(r.fields.parte,undefined);assert.ok(r.ambiguous.includes('parte'))
  assert.equal(extractProcessFields('ADVOGADA FICTÍCIA (ADVOGADO) (REQUERENTE)').fields.parte,undefined)
 })
+
+test('class and case value are extracted only from explicit labels',()=>{
+ const r=extractProcessFields('Classe: Procedimento comum\nValor da causa: R$ 15.000,00')
+ assert.equal(r.fields.classe,'Procedimento comum')
+ assert.equal(r.fields.valorCausa,'R$ 15.000,00')
+ assert.equal(extractProcessFields('Pedido: R$ 90,00\nValor da causa: Não informado').fields.valorCausa,undefined)
+})

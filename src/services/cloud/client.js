@@ -1,4 +1,5 @@
 // Supabase Auth and Data API. Per-tab access-token restoration, never passwords or refresh tokens.
+import { parseHeaderSearchResult } from '../../utils/headerProcessSearch.mjs'
 import {readMfaStatus,prepareMfa,verifyMfa,discardMfa} from './mfa.mjs'
 const unauthorized=message=>Object.assign(new Error(message),{status:403})
 export class CloudClient {
@@ -195,6 +196,14 @@ export class CloudClient {
     const rpc=s.mode==='pgm'?'sispro_pgm_write_workspace':'sispro_write_workspace'
     if(Object.keys(changes).length)await this.request('/rest/v1/rpc/'+rpc,{token:s.token,method:'POST',body:{expected_revision:state.revision,changes}})
     this.assertSession(s)
+  }
+  async headerProcessSearch(digits) {
+    const s=this.requireSession()
+    if(!['standard','pgm'].includes(s.mode)||!/^\d{20}$/.test(digits))throw Error('Busca indisponível.')
+    const result=await this.request('/rest/v1/rpc/sispro_header_process_search',{token:s.token,method:'POST',
+      body:{mode_arg:s.mode,digits_arg:digits}})
+    this.assertSession(s)
+    return parseHeaderSearchResult(result,digits)
   }
   async processHistory(processId,operation,{opening=null,before=null,filter=null}={}) {
     const s=this.requireSession()

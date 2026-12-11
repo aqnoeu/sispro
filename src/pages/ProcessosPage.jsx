@@ -34,6 +34,8 @@ const PROCESSO_PRIORIDADES = ['Crítica', 'Alta', 'Média', 'Baixa']
 const PRAZO_STATUS_OPTIONS = ['Planejado', 'Em andamento', 'Protocolado', 'Concluído', 'Suspenso']
 const PROCESSO_EMPTY_FORM = {
   numero: '',
+  classe: '',
+  valorCausa: '',
   assunto: '',
   orgao: '',
   fase: '',
@@ -49,6 +51,7 @@ const PROCESSO_EMPTY_FORM = {
 
 export function ProcessosPage() {
   const { currentUser } = useAuth()
+  const standaloneRegistration = !currentUser?.isCloud
  const canWrite=canAccess(currentUser,'processos',2)
  const canDelete=canAccess(currentUser,'processos',3)
  const canSync=canWrite&&canAccess(currentUser,'prazos',2)
@@ -123,7 +126,7 @@ export function ProcessosPage() {
 
   async function handleProcessSubmit(event) {
     event.preventDefault()
-    if(!canWrite)return null
+    if(!standaloneRegistration||!canWrite)return null
     setSubmittingProcess(true)
     setProcessFeedback({ type: '', message: '' })
 
@@ -409,7 +412,7 @@ export function ProcessosPage() {
         eyebrow="Processos judiciais"
         title="Monitoramento processual e prioridades"
         description="Esta página exibe os processos vinculados ao ambiente do usuário autenticado, com foco em acompanhamento estratégico e priorização operacional."
-        action={
+        action={standaloneRegistration ? (
           <button
             type="button"
             className="primary-button" disabled={!canWrite}
@@ -420,7 +423,7 @@ export function ProcessosPage() {
           >
             <Plus size={18} aria-hidden="true"/> Cadastrar Processo
           </button>
-        }
+        ) : null}
       />
 
       {processosCollection.loading || processosCollection.error ? (
@@ -534,7 +537,7 @@ export function ProcessosPage() {
         </div>
       </section>
 
-      {showCadastroModal && <ProcessCreateDialog values={processForm} onChange={setProcessForm} busy={submittingProcess} canSave={canWrite&&localEnabled} feedback={processFeedback} priorities={PROCESSO_PRIORIDADES} statuses={PROCESSO_STATUS_OPTIONS} onSubmit={handleProcessSubmit} onClose={()=>{setShowCadastroModal(false);setProcessFeedback({type:'',message:''})}}/>}
+      {standaloneRegistration && showCadastroModal && <ProcessCreateDialog values={processForm} onChange={setProcessForm} busy={submittingProcess} canSave={canWrite&&localEnabled} feedback={processFeedback} priorities={PROCESSO_PRIORIDADES} statuses={PROCESSO_STATUS_OPTIONS} onSubmit={handleProcessSubmit} onClose={()=>{setShowCadastroModal(false);setProcessFeedback({type:'',message:''})}}/>}
 
       {selectedProcess ? (
         <ProcessDialog editing={editingSelectedProcess} saving={savingSelectedProcess} onClose={closeSelectedProcessModal}
