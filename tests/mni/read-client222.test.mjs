@@ -71,3 +71,17 @@ test('falhas não expõem conteúdo nem geram reenvio', async () => {
     '<unclosed>',
   ]) assert.throws(() => parseRead222(avisos, bad, DOMParser), { code: 'invalid-response' })
 })
+
+test('interpreta os mesmos envelopes fictícios validados contra os esquemas originais', async () => {
+  const { readSamples } = await import('./generate-read-222-samples.mjs')
+  for (const fixture of readSamples.replies) {
+    if (fixture.label.endsWith('recusa')) {
+      assert.throws(() => parseRead222(fixture.op, fixture.body, DOMParser), { code: 'refused' })
+      continue
+    }
+    const node = parseRead222(fixture.op, fixture.body, DOMParser)
+    if (fixture.op === avisos) {
+      assert.equal(node.getElementsByTagNameNS(TYPES, 'aviso').length, fixture.label.endsWith('dois avisos') ? 2 : 0)
+    } else assert.equal(node.getElementsByTagNameNS(TYPES, 'processo').length, 1)
+  }
+})

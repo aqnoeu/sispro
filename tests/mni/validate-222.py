@@ -50,3 +50,23 @@ for row in rows:
         assert not schema.validate(node), 'Generic document without extension unexpectedly accepted'
 assert valid==manifest['validPayloads'] and invalid==manifest['rejectedWrongNamespace']
 print(f'Original XML: {valid} valid; {invalid} wrong namespace rejected; generic document without extension rejected. No live homologation.')
+
+# Revalidate the current client itself (above: preserve the historical fixture fingerprint).
+current=json.loads(subprocess.check_output(['node',str(here/'generate-read-222-samples.mjs')],cwd=root))
+assert {r['op'] for r in current['requests']}=={'consultarAvisosPendentes','consultarProcesso'}
+for kind in ('requests','replies','invalid'):
+    for entry in current[kind]:
+        if kind=='requests':
+            assert entry['headers']['SOAPAction'].strip('"') in actions[entry['op']], entry['label']
+        envelope=etree.fromstring(entry['body'].encode(),parser)
+        assert envelope.tag=='{'+soap+'}Envelope'
+        body=envelope.find('{'+soap+'}Body')
+        assert body is not None and len(body)==1
+        node=body[0]
+        assert node.tag=='{'+service+'}'+entry['op']+('' if kind=='requests' else 'Resposta')
+        if kind=='invalid':
+            assert not schema.validate(node), entry['label']
+        else:
+            schema.assertValid(node)
+        print(('Rejected as expected' if kind=='invalid' else 'Valid')+': '+entry['label'])
+print('Current read client: '+', '.join(f'{len(current[k])} {k}' for k in ('requests','replies','invalid'))+'. Offline schema validation only.')
