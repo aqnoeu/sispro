@@ -5,6 +5,7 @@ on:
       - 'src/utils/mniSimulation.mjs'
       - 'src/utils/mniSimulation222.mjs'
       - 'src/utils/mniContract222.mjs'
+      - 'src/utils/mniReadClient222.mjs'
       - 'docs/mni/**'
       - 'tests/mni/**'
       - '.github/workflows/mni-contract.yml'
@@ -25,3 +26,6 @@ jobs:
       - run: /tmp/mni-contract/bin/python tests/mni/validate-contract.py
       - run: /tmp/mni-contract/bin/python tests/mni/test-local-inspector.py
       - run: node --test tests/mni-contract222.test.mjs
+      - run: npm install --prefix /tmp/mni-xml --ignore-scripts --no-audit --no-fund --no-package-lock @xmldom/xmldom@0.9.10
+      - run: mkdir -p tests/mni/node_modules && ln -s /tmp/mni-xml/node_modules/@xmldom tests/mni/node_modules/@xmldom
+      - run: node --test tests/mni/read-client222.test.mjs
