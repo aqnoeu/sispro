@@ -5,7 +5,7 @@ import { ComunicacoesPage } from '../features/comunicacoes/ComunicacoesPage'
 import { isCloud, isPreview, createPreviewData } from '../data/preview'
 import { CloudClient } from '../services/cloud/client.js'
 function tabStorage(){try{return globalThis.sessionStorage}catch{return null}}
-const cloud = isCloud ? new CloudClient({url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,storage:tabStorage(),productivityEnabled:import.meta.env.VITE_PRODUCTIVITY_ENABLED==='approved'}) : null
+const cloud = isCloud ? new CloudClient({url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,storage:tabStorage(),productivityEnabled:import.meta.env.VITE_PRODUCTIVITY_ENABLED==='approved',mfaEnabled:import.meta.env.VITE_MFA_POLICY_ENABLED==='approved'}) : null
 let restoring=null
 function restoreOnce(){if(!restoring)restoring=cloud.restoreSession().finally(()=>{restoring=null});return restoring}
 if (cloud) configureCloud(cloud)
@@ -18,6 +18,7 @@ const demoUser = Object.freeze({ ...localUser, uid: 'sipro-demo-user', email: 'u
 const demoAdmin = Object.freeze({ ...localUser, uid: 'sipro-demo-admin', email: 'admin@sipro.local', displayName: 'Administrador de demonstração', role: 'Administrador', workspace: 'Administração da Procuradoria', sectorId: 'pgm', sectorName: 'PGM', isAdmin: true, isDemo: true })
 
 export function AuthProvider({ children, fixture }) {
+  const [mfaPending,setMfaPending]=useState(null)
   const [currentUser, setCurrentUser] = useState(()=>fixture?.user('distribuidor')??null)
   // Menus describe available tools; the database decides which institutional records and actions the session can access.
   const allowed=isCloud&&import.meta.env.VITE_COMMUNICATIONS_ENABLED==='true'&&
@@ -36,7 +37,10 @@ export function AuthProvider({ children, fixture }) {
     const interval=setInterval(refresh,30000)
     return () => {stopped=true;clearTimeout(timer);clearInterval(interval)}
   }, [currentUser])
-  async function signIn(email,password) { if (!cloud) throw new Error('Login web indisponível.'); const user=await cloud.signIn(email,password); setCurrentUser(user) }
+  async function signIn(email,password) { if (!cloud) throw new Error('Login web indisponível.'); const user=await cloud.signIn(email,password);setMfaPending(cloud.pendingMfa?.view??null);setCurrentUser(user);return Boolean(user) }
+  async function beginMfa(){const view=await cloud.startMfaStepUp();setMfaPending(view);setCurrentUser(null)}
+  async function finishMfa(code,factorId){try{const user=await cloud.verifyMfa(code,factorId);setMfaPending(null);setCurrentUser(user)}catch(e){setMfaPending(cloud.pendingMfa?.view??null);throw e}}
+  async function cancelMfa(){setMfaPending(null);await cloud.cancelMfa()}
   async function switchProfile(mode) { if (!cloud) throw new Error('Subperfil indisponível.'); const user=await cloud.switchProfile(mode); setCurrentUser(user) }
   function enter(mode) {
     if(fixture){const user=fixture.user(mode);if(user)setCurrentUser(user);return}
@@ -48,7 +52,7 @@ export function AuthProvider({ children, fixture }) {
   }
   function signOut() {
     if (cloud) cloud.signOut().catch(()=>{})
-    setCurrentUser(null)
+    setMfaPending(null);setCurrentUser(null)
   }
-  return <AuthContext.Provider value={{ currentUser, processHistory, CommunicationsPage:fixture?.page||(allowed?ComunicacoesPage:null), communicationService:fixture?.service||(allowed?serverCommunication:null), communicationProfiles:fixture?.profiles, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false, enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body), productivityRequest:cloud?productionRequest:undefined, searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ currentUser, processHistory, CommunicationsPage:fixture?.page||(allowed?ComunicacoesPage:null), communicationService:fixture?.service||(allowed?serverCommunication:null), communicationProfiles:fixture?.profiles, authReady, restoreError, retryRestore, discardRestore, isLocalEnabled: !isCloud, cloudReady:cloud?.configured ?? false,mfaEnabled:cloud?.mfaEnabled??false,mfaPending,beginMfa,finishMfa,cancelMfa,mfaPolicy:(...args)=>cloud.mfaPolicy(...args), enter, signIn, signOut, switchProfile, changePassword:async(...args)=>{try{await cloud.changePassword(...args)}finally{if(!cloud.session)setCurrentUser(null)}}, manageAccount:(body)=>cloud.manageAccount(body), judicialGrants:(...args)=>cloud.judicialGrants(...args), adminTable:(...args)=>cloud.adminTable(...args), driveRequest:(body)=>cloud.driveRequest(body), productivityRequest:cloud?productionRequest:undefined, searchJurisprudencia:(params)=>cloud.searchJurisprudencia(params), savePermissions:(changes)=>cloud.savePermissions(changes), listProfiles:()=>cloud.listProfiles() }}>{children}</AuthContext.Provider>
 }

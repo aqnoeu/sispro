@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test')
 const origin='http://127.0.0.1:4177'
-const supabase='https://ntvxipvivhhjaebnnvcq.supabase.co'
+const supabase=process.env.VITE_SUPABASE_URL??'https://ntvxipvivhhjaebnnvcq.supabase.co'
 const numero='0000001-00.2026.8.08.0011'
 const uid='00000000-0000-0000-0000-000000000088'
 const example={name:'Ana Fictícia',role:'Procuradora',cabinet:'Gabinete Exemplo',date:'2026-12-09T12:30:00Z'}
@@ -15,6 +15,7 @@ async function mock(page,autos){
   let body=[]
   if(path==='/auth/v1/token')body={access_token:'fixture-in-memory',expires_in:300,user:{id:uid,email:'qa@example.invalid'}}
   else if(path==='/auth/v1/user')body={id:uid,email:'qa@example.invalid'}
+  else if(path.endsWith('/sispro_mfa_status'))body={required:false,aal2:false}
   else if(path.endsWith('/sispro_profiles'))body=[{user_id:uid,display_name:'Ana Fictícia',role:'user',active:true}]
   else if(path.endsWith('/sispro_read_workspace'))body={data:{processos:{case1:{numero,ownerUid:uid,parte:'Parte fictícia'}},prazos:{}},revision:1,levels:{processos:1,autos,prazos:1}}
   else if(path.startsWith('/functions/'))body={connected:false}

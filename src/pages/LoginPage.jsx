@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Mail, LockKeyhole, UserRound, ShieldCheck, Eye, EyeOff } from 'lucide-react'
 import { version } from '../../package.json'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { MfaChallenge } from '../components/ui/MfaChallenge'
 import { useAuth } from '../contexts/useAuth'
 import logo from '../assets/sipro.svg'
 import { isCloud, isPreview } from '../data/preview'
@@ -15,7 +16,7 @@ const loginIcons = { email:Mail, lock:LockKeyhole, user:UserRound, admin:ShieldC
 function LoginIcon({ name }) { const Icon=loginIcons[name]; return <Icon aria-hidden="true" size={22} strokeWidth={1.8}/> }
 
 export function LoginPage() {
-  const { currentUser, enter, signIn, cloudReady } = useAuth()
+  const { currentUser, enter, signIn, cloudReady, mfaPending } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password,setPassword]=useState('')
@@ -27,7 +28,7 @@ export function LoginPage() {
   function choose(mode) { enter(mode); navigate('/', { replace: true }) }
   async function handleSubmit(event) {
     event.preventDefault()
-    if (isCloud) { if (busy || !cloudReady) return; setBusy(true); setShowPassword(false); setError(''); try { await signIn(email.trim(),password); navigate('/',{replace:true}) } catch(e) { setError(e.message) } finally { setPassword(''); setShowPassword(false); setBusy(false) } return }
+    if (isCloud) { if (busy || !cloudReady) return; setBusy(true); setShowPassword(false); setError(''); try { if(await signIn(email.trim(),password))navigate('/',{replace:true}) } catch(e) { setError(e.message) } finally { setPassword(''); setShowPassword(false); setBusy(false) } return }
     const profile = demoProfiles.find(item => item.email === email.trim().toLowerCase())
     if (!profile) {
       setError('Selecione um dos perfis de demonstração abaixo.')
@@ -51,10 +52,10 @@ export function LoginPage() {
         </section>
         <section className="auth-card" aria-labelledby="login-title">
           <div className="auth-card__header">
-            <h2 id="login-title">Entrar no sistema</h2>
-            <p>Acesse o Sistema Procuradorias e gerencie o ambiente de gestão jurídica da Procuradoria.</p>
+            <h2 id="login-title">{mfaPending?'Verificação em duas etapas':'Entrar no sistema'}</h2>
+            <p>{mfaPending?'Confirme sua identidade para continuar.':'Acesse o Sistema Procuradorias e gerencie o ambiente de gestão jurídica da Procuradoria.'}</p>
           </div>
-          <form className="auth-form" onSubmit={handleSubmit}>
+          {mfaPending?<MfaChallenge view={mfaPending}/>:<form className="auth-form" onSubmit={handleSubmit}>
             <label className="form-field">
               <span>E-mail</span>
               <div className="login-input-wrap"><LoginIcon name="email"/><input type="email" placeholder={isCloud ? "nome@exemplo.com" : "nome@sipro.local"} autoComplete={isCloud ? "username" : "off"} value={email} required onChange={event => { setEmail(event.target.value); setError('') }} /></div>
@@ -69,7 +70,7 @@ export function LoginPage() {
             </div>
             <button type="submit" className="primary-button auth-form__submit" disabled={isCloud && (!cloudReady || busy)}>{busy ? "Entrando…" : "Entrar"}</button>
             {error && <div className="form-feedback form-feedback--error" role="alert">{error}</div>}
-          </form>
+          </form>}
           {isCloud ? <p className="sipro-demo-note">{cloudReady ? "Acesso exclusivo a contas autorizadas. Não há cadastro público." : "Ambiente web em configuração. O acesso está temporariamente bloqueado."}</p> : <div className="auth-demo">
             <strong>Acessos de demonstração</strong>
             <p id="demo-note" className="login-sr-only">Escolha um perfil e clique em Entrar. A senha está desabilitada na demonstração.</p>

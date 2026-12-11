@@ -1,7 +1,12 @@
 # Roteiro — Sistema Procuradorias
 
-## Candidata Web 1.22.0 — Histórico do processo
-- Consulta com a mesma visibilidade do processo; aberturas de Autos e ações em Minutas e Prazos sem conteúdo. Ver [Histórico do processo](HISTORICO-DO-PROCESSO.md). Sem publicação ou migração oficial.
+## Candidata Web 1.23.0 — MFA configurável
+- CI descartável com Supabase Auth e Data API para validar cadastro TOTP, sessão e recuperação assistida após perda do autenticador. Não usa o projeto oficial. O backend rejeita a sessão antiga quando seu fator verificado é removido.
+- Restauração de sessão revalida a exigência de MFA antes de ler o perfil. Sessões salvas sem segundo fator voltam ao login quando a política passa a exigir a verificação.
+- Políticas independentes por procuradoria e administração geral, controladas pelo CEO. Padrão desligado; alteração exige confirmação AAL2 do CEO. Código e SQL em revisão; não aplicar à produção antes da homologação de autenticação, endpoints, recuperação e regressão. Lab descontinuado. Ver [MFA-POLITICA.md](MFA-POLITICA.md).
+
+## Web 1.22.0 — Histórico do processo
+- Consulta com a mesma visibilidade do processo; aberturas de Autos e ações em Minutas e Prazos sem conteúdo. Ver [Histórico do processo](HISTORICO-DO-PROCESSO.md). Publicado no domínio oficial.
 
 ## Candidata Web 1.21.0 — fila de triagem em Comunicações
 - Comunicações recebe a fila de triagem de novas intimações e devoluções; somente Distribuidor e Procurador-Geral titular da instituição podem acessá-la. Menu Triagem separado removido. A classe é opcional no cadastro e está disponível para filtrar a fila. A contagem de manifestações depende da análise local do PDF; quem tria escolhe o destino sem encaminhamento automático. Sem novas operações judiciais reais.
