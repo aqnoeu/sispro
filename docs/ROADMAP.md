@@ -1,3 +1,7 @@
+## Candidata Web 1.25.0 — MNI na Comunicação
+
+- Listagem de avisos ligada à fila institucional em configuração desativada por padrão. Sem ciência, consulta automática de autos, cálculo de prazo ou envio judicial. Ver [MNI na Comunicação](MNI-COMUNICACOES.md). Sem publicação oficial.
+
 # Roteiro — Sistema Procuradorias
 
 ## Candidata Web 1.24.0 — busca e cards no cabeçalho
