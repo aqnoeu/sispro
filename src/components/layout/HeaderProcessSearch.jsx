@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search } from 'lucide-react'
+import { FolderOpen, Search } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { database, collection, getDocs } from '../../services/local/database'
-import { canAccessOwnedRow } from '../../utils/accessScope'
-import { findWorkspaceProcess, normalizeProcessQuery } from '../../utils/headerProcessSearch.mjs'
+import { normalizeProcessQuery } from '../../utils/headerProcessSearch.mjs'
 import '../../styles/header-process-search.css'
 
-export function HeaderProcessSearch({ user, pinned }) {
+export function HeaderProcessSearch({ lookup, pinned }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -63,10 +61,8 @@ export function HeaderProcessSearch({ user, pinned }) {
     }
     setFeedback({ status: 'Buscando…' })
     try {
-      const snapshot = await getDocs(collection(database, 'processos'))
+      const result = await lookup(digits)
       if (id !== sequence.current) return
-      const rows = snapshot.docs.map(entry => entry.data()).filter(row => canAccessOwnedRow(row, user))
-      const result = findWorkspaceProcess(rows, digits)
       setFeedback(result ? { result } : { status: 'Nenhum processo disponível para esse número.' })
     } catch {
       if (id === sequence.current) setFeedback({ status: 'Não foi possível buscar agora. Tente novamente.' })
@@ -89,14 +85,31 @@ export function HeaderProcessSearch({ user, pinned }) {
       <button type="submit" className="header-case-search__submit">Buscar</button>
     </form>
     {active && feedback && <div className="header-case-search__result">
-      <div role="status" aria-live="polite">
-        {feedback.result ? <><strong>{feedback.result.number}</strong><small>{feedback.result.responsible || 'Responsável não informado'}{feedback.result.cabinet ? ' · ' + feedback.result.cabinet : ''}</small></> : feedback.status}
-      </div>
-      {feedback.result && <Link to={'/processos/' + encodeURIComponent(feedback.result.number)} onClick={() => {
+      {feedback.result ? <ResultCard result={feedback.result} onOpen={() => {
         sequence.current += 1
         setOpen(false)
         setFeedback(null)
-      }}>Abrir processo</Link>}
+      }} /> : <div role="status">{feedback.status}</div>}
     </div>}
   </div>
+}
+
+function ResultCard({ result, onOpen }) {
+  const full = result.kind === 'full'
+  return <article className="header-search-card" aria-label="Resultado da busca">
+    <div role="status">
+      <strong className="header-search-card__number">{result.number}</strong>
+      <p>Procurador responsável: <strong>{result.responsible || 'Não informado'}</strong></p>
+    </div>
+    {full && <dl>
+      <div><dt>Parte</dt><dd>{result.party || 'Não informada'}</dd></div>
+      <div><dt>Classe</dt><dd>{result.caseClass || 'Não informada'}</dd></div>
+      <div><dt>Valor da causa</dt><dd>{result.caseValue || 'Não informado'}</dd></div>
+    </dl>}
+    <footer>
+      {full ? <Link to={'/processos/' + encodeURIComponent(result.routeNumber) + '/autos'} onClick={onOpen}>
+        <FolderOpen size={16} aria-hidden="true"/> Abrir autos
+      </Link> : <span>Autos restritos</span>}
+    </footer>
+  </article>
 }

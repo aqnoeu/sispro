@@ -65,3 +65,16 @@
 @media (prefers-reduced-motion: reduce) {
   .header-case-search--expandable .header-case-search__form { transition: none; }
 }
+
+.header-search-card { flex: 1 1 100%; min-width: 0; padding: 4px; }
+.header-search-card__number { font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+.header-search-card p { margin: 6px 0 0; color: #53647b; }
+.header-search-card p strong { display: inline; color: #16324f; }
+.header-search-card dl { margin: 12px 0 0; border-top: 1px solid #dce8ef; padding-top: 10px; }
+.header-search-card dl div { display: grid; grid-template-columns: 104px minmax(0,1fr); gap: 8px; padding: 3px 0; }
+.header-search-card dt { font-weight: 600; }
+.header-search-card dd { margin: 0; overflow-wrap: anywhere; }
+.header-search-card footer { display: flex; justify-content: flex-end; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid #dce8ef; }
+.header-search-card footer span { color: #53647b; }
+.header-search-card footer a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 7px; background: #006b9a; color: white; text-decoration: none; }
+.header-search-card footer a:hover { background: #005d87; }

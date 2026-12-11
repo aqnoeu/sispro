@@ -34,6 +34,8 @@ const PROCESSO_PRIORIDADES = ['Crítica', 'Alta', 'Média', 'Baixa']
 const PRAZO_STATUS_OPTIONS = ['Planejado', 'Em andamento', 'Protocolado', 'Concluído', 'Suspenso']
 const PROCESSO_EMPTY_FORM = {
   numero: '',
+  classe: '',
+  valorCausa: '',
   assunto: '',
   orgao: '',
   fase: '',

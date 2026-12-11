@@ -16,6 +16,16 @@ async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],mem
  else if(p.endsWith('/sispro_profiles'))body=[{user_id:uid,display_name:'QA fictício',role:ceo?'admin':'user',platform_role:ceo?'ceo':null,active:true}];
  else if(p.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:Object.fromEntries(mechs.map(k=>[k,ceo?3:level]))};
  else if(p.endsWith('/sispro_institutional_context'))body=ceo?{institutionId:'qa-institution',institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',cabinetId:'qa-cabinet',levels:Object.fromEntries(mechs.map(k=>[k,3]))}:{};
+ else if(p.endsWith('/sispro_header_process_search')){
+   const {digits_arg,mode_arg}=route.request().postDataJSON();
+   body=null;
+   if(digits_arg==='00000010020268080011'&&mode_arg==='pgm'&&ceo&&seed.processos?.qa){
+     const rec=seed.processos.qa;
+     body={kind:'full',number:rec.numero,routeNumber:rec.numero,responsible:rec.responsavel,party:rec.parte,caseClass:rec.classe,caseValue:rec.valorCausa};
+   }else if(level>0&&digits_arg==='00000010020268080011'&&mode_arg==='standard'&&!ceo){
+     body={kind:'restricted',number:'0000001-00.2026.8.08.0011',responsible:'Procuradora Fictícia'};
+   }
+ }
  else if(p.endsWith('/sispro_pgm_read_workspace'))body={data:pgmData,revision:pgmRevision,levels:Object.fromEntries(mechs.map(k=>[k,3]))};
  else if(p.endsWith('/sispro_pgm_write_workspace')){const payload=route.request().postDataJSON();if(payload.expected_revision!==pgmRevision)return route.fulfill({status:409,headers,body:'{}'});pgmData={...pgmData,...payload.changes};body=++pgmRevision;}
  else if(p.endsWith('/sispro_test_pgm_workspaces')){if(ceo&&route.request().method()==='PATCH'){const payload=route.request().postDataJSON();if(u.searchParams.get('revision')!=='eq.'+pgmRevision)return route.fulfill({status:200,headers,body:'[]'});pgmData=payload.data;pgmRevision=payload.revision}body=ceo?[{user_id:uid,active:true,data:pgmData,revision:pgmRevision}]:[];}
@@ -224,7 +234,7 @@ test.describe('busca de processos no cabeçalho (candidata)',()=>{
  test('Pesquisa pelo CNJ, abre o resultado e recolhe a lupa por Esc ou clique fora',async({page})=>{
    await page.setViewportSize({width:1366,height:768})
    const number='0000001-00.2026.8.08.0011'
-   await mock(page,{ceo:true,seed:{processos:{qa:{numero:number,parte:'Parte fictícia',assunto:'Saúde',ownerUid:uid,responsavel:'Procuradora Fictícia',gabineteNome:'Gabinete A'}}}})
+   await mock(page,{ceo:true,seed:{processos:{qa:{numero:number,parte:'Parte fictícia',assunto:'Saúde',ownerUid:uid,responsavel:'Procuradora Fictícia',classe:'Procedimento comum',valorCausa:'R$ 15.000,00'}}}})
    await login(page)
    const field=page.getByRole('textbox',{name:'Número do processo',exact:true})
    await expect(field).toHaveCount(0)
@@ -234,10 +244,14 @@ test.describe('busca de processos no cabeçalho (candidata)',()=>{
    await expect(page.getByText('Pendências do gabinete',{exact:true})).toHaveCount(0)
    await field.fill('00000010020268080011')
    await field.press('Enter')
-   await expect(page.getByText('Procuradora Fictícia · Gabinete A',{exact:true})).toBeVisible()
-   await page.getByRole('link',{name:'Abrir processo',exact:true}).click()
-   await expect.poll(()=>new URL(page.url()).hash).toBe('#/processos/'+number)
-   await expect(page.locator('.process-detail-meta').getByText('Parte fictícia',{exact:true})).toBeVisible()
+   const card=page.getByRole('article',{name:'Resultado da busca'})
+   await expect(card.getByText('Procuradora Fictícia',{exact:true})).toBeVisible()
+   await expect(card.getByText('Parte fictícia',{exact:true})).toBeVisible()
+   await expect(card.getByText('Procedimento comum',{exact:true})).toBeVisible()
+   await expect(card.getByText('R$ 15.000,00',{exact:true})).toBeVisible()
+   await card.getByRole('link',{name:'Abrir autos',exact:true}).click()
+   await expect.poll(()=>new URL(page.url()).hash).toBe('#/processos/'+number+'/autos')
+   await expect(page.locator('.case-identity')).toContainText('Parte fictícia')
    const search=page.getByRole('button',{name:'Buscar processos',exact:true})
    await expect(search).toHaveAttribute('aria-expanded','false')
    await search.click()
@@ -256,6 +270,20 @@ test.describe('busca de processos no cabeçalho (candidata)',()=>{
    await mock(page,{level:0})
    await login(page)
    await expect(page.getByRole('search',{name:'Busca de processos'})).toHaveCount(0)
+ })
+ test('Card restrito omite a parte, a classe, o valor e qualquer link',async({page})=>{
+   await mock(page,{level:1})
+   await login(page)
+   const field=page.getByRole('textbox',{name:'Número do processo',exact:true})
+   await field.fill('00000010020268080011')
+   await field.press('Enter')
+   const card=page.getByRole('article',{name:'Resultado da busca'})
+   await expect(card.getByText('0000001-00.2026.8.08.0011',{exact:true})).toBeVisible()
+   await expect(card.getByText('Procuradora Fictícia',{exact:true})).toBeVisible()
+   await expect(card.getByText('Autos restritos',{exact:true})).toBeVisible()
+   await expect(card.locator('dl')).toHaveCount(0)
+   await expect(card.getByRole('link')).toHaveCount(0)
+   await expect(card.getByRole('button')).toHaveCount(0)
  })
  test('No celular, busca fixa e lupa cabem no cabeçalho',async({page})=>{
    await page.setViewportSize({width:390,height:844})

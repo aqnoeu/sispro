@@ -13,12 +13,12 @@ function NavIcon({ path }) { const Icon=icons[path] || LayoutDashboard; return <
 export function Sidebar({ items, restricted=false }) {
   const [expanded, setExpanded] = useState(false)
   const { appearance, update } = useAppearance()
-  const { currentUser, signOut, switchProfile } = useAuth()
+  const { currentUser, signOut, switchProfile, headerProcessSearch } = useAuth()
   const [switching,setSwitching]=useState(false)
   const [switchError,setSwitchError]=useState('')
   const location = useLocation()
   const navigate = useNavigate()
-  const searchEnabled = currentUser?.isCloud === true && !currentUser.isDemo && currentUser.profileMode !== 'ceo' && !restricted && canAccess(currentUser, 'processos')
+  const searchEnabled = Boolean(headerProcessSearch) && currentUser?.isCloud === true && !currentUser.isDemo && currentUser.profileMode !== 'ceo' && !restricted && canAccess(currentUser, 'processos')
   const dashboardSearch = searchEnabled && location.pathname === '/'
   const [accountOpen,setAccountOpen]=useState(false)
   const accountRef=useRef(null),accountButton=useRef(null)
@@ -63,9 +63,9 @@ export function Sidebar({ items, restricted=false }) {
           ))}
         </nav>
 
-        {dashboardSearch && <HeaderProcessSearch key={location.key} user={currentUser} pinned />}
+        {dashboardSearch && <HeaderProcessSearch key={location.key} lookup={headerProcessSearch} pinned />}
         <div className="site-header__meta">
-          {searchEnabled && !dashboardSearch && <HeaderProcessSearch key={location.key} user={currentUser} pinned={false} />}
+          {searchEnabled && !dashboardSearch && <HeaderProcessSearch key={location.key} lookup={headerProcessSearch} pinned={false} />}
           <div className="account-control" ref={accountRef}>
             <button ref={accountButton} type="button" className="user-chip user-chip--interactive account-trigger" aria-label="Menu do usuário" aria-expanded={accountOpen} aria-controls="account-options" onClick={()=>setAccountOpen(v=>!v)}>
               <span className="account-name"><strong>{currentUser?.displayName ?? 'Usuário'}</strong><small>{currentUser?.workspace ?? currentUser?.role ?? 'Perfil não informado'}</small></span><ChevronDown size={16} strokeWidth={1.8} aria-hidden="true"/>

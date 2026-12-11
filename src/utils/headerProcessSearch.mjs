@@ -5,13 +5,16 @@ export function normalizeProcessQuery(value) {
   return digits.length === 20 ? digits : null
 }
 
-// Takes only rows already visible in the active workspace. Never look in other
-// workspaces or treat a shared CNJ as evidence that two records are the same.
-export function findWorkspaceProcess(rows, digits) {
-  if (!digits || !Array.isArray(rows)) return null
-  const matches = rows.filter(row => normalizeProcessQuery(row?.numero) === digits)
-  if (matches.length !== 1) return null
-  const row = matches[0]
-  const text = value => typeof value === 'string' ? value.trim() : ''
-  return { number: text(row.numero), responsible: text(row.responsavel), cabinet: text(row.gabineteNome ?? row.cabinetName) }
+// Only these fields are rendered; never accept a URL from the server.
+export function parseHeaderSearchResult(row, digits) {
+  if (row === null) return null
+  if (!row || !['full', 'restricted'].includes(row.kind) || normalizeProcessQuery(row.number) !== digits)
+    throw Error('Resposta de busca inválida.')
+  const read = (value, limit) => typeof value === 'string' ? value.slice(0, limit).trim() : ''
+  const basic = { kind: row.kind, number: read(row.number, 40), responsible: read(row.responsible, 180) }
+  if (row.kind === 'restricted') return basic
+  if (normalizeProcessQuery(row.routeNumber) !== digits || row.routeNumber.length > 40)
+    throw Error('Resultado sem rota válida.')
+  return { ...basic, routeNumber: row.routeNumber, party: read(row.party, 240),
+    caseClass: read(row.caseClass, 160), caseValue: read(row.caseValue, 48) }
 }
