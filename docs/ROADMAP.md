@@ -289,3 +289,4 @@ Valide CI 1.0.21, corrija falhas e execute os testes disponíveis. Implemente hi
 
 ### MNI 2.2.2 — consultas (11/12/2026)
 - Em desenvolvimento no PR #24: núcleo de listagem de avisos e consulta de processo (cabeçalho e movimentos), testável sem conexão judicial. Próximos passos: validar respostas contra o contrato original, selecionar o adaptador de servidor e integrar avisos/documentos aos fluxos institucionais. Ciência e protocolo reais continuam desativados. Não publicado; versão oficial e Windows preservados.
+- Salvaguardas de consulta MNI: entrada de servidor com validação CNJ, vínculo institucional, confirmação explícita e bloqueio de ciência implícita ou desconhecida. [Matriz de requisitos](mni/requisitos-cnj.md) separa testes offline de adaptadores e ações indisponíveis. Sem ativação no site oficial.

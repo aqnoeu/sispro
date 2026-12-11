@@ -1,0 +1,24 @@
+# MNI 2.2.2 — requisitos e critérios de aceite do Sispro
+
+Estado desta branch: desenvolvimento offline. Permissão no padrão nacional não implica liberação no serviço específico. Um item “implementado” aqui não equivale a teste com o PJe.
+
+| Requisito | Critério no Sispro | Estado |
+|---|---|---|
+| Avisos pendentes (manual 5.1 e 6.2.2) | Solicitar apenas avisos; identidade pessoal/institucional resolvida pelo servidor; lista vazia é válida; não abrir teor nem consultar processos como efeito colateral. | Implementado no núcleo e testado com transporte fictício. Falta mapear XSD real e ligar à Comunicação. |
+| Consulta de processo (5.1 e 6.2.3) | Nunca disparar na busca interna, triagem ou abertura automática. Se houver ciência implícita ou comportamento desconhecido, bloquear. Quando houver separação documentada, exigir confirmação vinculada à sessão e ao caso. | Entrada de servidor e negativa por padrão implementadas e testadas offline. Falta adaptador real de autorização e de confirmações de uso único. |
+| Número único (Res. 65/2008) | Preservar zeros à esquerda, aceitar máscara apenas na entrada, validar dígito Módulo 97. Sentinela de distribuição não pode ser consultado como processo existente. | Implementado e testado na entrada de servidor. |
+| Sigilo (manual 5.3, Res. 121/2010) | Revalidar escopo antes de acessar o serviço; restringir resposta ao processo e aos níveis permitidos; não devolver documentos, mensagens ou XML bruto na lista. | Entrada e projeção delimitada testadas. Falta ligação à autorização institucional real/PDF/Drive; sem ampliação de acesso. |
+| Teor de comunicação (5.1 e 6.2.3) | Fluxo separado com efeito jurídico explícito e evidência retornada; não confundir com distribuir ou receber internamente. | Indisponível nesta entrada. |
+| Documentos (3.2.6, 5.1) | Interpretar a representação do contrato; aplicar sigilo antes de disponibilizar qualquer binário; não tratar Base64 como garantia de PDF integral. | Não integrado; não devolve binários. |
+| Verificar alteração (5.1) | Operação opcional independente; não substituir avisos do canal oficial. | Não integrada. |
+| Petição inicial e intermediária (5.1, 6.2.1) | Separar distribuição de juntada, validar o contrato de documentos comuns e requisitos do destino. Tratar retorno incerto sem reenvio automático e guardar recibo oficial só após confirmação. | Indisponível sem o contrato de entrega e teste apropriado. A amostra CDA é fictícia, não corresponde a petição comum. |
+| Confirmação de recebimento (5.1, 6.1) | Operação intertribunais; não disponibilizar como ciência do advogado. | Não exposta. |
+| Destino, versão e autenticação (5 e 5.2) | Configuração mantida por instituição, tribunal, grau e versão; credencial escolhida no servidor, não no formulário. Para futuro transporte: HTTPS, autenticação compatível com o destino, sem URLs informadas pelo cliente. | Validação de vínculo implementada. Sem transporte real e sem definição de certificado/credencial do TJES. |
+| XML e WSDL/XSD (4 e 5) | Validar o retorno com o contrato fixado e mapear explicitamente o que pode sair. Nunca registrar XML ou mensagens brutas. | Adaptador exigido pela entrada; nos testes é fictício. Revalidação dos artefatos originais e implementação do adaptador XSD pendentes. |
+| Assinatura (Res. 185/2013 e Res. 703/2026) | Separar assinatura do documento de autenticação do serviço. Testar assinatura admissível e integridade do arquivo, sem presumir login GOV.BR no MNI. | Fora do fluxo de consulta; não assina nem envia. |
+| DJEN e Domicílio (Res. 455/2022) | Manter origens separadas. Captura de publicações não equivale a ciência; acesso ao teor pessoal pode aperfeiçoar a comunicação. Registrar marcos oficiais, nunca presumir prazo por data da captura interna. | Não ligados a este cliente MNI. |
+| Plantão e indisponibilidade (Res. 71/2009; Res. Conjunta 3/2013) | Não classificar plantão pelo horário sozinho; não tratar erro da aplicação como prova de indisponibilidade oficial. | Sem protocolo, roteamento de plantão ou cálculo automático de prazos nesta revisão. |
+
+Fontes: [Manual MNI 2.2.2](https://www.cnj.jus.br/wp-content/uploads/2015/05/interoperabilidade_2.2.2.pdf), [arquivos do MNI](https://www.cnj.jus.br/versoes-anteriores/), [numeração](https://atos.cnj.jus.br/atos/detalhar/119), [publicidade e sigilo](https://atos.cnj.jus.br/atos/detalhar/92), [resolução conjunta MNI](https://atos.cnj.jus.br/atos/detalhar/1721), [assinatura](https://atos.cnj.jus.br/atos/detalhar/7178), [DJEN/Domicílio](https://atos.cnj.jus.br/atos/detalhar/4509) e [plantão](https://atos.cnj.jus.br/atos/detalhar/63).
+
+Validação seguinte: executar `python tests/mni/validate-222.py PASTA_DOS_ARTEFATOS` com os originais e implementar o mapeamento dos avisos validado por XSD. Somente depois ligar o fluxo de listagem à Comunicação, sem acionar consulta de autos ou ciência. Não mudar versão oficial ou liberar atos reais neste passo.
