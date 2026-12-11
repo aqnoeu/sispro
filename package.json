@@ -1,7 +1,7 @@
 {
   "name": "sipro",
   "private": true,
-  "version": "1.24.0",
+  "version": "1.25.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -31,7 +31,8 @@
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-schema-list": "^1.5.1",
     "prosemirror-tables": "^1.8.1",
-    "fflate": "0.8.2"
+    "fflate": "0.8.2",
+    "@xmldom/xmldom": "0.9.12"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

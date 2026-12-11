@@ -224,8 +224,17 @@ export class CloudClient {
   }
   async communication(operation,entry={}) {
     const s=this.requireSession()
-    if((s.mode!=='standard'&&!(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm))||!['access','list','assign','receive','return','register','triage'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
-    const result=await this.request('/rest/v1/rpc/sispro_communication_v3',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
+    if((s.mode!=='standard'&&!(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm))||!['access','list','assign','receive','return','register','triage','sync-mni','assign-mni'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
+    if(operation==='sync-mni'){
+      const response=await this.fetcher('/api/mni-avisos',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},body:JSON.stringify({institution:entry.institution,mode:s.mode}),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(28000)})
+      this.assertSession(s)
+      const result=await response.json()
+      if(!response.ok)throw Error(result.error||'Não foi possível sincronizar os avisos.')
+      return result
+    }
+    const result=operation==='assign-mni'
+      ? await this.request('/rest/v1/rpc/sispro_mni_notice_assign_v1',{token:s.token,method:'POST',body:{mode_arg:s.mode,entry_arg:entry}})
+      : await this.request('/rest/v1/rpc/sispro_communication_v3',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
     this.assertSession(s);return result
   }
   async professionalProfile(action,entry={}) {

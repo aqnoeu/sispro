@@ -7,23 +7,36 @@ import { ProcuradorTriagem } from './ProcuradorTriagem'
 import './comunicacoes.css'
 
 export function ComunicacoesPage(){
- const {currentUser,enter,communicationService,communicationProfiles}=useAuth(),session=currentUser.communicationSession
- const profileMode=currentUser.profileMode
- const [processClass,setProcessClass]=useState('')
- const [loaded,setLoaded]=useState(null)
- const view=loaded?.session===session&&loaded?.uid===currentUser.uid&&loaded?.profileMode===profileMode?loaded.data:null
- const setView=data=>setLoaded({session,uid:currentUser.uid,profileMode,data})
- const call=(op,entry)=>Promise.resolve().then(()=>communicationService(op,entry,session))
- useEffect(()=>{
-  let active=true
-  setSelection(null);setValue('');setManual(false);setRegistration('');setReceived(null);setQueue('triage');setError('');setProcessClass('')
-  Promise.resolve().then(()=>communicationService('list',{},session)).then(v=>{if(active)setView(v)}).catch(()=>{if(active)setError('Não foi possível carregar comunicações.')})
-  return()=>{active=false}
- },[session,currentUser.uid,profileMode,communicationService])
+ const auth=useAuth(),u=auth.currentUser
+ return <CommunicationWorkspace key={JSON.stringify([u.uid,u.profileMode,u.communicationSession])} {...auth}/>
+}
+function CommunicationWorkspace({currentUser,enter,communicationService,communicationProfiles}){
+ const session=currentUser.communicationSession
+ const [processClass,setProcessClass]=useState(''),[due,setDue]=useState(''),[mniInstitution,setMniInstitution]=useState(''),[syncError,setSyncError]=useState('')
+ const [view,setView]=useState(null)
  const [manual,setManual]=useState(false),[registration,setRegistration]=useState('')
  const [queue,setQueue]=useState('triage'),[selection,setSelection]=useState(null),[value,setValue]=useState('')
  const [error,setError]=useState(''),[received,setReceived]=useState(null),[busy,setBusy]=useState(false)
+ const call=(op,entry)=>Promise.resolve().then(()=>communicationService(op,entry,session))
+ useEffect(()=>{
+  let active=true
+  Promise.resolve().then(()=>communicationService('list',{},session)).then(v=>{if(active)setView(v)}).catch(()=>{if(active)setError('Não foi possível carregar comunicações.')})
+  return()=>{active=false}
+ },[session,communicationService])
  const institutions=view?.manualInstitutions||[]
+ const mniScope=institutions.length===1?institutions[0].id:mniInstitution
+ const mniAvailable=import.meta.env.VITE_MNI_NOTICE_SYNC==='approved'&&view?.roles?.includes('distributor')&&institutions.length>0
+ async function syncMni(){
+  if(busy||!mniScope)return
+  setBusy(true);setRegistration('');setSyncError('')
+  try{
+   const result=await call('sync-mni',{institution:mniScope})
+   if(!['added','existing','skipped'].every(k=>Number.isInteger(result?.[k])&&result[k]>=0))throw Error('Não foi possível confirmar a sincronização.')
+   setView(await call('list',{}));openFolder('triage')
+   setRegistration(result.added+' aviso(s) novo(s) · '+result.existing+' já cadastrado(s) · '+result.skipped+' não importado(s) por restrição de acesso. Nenhuma ciência registrada.')
+  }catch(e){setSyncError(e.message)}
+  finally{setBusy(false)}
+ }
  async function register(entry){
   const result=await call('register',entry)
   if(!result?.id||typeof result.created!=='boolean')throw Error('Não foi possível confirmar o cadastro.')
@@ -38,14 +51,14 @@ export function ComunicacoesPage(){
  const rows=classes.includes(processClass)?folderRows.filter(r=>r.processClass===processClass):folderRows
  const returnedCount=incoming.filter(r=>r.status==='returned').length
  const openFolder=(next)=>{setQueue(next);setProcessClass('');setSelection(null);setError('')}
- const edit=(row,action)=>{setManual(false);setRegistration('');setSelection({row,action});setValue('');setReceived(null);setError('')}
+ const edit=(row,action)=>{setManual(false);setRegistration('');setSelection({row,action});setValue('');setDue(row.due||'');setReceived(null);setError('')}
  async function submit(event){
   event.preventDefault();if(!selection||busy)return
   setBusy(true);setError('')
   const {row,action}=selection
   try{
    const payload={id:row.id,revision:row.revision}
-   if(action==='assign')await call('assign',{...payload,assignee:value})
+   if(action==='assign')await (row.origin==='mni-aviso'?call('assign-mni',{...payload,assignee:value,due}):call('assign',{...payload,assignee:value}))
    else if(action==='return')await call('return',{...payload,reason:value})
    else setReceived(await call('receive',payload))
    setView(await call('list',{}));setSelection(null)
@@ -56,6 +69,13 @@ export function ComunicacoesPage(){
   <header className="minutas-title"><div><h1>Comunicações</h1><p>{distributor?'Triagem e encaminhamento':'Caixa pessoal de comunicações encaminhadas'}</p></div>
    {institutions.length>0&&<button type="button" className="primary-button" disabled={busy||manual} onClick={()=>{setSelection(null);setReceived(null);setRegistration('');setManual(true)}}>Cadastrar comunicação</button>}
    {communicationProfiles&&<label className="comm-profile">Perfil fictício<select aria-label="Perfil fictício" value={session} disabled={busy} onChange={e=>enter(e.target.value)}>{communicationProfiles.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}</header>
+  {mniAvailable&&<section className="panel-card comm-form" aria-label="Sincronização MNI">
+   <h2>Avisos pendentes do MNI</h2>
+   <p>Importa só avisos pendentes liberados para a instituição. Não abre os autos nem registra ciência.</p>
+   {institutions.length>1&&<label>Procuradoria<select value={mniInstitution} onChange={e=>setMniInstitution(e.target.value)} disabled={busy}><option value="">Selecione</option>{institutions.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>}
+   <button type="button" className="secondary-button" onClick={syncMni} disabled={busy||!mniScope}>Sincronizar avisos do MNI</button>
+   {syncError&&<p role="alert">{syncError}</p>}
+  </section>}
   {view&&<div className="comm-tabs" aria-label="Caixas de comunicações">
    {distributor&&<><button className={queue==='triage'?'primary-button':'secondary-button'} aria-pressed={queue==='triage'} onClick={()=>openFolder('triage')}>Fila de triagem ({incoming.length})</button>
     <button className={queue==='returned'?'primary-button':'secondary-button'} aria-pressed={queue==='returned'} onClick={()=>openFolder('returned')}>Devolvidas ({returnedCount})</button></>}
@@ -71,7 +91,7 @@ export function ComunicacoesPage(){
   {received&&<div className="panel-card" role="status">Comunicação recebida. <Link to={'/minutas?prazo='+encodeURIComponent(received.deadlineId)}>Abrir em Minutas</Link></div>}
   {!view&&error&&<div className="panel-card" role="alert">{error}</div>}
   {!view&&!error?<section className="panel-card" role="status">Carregando comunicações…</section>:view&&rows.length===0?<section className="panel-card comm-empty"><Inbox size={22} aria-hidden="true"/>Nenhuma comunicação nesta caixa.</section>:view&&<section className="comm-grid" aria-label={folder==='assigned'?'Minhas comunicações':'Fila de triagem'}>{rows.map(row=><article className="panel-card comm-card" key={row.id}>
-   <div><small>{row.type}{row.status==='returned'?' · Devolvida':''}</small><h2>{row.subject}</h2><p>{row.process}</p>{row.reference&&<small>{communicationOriginLabel[row.origin]} · {row.reference}</small>}</div>{distributor&&row.status!=='assigned'&&<p>Classe processual: <strong>{row.processClass||'Não informada'}</strong></p>}<p>Vencimento: <strong>{row.due||'Não informado'}</strong></p>
+   <div><small>{row.type}{row.status==='returned'?' · Devolvida':''}</small><h2>{row.subject}</h2><p>{row.process}</p>{row.reference&&<small>{row.origin==='mni-aviso'?'Aviso MNI':communicationOriginLabel[row.origin]} · {row.reference}</small>}</div>{distributor&&row.status!=='assigned'&&<p>Classe processual: <strong>{row.processClass||'Não informada'}</strong></p>}<p>Vencimento: <strong>{row.due||'Não informado'}</strong></p>
    {row.history.length>0&&<details><summary>Histórico</summary><ol>{row.history.map((h,i)=><li key={i}><strong>{h.action}</strong> · {h.actor}{h.destination?' → '+h.destination:''}{h.note&&<p>{h.note}</p>}<small>{new Date(h.at).toLocaleString('pt-BR')}</small></li>)}</ol></details>}
    <div className="comm-actions">{row.status!=='assigned'?distributor&&<button className="primary-button" disabled={busy} onClick={()=>edit(row,'assign')}><Send size={16} aria-hidden="true"/> Triar e encaminhar</button>:<><button className="secondary-button" disabled={busy} onClick={()=>edit(row,'return')}><RotateCcw size={16} aria-hidden="true"/> Redistribuir</button><button className="primary-button" disabled={busy} onClick={()=>edit(row,'receive')}><Check size={16} aria-hidden="true"/> Receber</button></>}</div>
   </article>)}</section>}
@@ -91,6 +111,7 @@ export function ComunicacoesPage(){
    {selection.action==='assign'&&<p>Classe processual: <strong>{selection.row.processClass||'Não informada'}</strong></p>}
    {selection.action==='assign'&&distributor&&<ProcuradorTriagem key={selection.row.id+':'+selection.row.revision} row={selection.row} session={session} service={communicationService}/>}
    {selection.action==='assign'&&<label>Procurador<select aria-label="Procurador" autoFocus required value={value} onChange={e=>setValue(e.target.value)}><option value="">Selecione</option>{view.recipients.filter(p=>communicationProfiles||p.institution===selection.row.institution).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+   {selection.action==='assign'&&selection.row.origin==='mni-aviso'&&<label>Vencimento confirmado<input required type="date" value={due} onChange={e=>setDue(e.target.value)}/><small>Informe a data confirmada no tribunal. A listagem MNI não calcula prazo.</small></label>}
    {selection.action==='return'&&<label>Motivo ou sugestão<textarea autoFocus required rows={3} maxLength={500} value={value} onChange={e=>setValue(e.target.value)}/></label>}
    {selection.action==='receive'&&<p>O vencimento informado será preservado. Não será realizado nenhum ato judicial.</p>}
    {error&&<p role="alert">{error}</p>}

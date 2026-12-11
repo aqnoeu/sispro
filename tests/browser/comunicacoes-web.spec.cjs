@@ -26,11 +26,17 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
  const upstream='https://ntvxipvivhhjaebnnvcq.supabase.co',uid='00000000-0000-4000-8000-000000000001'
  const rb={id:'30000000-0000-4000-8000-000000000001',institution:'10000000-0000-4000-8000-000000000001',process:'0000001-00.2026.8.08.0001',processClass:'Procedimento comum',due:'2026-12-15',subject:'Comunicação RPC fictícia',type:'Intimação',status:'new',revision:0,history:[]}
  const assignee='00000000-0000-4000-8000-000000000002'
- let assigned=false,manual=null
+ let assigned=false,manual=null,mni=null
  const manualEntry={institution:rb.institution,origin:'oficio',reference:'72/2026',process:'000001/2026',type:'Ofício',processClass:'Execução fiscal',subject:'Comunicação cadastrada no teste',due:'2026-12-23'}
  const manualId='30000000-0000-4000-8000-000000000002'
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url())
+  if(url.origin===origin&&url.pathname==='/api/mni-avisos'){
+   expect(req.postDataJSON()).toEqual({institution:rb.institution,mode:'standard'})
+   const existed=!!mni
+   mni??={...rb,id:'30000000-0000-4000-8000-000000000003',subject:'Aviso pendente MNI',origin:'mni-aviso',reference:'TJES:1:200001010000001',due:null}
+   return route.fulfill({status:200,json:{added:existed?0:1,existing:existed?1:0,skipped:0}})
+  }
   if(url.origin===origin)return route.continue()
   if(url.origin!==upstream)return route.abort()
   const out=value=>route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},json:value})
@@ -38,11 +44,16 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
   if(url.pathname==='/auth/v1/token')return out({access_token:'fictitious-token',expires_in:300,user:{id:uid,email:'qa@example.invalid'}})
   if(url.pathname==='/rest/v1/sispro_profiles')return out([{user_id:uid,display_name:'QA distribuidor',role:'user',active:true}])
   if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3}})
+  if(url.pathname==='/rest/v1/rpc/sispro_mni_notice_assign_v1'){
+   expect(req.postDataJSON()).toEqual({mode_arg:'standard',entry_arg:{id:mni.id,revision:0,assignee,due:'2026-12-29'}})
+   mni={...mni,status:'assigned',due:'2026-12-29'}
+   return out({})
+  }
   if(url.pathname!=='/rest/v1/rpc/sispro_communication_v3')throw Error('Unexpected upstream RPC: '+url.pathname)
   expect(req.headers().authorization).toBe('Bearer fictitious-token')
   const body=req.postDataJSON()
   if(body.operation==='access'){expect(body.entry).toEqual({});return out({available:true,roles:['member','distributor'],distributorOnly:false})}
-  if(body.operation==='list')return out({roles:['distributor'],rows:[...(assigned?[]:[rb]),...(manual?[manual]:[])],manualInstitutions:[{id:rb.institution,name:'Instituição fictícia'}],recipients:[{id:assignee,name:'Procurador fictício',institution:rb.institution}]})
+  if(body.operation==='list')return out({roles:['distributor'],rows:[...(assigned?[]:[rb]),...(manual?[manual]:[]),...(mni?.status==='new'?[mni]:[])],manualInstitutions:[{id:rb.institution,name:'Instituição fictícia'}],recipients:[{id:assignee,name:'Procurador fictício',institution:rb.institution}]})
   if(body.operation==='register'){
    expect(body.entry).toEqual(manualEntry)
    const created=!manual
@@ -50,7 +61,7 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
    return out({id:manualId,created})
   }
   if(body.operation==='triage'){
-   expect(body.entry).toEqual({id:rb.id,revision:0})
+   expect([rb.id,mni?.id]).toContain(body.entry.id);expect(body.entry.revision).toBe(0)
    return out({institutionId:rb.institution,procuradores:[{id:assignee,nome:'Ana Fictícia',oab:'1001',uf:'ES',ativo:true,institutionId:rb.institution}]})
   }
   expect(body).toEqual({mode_arg:'standard',operation:'assign',entry:{id:rb.id,revision:0,assignee}})
@@ -105,6 +116,21 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
  await expect(page.getByRole('heading',{name:manualEntry.subject})).toHaveCount(1)
  await expect(page.getByText('Ofício · 72/2026')).toBeVisible()
  await expect(page.getByLabel('Filtrar por classe processual').getByRole('option',{name:'Execução fiscal'})).toHaveCount(1)
+ const sync=page.getByRole('button',{name:'Sincronizar avisos do MNI'})
+ await sync.click()
+ await expect(page.getByText(/1 aviso\(s\) novo\(s\)/)).toBeVisible()
+ const card=page.locator('.comm-card').filter({hasText:'Aviso pendente MNI'})
+ await expect(card).toContainText('Vencimento: Não informado')
+ await sync.click()
+ await expect(page.getByText(/1 já cadastrado\(s\)/)).toBeVisible()
+ await expect(card).toHaveCount(1)
+ await card.getByRole('button',{name:'Triar e encaminhar'}).click()
+ await page.getByLabel('Procurador',{exact:true}).selectOption(assignee)
+ await expect(page.getByLabel('Vencimento confirmado')).toHaveValue('')
+ await page.getByLabel('Vencimento confirmado').fill('2026-12-29')
+ await page.getByRole('button',{name:'Confirmar encaminhamento'}).click()
+ await expect(card).toHaveCount(0)
+
 })
 
 for(const pgm of [false,true])test(pgm?'Só trocar do CEO para Procurador não libera a fila':'Membro comum abre a caixa pessoal, não a fila de triagem',async({page})=>{
