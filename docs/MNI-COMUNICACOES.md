@@ -18,3 +18,10 @@ Sem alterar Drive, Windows, cadastro manual, sigilo dos autos ou publicação of
 
 ## Testes
 `npm test` inclui casos do adaptador, isolamento, bloqueio de teor/consulta, validação de metadados e chamada ao RPC. O workflow PostgreSQL executa a migração e a regressão com dados fictícios. O teste web confere sincronização, repetição de avisos e encaminhamento após informar o vencimento. Nenhum teste precisa de credencial judicial real.
+
+## Sincronização de autos
+O requisito é sincronizar pelo número CNJ quando chega uma intimação: localizar o processo na mesma instituição, cadastrar se novo, preservar histórico e atualizar apenas com andamentos ou PDFs ainda não arquivados. O servidor deverá preservar a titularidade de processos existentes, não criar cópias em gabinetes diferentes, salvar PDFs no Drive da instituição e manter autorização por processo. A sincronização não define a peça nem o vencimento.
+
+O módulo de servidor `server/mni/autos.mjs` prepara a consulta SOAP 2.2.2, verifica o retorno para o processo pedido e projeta apenas campos permitidos. Se a listagem trouxer IDs/hash, solicita só documentos novos ou alterados; quando não trouxer, pode solicitar o intervalo a partir da última referência persistida e não envia duplicatas ao armazenamento. O filtro não trata sigilo ausente como público. Arquivos sem binário, formatos não suportados, conteúdo cifrado e respostas incompletas não podem ser contabilizados como autos recebidos. Não usa `consultarTeorComunicacao`.
+
+**Ainda não acoplado à fila, ao cadastro de Processos ou ao Drive.** A próxima etapa deve fornecer armazenamento institucional durável com idempotência, autorização de processo e reconciliação de falhas de upload. A referência incremental só deve avançar se todos os itens aplicáveis tiverem sido gravados com sucesso. É necessário um vínculo MNI válido e uma configuração que permita consultar autos sem efeito de ciência; sem isso, a etapa de consulta fica bloqueada. Nenhuma resposta do TJES está sendo solicitada para desenvolver o código. Não habilitar em produção antes de concluir as ligações e a verificação.

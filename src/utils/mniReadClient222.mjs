@@ -31,7 +31,7 @@ function number(value) {
 export function prepareRead222(operation, credentials, query = {}) {
   if (operation !== AVISOS && operation !== PROCESSO) throw fail('operation-blocked')
   if (!query || typeof query !== 'object' || Array.isArray(query)) throw fail('invalid-input')
-  const allowed = operation === PROCESSO ? ['numeroProcesso', 'movimentos', 'incluirCabecalho'] : []
+  const allowed = operation === PROCESSO ? ['numeroProcesso', 'movimentos', 'incluirCabecalho', 'incluirDocumentos', 'documentos', 'dataReferencia'] : []
   if (Object.keys(query).some(key => !allowed.includes(key))) throw fail('invalid-input')
 
   const field = (name, value) => `<t:${name}>${value}</t:${name}>`
@@ -39,12 +39,20 @@ export function prepareRead222(operation, credentials, query = {}) {
   const secret = text(credentials?.senhaConsultante, 4096)
   let fields = field('idConsultante', id) + field('senhaConsultante', secret)
   if (operation === PROCESSO) {
-    const { numeroProcesso, movimentos = true, incluirCabecalho = true } = query
-    if (typeof movimentos !== 'boolean' || typeof incluirCabecalho !== 'boolean') {
-      throw fail('invalid-input')
-    }
-    fields += field('numeroProcesso', number(numeroProcesso)) +
-      field('movimentos', movimentos) + field('incluirCabecalho', incluirCabecalho)
+    const { numeroProcesso, movimentos = true, dataReferencia, incluirDocumentos, documentos } = query
+    const incluirCabecalho = query.incluirCabecalho ?? (incluirDocumentos === undefined && documentos === undefined ? true : undefined)
+    if (typeof movimentos !== 'boolean' ||
+        [incluirCabecalho, incluirDocumentos].filter(v => v !== undefined).some(v => typeof v !== 'boolean') ||
+        [incluirCabecalho, incluirDocumentos, documentos].filter(v => v !== undefined).length !== 1 ||
+        (documentos !== undefined && (!Array.isArray(documentos) || documentos.length < 1 || documentos.length > 20 ||
+          new Set(documentos).size !== documentos.length))) throw fail('invalid-input')
+    if (dataReferencia !== undefined && (typeof dataReferencia !== 'string' || !/^\d{14}$/.test(dataReferencia))) throw fail('invalid-input')
+    fields += field('numeroProcesso', number(numeroProcesso))
+    if (dataReferencia !== undefined) fields += field('dataReferencia', dataReferencia)
+    fields += field('movimentos', movimentos)
+    if (incluirCabecalho !== undefined) fields += field('incluirCabecalho', incluirCabecalho)
+    if (incluirDocumentos !== undefined) fields += field('incluirDocumentos', incluirDocumentos)
+    if (documentos !== undefined) for (const id of documentos) fields += field('documento', text(id, 120))
   }
   return {
     headers: {

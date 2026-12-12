@@ -17,6 +17,8 @@ const casePayload = `<t:processo>${header('dadosBasicos')}<d:movimento dataHora=
 const requests = [
   { op: notices, label: 'avisos/requisição', ...prepareRead222(notices, credentials) },
   { op: process, label: 'processo/requisição', ...prepareRead222(process, credentials, { numeroProcesso: processNumber }) },
+  { op: process, label: 'processo/documentos por ID', ...prepareRead222(process, credentials, { numeroProcesso: processNumber, movimentos: false, documentos: ['1001', '1002'] }) },
+  { op: process, label: 'processo/atualização com referência', ...prepareRead222(process, credentials, { numeroProcesso: processNumber, movimentos: false, dataReferencia: '20261211000100', incluirDocumentos: true }) },
 ]
 const replies = [
   { op: notices, label: 'avisos/lista vazia', body: response(notices, '') },
