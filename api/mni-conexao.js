@@ -2,6 +2,7 @@ import process from 'node:process'
 import { Buffer } from 'node:buffer'
 import { DOMParser } from '@xmldom/xmldom'
 import { isInstitutionId as uuid } from '../server/mni/lanes.mjs'
+import { boundedMniXml, mniEndpointFor } from '../server/mni/vault-transport.mjs'
 import { sealMniCredential } from '../server/mni/vault-crypto.mjs'
 import { OPS, soapAction } from '../src/utils/mniContract222.mjs'
 import { createReadClient222 } from '../src/utils/mniReadClient222.mjs'
@@ -9,24 +10,6 @@ import { projectPendingNotices } from '../server/mni/notices.mjs'
 
 const Parser=class extends DOMParser {constructor(){super({onError(){throw Error('XML inválido')}})}}
 const bearer=/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
-const MAX_XML=1024*1024
-async function boundedXml(response){
- if(!response.ok||!response.body||Number(response.headers.get('content-length')||0)>MAX_XML)throw Error()
- const reader=response.body.getReader(),chunks=[];let length=0
- try{for(;;){const {done,value}=await reader.read();if(done)break
-  length+=value.length;if(length>MAX_XML)throw Error();chunks.push(value)
- }}catch{await reader.cancel().catch(()=>{});throw Error()}
- return new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks))
-}
-function endpointFor(env,institution,degree){
- const entries=JSON.parse(env.MNI_VAULT_ENDPOINTS||'[]')
- if(!Array.isArray(entries)||entries.length>128)throw Error()
- const matching=entries.filter(e=>e?.institution===institution&&e.court==='TJES'&&e.degree===degree)
- if(matching.length!==1||typeof matching[0].endpoint!=='string')throw Error()
- const u=new URL(matching[0].endpoint)
- if(u.protocol!=='https:'||!u.hostname.endsWith('.tjes.jus.br')||u.username||u.password||u.port||u.hash||u.search)throw Error()
- return u.href
-}
 function metadata(m){
  if(m?.revision===null&&m.verifiedAt===null)return {connected:false,revision:null,verifiedAt:null}
  if(!uuid(m?.revision)||typeof m.verifiedAt!=='string'||!Number.isFinite(Date.parse(m.verifiedAt)))throw Error()
@@ -78,7 +61,7 @@ export function makeMniConnectionHandler({env=process.env,request=fetch}={}){
     aal_arg:actor.aal,scope_arg:s,revision_arg:a.revision,sealed_arg:sealed
    },true)
    if(a.action==='connect'){
-    const endpoint=endpointFor(env,s.institution,a.degree)
+    const endpoint=mniEndpointFor(env,s.institution,a.degree)
     const sealed=sealMniCredential({...s,court:a.court,degree:a.degree,operation:OPS[0]},a,env.MNI_VAULT_KEY)
     const lease=await write('reserve')
     if(!lease.ok)return error(403,'Sessão ou contexto não autorizado.')
@@ -86,7 +69,7 @@ export function makeMniConnectionHandler({env=process.env,request=fetch}={}){
     try{
      const soap=await createReadClient222({Parser,async exchange(packet){
       if(packet.headers.SOAPAction!=='"'+soapAction(OPS[0])+'"')throw Error()
-      return boundedXml(await request(endpoint,{method:'POST',...packet,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)}))
+      return boundedMniXml(await request(endpoint,{method:'POST',...packet,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)}))
      }}).listarAvisos({idConsultante:a.login.trim(),senhaConsultante:a.password})
      // Validate the list shape and discard it. Never persist or return notices from this check.
      projectPendingNotices(soap,'00000000000000')

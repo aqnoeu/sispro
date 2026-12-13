@@ -7,6 +7,9 @@
     },
     "api/mni-avisos.js": {
       "maxDuration": 55
+    },
+    "api/mni-poll.js": {
+      "maxDuration": 25
     }
   },
   "git": {
