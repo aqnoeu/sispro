@@ -199,3 +199,46 @@ test('MNI: configuração ambígua falha fechada antes de acessar tribunal ou ba
   assert.equal(result.code,503)
  }
 })
+
+test('dois procuradores da mesma instituição recebem apenas seus autos mesmo com respostas fora de ordem',async()=>{
+ const procuradorA='01000000-0000-4000-8500-000000000001'
+ const procuradorB='01000000-0000-4000-8500-000000000002'
+ const a={number:'00000018020000000000',fileId:'drive:processo_A',caseId:'03000000-0000-4000-8500-000000000001',data:'JVBERi1B'}
+ const b={number:'00000028020000000000',fileId:'drive:processo_B',caseId:'03000000-0000-4000-8500-000000000002',data:'JVBERi1C'}
+ const makeHeaders=(sub,sid)=>({...headers,authorization:'Bearer fixture.'+Buffer.from(JSON.stringify({sub,session_id:sid,aal:'aal1'})).toString('base64url')+'.fixture'})
+ const headersA=makeHeaders(procuradorA,'04000000-0000-4000-8500-000000000001')
+ const headersB=makeHeaders(procuradorB,'04000000-0000-4000-8500-000000000002')
+ const authz=new Map([[headersA.authorization,a],[headersB.authorization,b]])
+ let releaseA
+ const waitA=new Promise(resolve=>{releaseA=resolve})
+ const completions=[], reads=[]
+ const handler=makeMniNoticeHandler({env,request:async (url,req)=>{
+  assert.match(url,/sispro_mni_case_read_v1$/)
+  const permitted=authz.get(req.headers.Authorization)
+  const {number_arg,mode_arg}=JSON.parse(req.body)
+  assert.equal(mode_arg,'standard')
+  if(!permitted||number_arg!==permitted.number)return Response.json(null)
+  if(permitted===a)await waitA
+  return Response.json({institution,id:permitted.caseId,number:permitted.number,sources:[{documents:{doc:{id:permitted.fileId}}}]})
+ },driveFactory:async({institution:scope,id,number})=>{
+  const expected=number===a.number?a:b
+  assert.equal(scope,institution);assert.equal(id,expected.caseId)
+  return {readBlock(fileId,offset){
+   assert.equal(fileId,expected.fileId);assert.equal(offset,0);reads.push(fileId)
+   return {data:expected.data,total:6,next:6}
+  }}
+ }})
+ const pdf=(header,c,override={})=>{
+  const res={setHeader(){},status(code){this.code=code;return this},json(body){return {code:this.code,body}}}
+  return handler({method:'POST',headers:header,body:{mode:'standard',action:'pdf',number:c.number,fileId:c.fileId,offset:0,...override}},res)
+ }
+ const pa=pdf(headersA,a).then(r=>{completions.push('A');return r})
+ const pb=pdf(headersB,b).then(r=>{completions.push('B');releaseA();return r})
+ const [ra,rb]=await Promise.all([pa,pb])
+ assert.deepEqual(completions,['B','A'])
+ assert.equal(ra.code,200);assert.equal(rb.code,200)
+ assert.equal(ra.body.data,a.data);assert.equal(rb.body.data,b.data)
+ const inversions=await Promise.all([pdf(headersA,b),pdf(headersB,a),pdf(headersA,a,{fileId:b.fileId}),pdf(headersB,b,{fileId:a.fileId})])
+ assert.ok(inversions.every(r=>r.code===403&&!('data' in r.body)))
+ assert.deepEqual(reads,[b.fileId,a.fileId])
+})
