@@ -407,3 +407,52 @@ test('perfil profissional, cofre local e assinatura somente em nova minuta',asyn
  await page.locator('article.minutas-card').filter({hasText:'Manifestação legada QA'}).getByRole('button',{name:'Continuar',exact:true}).click();
  await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toHaveText('Texto antigo');
 });
+
+test('conectar, trocar e revogar a credencial do PJe no perfil sem persistência local',async({page})=>{
+ test.skip(process.env.MNI_VAULT_BROWSER!=='yes','Esta verificação exige o build isolado com a candidata MNI.')
+ await fixture(page)
+ const rows=new Map()
+ const calls=[]
+ let denied=true,rev=0
+ await page.route(origin+'/api/mni-conexao',async route=>{
+  const input=route.request().postDataJSON()
+  calls.push(input.action+':'+input.degree)
+  expect(input).toMatchObject({mode:'standard',court:'TJES'})
+  expect(input).not.toHaveProperty('endpoint')
+  const empty={connected:false,revision:null,verifiedAt:null}
+  const current=rows.get(input.degree)||empty
+  if(input.action==='status')return route.fulfill({json:current})
+  expect(input.revision).toEqual(current.revision)
+  if(input.action==='revoke'){rows.delete(input.degree);return route.fulfill({json:empty})}
+  expect(input).toMatchObject({action:'connect',login:'ficticio-mni',password:'senha-ficticia-mni'})
+  if(denied)return route.fulfill({status:422,json:{error:'O PJe recusou a conexão com esta credencial.'}})
+  const next={connected:true,revision:'fixture-rev-'+(++rev),verifiedAt:'2026-12-13T02:00:00Z'}
+  rows.set(input.degree,next);return route.fulfill({json:next})
+ })
+ await login(page);await page.goto(origin+'/#/perfil')
+ const section=page.getByRole('region',{name:'Conectar ao PJe'})
+ const fill=async()=>{await section.getByLabel('Usuário do PJe').fill('ficticio-mni');await section.getByLabel('Senha do PJe').fill('senha-ficticia-mni')}
+ await expect(section.getByText('Não conectado',{exact:true})).toBeVisible()
+ await fill();await section.getByRole('button',{name:'Conectar ao PJe',exact:true}).click()
+ await expect(section.getByRole('alert')).toContainText('recusou')
+ await expect(section.getByText('Não conectado',{exact:true})).toBeVisible()
+ await expect(section.getByLabel('Senha do PJe')).toHaveValue('')
+ denied=false
+ await fill();await section.getByRole('button',{name:'Conectar ao PJe',exact:true}).click()
+ await expect(section.getByText('Conectado · última verificação',{exact:false})).toBeVisible()
+ await fill();await section.getByRole('button',{name:'Atualizar conexão',exact:true}).click()
+ await expect.poll(()=>rows.get('1')?.revision).toBe('fixture-rev-2')
+ await expect(section.getByRole('button',{name:'Revogar conexão'})).toBeEnabled()
+ await section.getByLabel('Grau do PJe').selectOption('2')
+ await expect(section.getByText('Não conectado',{exact:true})).toBeVisible()
+ await fill();await section.getByRole('button',{name:'Conectar ao PJe',exact:true}).click()
+ await expect(section.getByText('Conectado · última verificação',{exact:false})).toBeVisible()
+ page.once('dialog',d=>d.accept())
+ await section.getByRole('button',{name:'Revogar conexão'}).click()
+ await expect(section.getByText('Conexão revogada no Sispro.')).toBeVisible()
+ await section.getByLabel('Grau do PJe').selectOption('1')
+ await expect(section.getByText('Conectado · última verificação',{exact:false})).toBeVisible()
+ const browserStores=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))
+ expect(browserStores).not.toContain('ficticio-mni');expect(browserStores).not.toContain('senha-ficticia-mni')
+ expect(calls.filter(x=>x.startsWith('revoke'))).toEqual(['revoke:2'])
+})

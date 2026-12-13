@@ -152,6 +152,12 @@ export async function libraryOperation(user,action,entry={}){
  throw Error('Operação inválida.')
 }
 
+export async function mniConnectionOperation(user,action,entry={}){
+ if(!cloud||!user?.isCloud||user.isDemo||user.profileMode!=='standard'||!canOpenRoute(user,'/minutas'))
+  throw Error('Conexão MNI não autorizada.')
+ return cloud.mniConnection(action,entry)
+}
+
 const professionalDemo=new Map()
 export async function professionalOperation(user,action,entry={}){
  if(!user||!canOpenRoute(user,'/minutas')||!['read','save'].includes(action))throw Error('Perfil profissional não autorizado.')

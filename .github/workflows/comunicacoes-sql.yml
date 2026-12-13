@@ -6,6 +6,7 @@ on:
       - 'docs/sql/mni-comunicacoes.sql'
       - 'docs/sql/mni-autos.sql'
       - 'docs/sql/mni-vault.sql'
+      - 'docs/sql/mni-vault-connection.sql'
       - 'docs/sql/professional-profile.sql'
       - 'docs/sql/pgm-operational-permissions.sql'
       - 'tests/sql/comunicacoes-*'
@@ -44,3 +45,4 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -c 'create role service_role nologin' -f docs/sql/mni-comunicacoes.sql -f tests/sql/comunicacoes-mni-regression.sql
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f docs/sql/mni-autos.sql -f tests/sql/comunicacoes-mni-autos.sql
           psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f docs/sql/mni-vault.sql -f tests/sql/comunicacoes-mni-vault.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -f docs/sql/mni-vault-connection.sql -f tests/sql/comunicacoes-mni-vault-connection.sql

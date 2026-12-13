@@ -284,6 +284,21 @@ export class CloudClient {
       : await this.request('/rest/v1/rpc/sispro_communication_v3',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
     this.assertSession(s);return result
   }
+  async mniConnection(action,entry={}) {
+    const s=this.requireSession()
+    if(s.mode!=='standard'||!['status','connect','revoke'].includes(action))throw Error('Conexão MNI não autorizada.')
+    const body={action,mode:s.mode,court:'TJES',degree:entry.degree}
+    if(action!=='status')body.revision=entry.revision
+    if(action==='connect'){body.login=entry.login;body.password=entry.password}
+    const response=await this.fetcher('/api/mni-conexao',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},
+     body:JSON.stringify(body),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(27000)})
+    this.assertSession(s)
+    const result=await response.json()
+    if(!response.ok)throw Error(result.error||'Não foi possível acessar a conexão.')
+    if(typeof result.connected!=='boolean'||(result.connected?(typeof result.revision!=='string'||typeof result.verifiedAt!=='string'):
+     (result.revision!==null||result.verifiedAt!==null)))throw Error('Estado da conexão indisponível.')
+    return result
+  }
   async professionalProfile(action,entry={}) {
     const s=this.requireSession()
     if(!['standard','pgm'].includes(s.mode))throw new Error('Perfil profissional não autorizado.')
