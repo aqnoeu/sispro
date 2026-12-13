@@ -109,6 +109,11 @@ export class CloudClient {
         user.productivityMenu=this.productivityEnabled
         const access=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
         user.levels=access.levels||{}
+        // Optional on older deployments; the server remains the authority for permissions.
+        const office=await this.request('/rest/v1/rpc/sispro_office_identity_v1',{token:s.token,method:'POST',body:{}}).catch(()=>null)
+        if(typeof office?.name==='string'&&['Titular do escritório','Assessor','Estagiário'].includes(office.role)){
+          user.role=office.role;user.workspace=office.name+' · '+office.role;user.sectorName=office.name;user.sectorSigla='ESC'
+        }
         const productivity=await this.readProductivityCapability(s.token,()=>{user.productivityMenu=false})
         if(productivity)user.productivity=productivity
       }

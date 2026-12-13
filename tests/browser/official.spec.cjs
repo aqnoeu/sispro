@@ -3,8 +3,9 @@ const url=(process.env.OFFICIAL_TEST_ORIGIN||'https://sispro-eight.vercel.app').
 const legacyStandalone=process.env.TEST_LEGACY_STANDALONE_PROCESS==='true';
 const uid='00000000-0000-4000-8000-000000000001';
 const mechs=['processos','prazos','agenda','jurisprudencia','autos','usuarios','setores','gabinetes'];
-async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],memberWrites=[]}={}){
+async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],memberWrites=[],officeWrites=[],extraProfiles=[]}={}){
  let pgmData=seed,pgmRevision=1;members=members.map(row=>({...row}));
+ let office=null;
  await page.route('https://ntvxipvivhhjaebnnvcq.supabase.co/**',async route=>{
  const u=new URL(route.request().url()),p=u.pathname;
  const headers={'access-control-allow-origin':new URL(url).origin,'access-control-allow-methods':'GET,POST,PATCH,PUT,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'};
@@ -14,7 +15,7 @@ async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],mem
  if(p==='/auth/v1/token')body={access_token:'fixture-not-real',expires_in:300,user:{id:uid,email:'qa@example.invalid'}};
  else if(p==='/auth/v1/user')body={id:uid,email:'qa@example.invalid'};
  else if(p==='/auth/v1/logout')return route.fulfill({status:204,headers});
- else if(p.endsWith('/sispro_profiles'))body=[{user_id:uid,display_name:'QA fictício',role:ceo?'admin':'user',platform_role:ceo?'ceo':null,active:true}];
+ else if(p.endsWith('/sispro_profiles'))body=[{user_id:uid,display_name:'QA fictício',role:ceo?'admin':'user',platform_role:ceo?'ceo':null,active:true},...(u.searchParams.has('order')?extraProfiles:[])];
  else if(p.endsWith('/sispro_read_workspace'))body={data:{},revision:null,levels:Object.fromEntries(mechs.map(k=>[k,ceo?3:level]))};
  else if(p.endsWith('/sispro_institutional_context'))body=ceo?{institutionId:'qa-institution',institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',cabinetId:'qa-cabinet',levels:Object.fromEntries(mechs.map(k=>[k,3]))}:{};
  else if(p.endsWith('/sispro_header_process_search')){
@@ -33,14 +34,20 @@ async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],mem
  else if(p.endsWith('/sispro_mechanics'))body=mechs.map(id=>({id,name:id==='processos'?'Processos':id}));
  else if(p.endsWith('/sispro_institution_mechanics'))body=mechs.map(mechanic_id=>({institution_id:'qa-institution',mechanic_id,enabled:true}));
  else if(p.endsWith('/sispro_permissions'))body=[{role_id:'qa-role',mechanic_id:'processos',access_level:1}];
- else if(p.endsWith('/sispro_roles'))body=ceo?[{id:'qa-role',institution_id:'qa-institution',name:'Procurador',active:true},...extraRoles]:[];
+ else if(p.endsWith('/sispro_roles'))body=ceo?[{id:'qa-role',institution_id:'qa-institution',name:'Procurador',active:true},...extraRoles,...(office?['PGM','Assessor','Estagiário'].map((name,i)=>({id:'qa-office-role-'+i,institution_id:office.id,name,active:true})):[])]:[];
+ else if(p.endsWith('/sispro_cabinets')&&office)body=[{id:'qa-office-team',institution_id:office.id,name:'Equipe do escritório',active:true}];
  else if(p.endsWith('/sispro_members')&&ceo){
    if(route.request().method()==='PATCH'){
      const row=members.find(m=>u.searchParams.get('id')==='eq.'+m.id);
      if(row){const change=route.request().postDataJSON();memberWrites.push(change);Object.assign(row,change);body=[row];}
+   }else if(route.request().method()==='POST'){
+     const change=route.request().postDataJSON();memberWrites.push(change);const row={id:'qa-new-member-'+members.length,...change};members.push(row);body=[row]
    }else body=members;
  }
- else if(p.endsWith('/sispro_institutions'))body=[{id:'qa-institution',name:'Procuradoria de Teste',active:true,is_test:true}];
+ else if(p.endsWith('/sispro_institutions')){
+  if(ceo&&route.request().method()==='POST'){const change=route.request().postDataJSON();officeWrites.push(change);office={id:'qa-office',...change};body=[office]}
+  else body=[{id:'qa-institution',name:'Procuradoria de Teste',active:true,is_test:true},...(office?[office]:[])];
+ }
  return route.fulfill({status:200,headers,body:JSON.stringify(body)});
  });
 }
@@ -312,4 +319,46 @@ test.describe('busca de processos no cabeçalho (candidata)',()=>{
    await expect(field).toBeInViewport()
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
  })
+})
+
+test('CEO cadastra escritório e encontra titular e equipe no celular',async({page})=>{
+ test.skip(process.env.TEST_LAW_OFFICE!=='yes','Exige a versão candidata com cadastro de escritórios.')
+ await page.setViewportSize({width:390,height:844})
+ const officeWrites=[],memberWrites=[]
+ const extraProfiles=['Titular fictícia','Estagiária fictícia'].map((display_name,i)=>({user_id:'qa-office-member-'+i,display_name,role:'user',active:true}))
+ await mock(page,{ceo:true,officeWrites,memberWrites,extraProfiles});await login(page)
+ await page.goto(url+'#/setores')
+ await page.getByRole('button',{name:'Nova instituição',exact:true}).click()
+ const dialog=page.getByRole('dialog',{name:'Instituição'})
+ await dialog.getByLabel('Nome da instituição').fill('Escritório Azul QA')
+ await dialog.getByLabel('Tipo',{exact:true}).selectOption('escritorio')
+ await expect(dialog.getByLabel('Município')).toHaveCount(0)
+ await expect(dialog.getByLabel('Sigla')).toHaveValue('ESC')
+ await dialog.getByRole('button',{name:'Salvar instituição'}).click()
+ await expect(page.getByRole('heading',{name:'Escritório Azul QA'})).toBeVisible()
+ await expect(page.getByText('Equipe do escritório',{exact:true})).toBeVisible()
+ expect(officeWrites).toHaveLength(1)
+ expect(officeWrites[0]).toMatchObject({name:'Escritório Azul QA',institution_type:'escritorio',municipality:'',active:true})
+ await page.getByRole('button',{name:'Novo usuário',exact:true}).click()
+ const user=page.getByRole('dialog',{name:'Cadastrar usuário'})
+ await expect(user.getByLabel('Cargo').locator('option')).toHaveText(['Titular do escritório','Assessor','Estagiário'])
+ await expect(user.getByLabel('Cargo')).toHaveValue('Procurador-Geral')
+ async function link(person){
+  await user.getByLabel('Tipo de cadastro').selectOption('existing')
+  await user.getByLabel('Conta existente').selectOption(person)
+  await user.getByRole('button',{name:'Cadastrar usuário'}).click()
+  await expect(user).toHaveCount(0)
+ }
+ await link('qa-office-member-0')
+ await expect(page.getByRole('button',{name:'Titular fictícia Titular do escritório'})).toBeVisible()
+ await page.getByRole('button',{name:'Novo usuário',exact:true}).click()
+ await expect(user.getByLabel('Cargo')).toHaveValue('Assessor')
+ await user.getByLabel('Cargo').selectOption('Estagiário')
+ await expect(user.getByText('Lotação: Equipe do escritório.',{exact:false})).toBeVisible()
+ await expect(user.getByLabel('Gabinete',{exact:true})).toHaveCount(0)
+ await link('qa-office-member-1')
+ await expect(page.getByRole('button',{name:'Estagiária fictícia Estagiário'})).toBeVisible()
+ expect(memberWrites.map(m=>[m.institution_id,m.cabinet_id,m.role_id])).toEqual([
+  ['qa-office','qa-office-team','qa-office-role-0'],['qa-office','qa-office-team','qa-office-role-2']
+ ])
 })
