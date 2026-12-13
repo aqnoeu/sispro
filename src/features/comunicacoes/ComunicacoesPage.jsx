@@ -33,8 +33,10 @@ function CommunicationWorkspace({currentUser,enter,communicationService,communic
   try{
    const result=await call('sync-mni',{institution:mniScope})
    if(!['added','existing','skipped'].every(k=>Number.isInteger(result?.[k])&&result[k]>=0))throw Error('Não foi possível confirmar a sincronização.')
+   const failed=Array.isArray(result.connections)?result.connections.filter(c=>c.status==='failed').map(c=>c.degree==='1'?'1º grau':'2º grau'):[]
    setView(await call('list',{}));openFolder('triage')
    setRegistration(result.added+' aviso(s) novo(s) · '+result.existing+' já cadastrado(s) · '+result.skipped+' não importado(s) por restrição de acesso. Nenhuma ciência solicitada.'+
+    (failed.length?' Sem sincronização no '+failed.join(' e no ')+'. Os demais resultados foram preservados.':'')+
     (result.autos?(result.autos.partial?' Autos pendentes ou parcialmente atualizados.':(' '+result.autos.files+' peça(s) nova(s) no Drive.')):''))
   }catch(e){setSyncError(e.message)}
   finally{setBusy(false)}

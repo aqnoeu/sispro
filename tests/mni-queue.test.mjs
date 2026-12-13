@@ -146,3 +146,56 @@ test('PDF MNI só pode sair pelo vínculo autorizado e presente no índice',asyn
   assert.equal(result.code,allowed?200:403)
  }
 })
+
+test('MNI: faixas independentes vinculam a credencial e a persistência à instituição e ao grau',async()=>{
+ const institutionB='10000000-0000-4000-8500-000000000002'
+ const base=JSON.parse(env.MNI_222_NOTICE_BINDING)
+ const {MNI_222_NOTICE_BINDING:legacy,...flags}=env
+ const config={...flags,MNI_222_NOTICE_BINDINGS:JSON.stringify([
+  {...base,endpoint:'https://fixture.tjes.jus.br/a1',idConsultante:'FIXTURE_A1'},
+  {...base,endpoint:'https://fixture.tjes.jus.br/a2',degree:'2',idConsultante:'FIXTURE_A2'},
+  {...base,institution:institutionB,endpoint:'https://fixture.tjes.jus.br/b1',idConsultante:'FIXTURE_B1'}
+ ])}
+ let a2=false,respondA2
+ const a2Arrived=new Promise(resolve=>{respondA2=resolve})
+ const seen=new Set()
+ const requests=(scope)=>async (url,req)=>{
+  if(url.endsWith('/sispro_communication_v3'))return Response.json({triageInstitutions:[{id:scope}]})
+  if(url.endsWith('/sispro_mni_notice_ingest_v1')){
+   const body=JSON.parse(req.body)
+   assert.equal(body.institution_arg,scope)
+   seen.add(scope+':'+body.degree_arg)
+   assert.doesNotMatch(req.body,/FIXTURE_[AB]|xml-test-only/)
+   return Response.json({added:2})
+  }
+  if(scope===institutionB){assert.match(url,/\/b1$/);assert.match(req.body,/FIXTURE_B1/);return new Response(xml)}
+  assert.match(url,/\/a[12]$/)
+  if(url.endsWith('/a2')){assert.match(req.body,/FIXTURE_A2/);a2=true;respondA2();return new Response(null,{status:503})}
+  assert.match(req.body,/FIXTURE_A1/)
+  await Promise.race([a2Arrived,new Promise((_,reject)=>{const h=setTimeout(()=>reject(Error('As consultas rodaram em série')),700);h.unref()})])
+  return new Response(xml)
+ }
+ const [a,b]=await Promise.all([
+  run(config,null,requests(institution)),
+  run(config,{body:{mode:'standard',institution:institutionB}},requests(institutionB))
+ ])
+ assert.equal(a2,true)
+ assert.deepEqual(a,{code:200,body:{added:2,existing:0,skipped:0,connections:[
+  {court:'TJES',degree:'1',status:'ok'},{court:'TJES',degree:'2',status:'failed'}
+ ]}})
+ assert.equal(b.code,200);assert.deepEqual(seen,new Set([institution+':1',institutionB+':1']))
+ const denied=await run(config,{body:{mode:'standard',institution:institutionB}},async url=>{
+  assert.match(url,/sispro_communication_v3$/)
+  return Response.json({triageInstitutions:[{id:institution}]})
+ })
+ assert.equal(denied.code,403)
+})
+
+test('MNI: configuração ambígua falha fechada antes de acessar tribunal ou banco',async()=>{
+ const b=JSON.parse(env.MNI_222_NOTICE_BINDING)
+ const {MNI_222_NOTICE_BINDING:legacy,...flags}=env
+ for(const bindings of [[b,{...b,endpoint:'https://fixture.tjes.jus.br/second'}],[{...b,endpoint:'https://invalid.example/'}]]){
+  const result=await run({...flags,MNI_222_NOTICE_BINDINGS:JSON.stringify(bindings)},null,async()=>assert.fail('requisição inesperada'))
+  assert.equal(result.code,503)
+ }
+})

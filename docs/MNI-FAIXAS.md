@@ -1,0 +1,18 @@
+# MNI: faixa da instituição antes de consultar o PJe
+
+Base técnica: [MNI 2.2.2 do CNJ](https://www.cnj.jus.br/wp-content/uploads/2015/05/interoperabilidade_2.2.2.pdf#page=11).
+O Sispro gerencia a fila, mas não reúne respostas de clientes numa caixa comum. O identificador da instituição é escolhido antes da consulta, confirmado com a sessão e encaminhado ao RPC privado no retorno. O PJe não escolhe a instituição interna do Sispro.
+
+## Entrega desta revisão
+
+- O servidor aceita a lista privada `MNI_222_NOTICE_BINDINGS` em vez do vínculo singular `MNI_222_NOTICE_BINDING` (compatível para migração; não configurar ambos). Cada objeto usa o formato anterior: `institution`, `distributor`, `court`, `degree`, `endpoint`, `recipient`, `idConsultante`, `senhaConsultante` e a opção explícita `separatedScience`.
+- A lista é provisionada no servidor. O painel manda apenas o contexto de instituição e modo. Não recebe, publica ou escolhe a senha, o destinatário no tribunal ou o endereço. O RPC revalida sessão, MFA, instituição e permissões na gravação.
+- A configuração admite 1º e 2º graus do TJES, até um vínculo de cada grau por instituição. O mesmo PJe pode atender mais de uma instituição com vínculos distintos. Outras cortes exigem ampliar a lista de endpoints e o contrato de persistência, incluindo a chave da origem dos autos.
+- A sincronização consulta graus autorizados em paralelo. Uma falha de transporte não apaga a importação bem-sucedida do outro; o operador vê o grau pendente. PDFs continuam sujeitos à autorização e ao índice existentes. Não há ciência ou peticionamento.
+- O fluxo ainda é acionado no painel; não há agendamento automático, fila de avisos executada por trabalhador separado, cotas distribuídas, ativação do tipo escritório, nem cofre institucional e de gabinete providos no cadastro. Não cadastrar credenciais reais pelo perfil para esta revisão. Sem homologação PJe real.
+
+## Próximas etapas
+
+1. Criar escopos de cofre (instituição e gabinete/equipe), armazenamento autenticado de segredos com chave separada, conexão por titular e verificação somente de avisos. Não migrar do navegador silenciosamente.
+2. Separar a fila durável por instituição e conexão, com cotas por instituição e tribunal, limites de concorrência e alertas genéricos. Isso deve manter a interface fora do caminho dos downloads e ser testado em carga.
+3. Integrar perfis e permissões de escritórios, roteamento autorizado e expansão a outros tribunais. Só então validar conexões autorizadas operação por operação.
