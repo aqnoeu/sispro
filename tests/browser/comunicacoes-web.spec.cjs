@@ -27,14 +27,20 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
  const rb={id:'30000000-0000-4000-8000-000000000001',institution:'10000000-0000-4000-8000-000000000001',process:'0000001-00.2026.8.08.0001',processClass:'Procedimento comum',due:'2026-12-15',subject:'Comunicação RPC fictícia',type:'Intimação',status:'new',revision:0,history:[]}
  const assignee='00000000-0000-4000-8000-000000000002'
  let assigned=false,manual=null,mni=null
+ const mniDigits='00000018020000000000',mniFormatted='0000001-80.2000.0.00.0000',mniId='30000000-0000-4000-8000-000000000099'
+ const mniPdf=Buffer.from('%PDF-1.4\nExemplo sem dados judiciais\n%%EOF\n')
  const manualEntry={institution:rb.institution,origin:'oficio',reference:'72/2026',process:'000001/2026',type:'Ofício',processClass:'Execução fiscal',subject:'Comunicação cadastrada no teste',due:'2026-12-23'}
  const manualId='30000000-0000-4000-8000-000000000002'
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url())
   if(url.origin===origin&&url.pathname==='/api/mni-avisos'){
+   if(req.postDataJSON().action==='pdf'){
+    expect(req.postDataJSON()).toEqual({action:'pdf',mode:'standard',number:mniDigits,fileId:'drive:pdf_novo',offset:0})
+    return route.fulfill({status:200,json:{data:mniPdf.toString('base64'),total:mniPdf.length,next:mniPdf.length}})
+   }
    expect(req.postDataJSON()).toEqual({institution:rb.institution,mode:'standard'})
    const existed=!!mni
-   mni??={...rb,id:'30000000-0000-4000-8000-000000000003',subject:'Aviso pendente MNI',origin:'mni-aviso',reference:'TJES:1:200001010000001',due:null}
+   mni??={...rb,id:'30000000-0000-4000-8000-000000000003',subject:'Aviso pendente MNI',process:mniDigits,origin:'mni-aviso',reference:'TJES:1:200001010000001',due:null}
    return route.fulfill({status:200,json:{added:existed?0:1,existing:existed?1:0,skipped:0}})
   }
   if(url.origin===origin)return route.continue()
@@ -43,9 +49,15 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
   if(req.method()==='OPTIONS')return out({})
   if(url.pathname==='/auth/v1/token')return out({access_token:'fictitious-token',expires_in:300,user:{id:uid,email:'qa@example.invalid'}})
   if(url.pathname==='/rest/v1/sispro_profiles')return out([{user_id:uid,display_name:'QA distribuidor',role:'user',active:true}])
-  if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3}})
+  if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3,autos:3}})
+  if(url.pathname==='/rest/v1/rpc/sispro_mni_catalog_v1')return out(mni?[{id:mniId,number:mniDigits,classCode:'1'}]:[])
+  if(url.pathname==='/rest/v1/rpc/sispro_mni_case_read_v1'){
+   expect(req.postDataJSON()).toEqual({mode_arg:'standard',number_arg:mniDigits})
+   return out({id:mniId,number:mniDigits,sources:[{degree:'1',state:'partial',documents:{a:{id:'drive:pdf_novo',sha:'test',name:'Peça importada.pdf',size:mniPdf.length,at:'20261212140500'}},
+     movements:{b:{id:'b',at:'20261212155500',code:'60',table:'CNJ'}}}]})
+  }
   if(url.pathname==='/rest/v1/rpc/sispro_mni_notice_assign_v1'){
-   expect(req.postDataJSON()).toEqual({mode_arg:'standard',entry_arg:{id:mni.id,revision:0,assignee,due:'2026-12-29'}})
+   expect(req.postDataJSON()).toEqual({mode_arg:'standard',entry_arg:{id:mni.id,revision:0,assignee,due:''}})
    mni={...mni,status:'assigned',due:'2026-12-29'}
    return out({})
   }
@@ -120,14 +132,19 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
  await sync.click()
  await expect(page.getByText(/1 aviso\(s\) novo\(s\)/)).toBeVisible()
  const card=page.locator('.comm-card').filter({hasText:'Aviso pendente MNI'})
- await expect(card).toContainText('Vencimento: Não informado')
+ await expect(card).toContainText('Vencimento: Prazo a confirmar')
  await sync.click()
  await expect(page.getByText(/1 já cadastrado\(s\)/)).toBeVisible()
  await expect(card).toHaveCount(1)
+ await card.getByRole('link',{name:'Ver autos'}).click()
+ await expect(page.getByText(mniFormatted,{exact:false}).first()).toBeVisible()
+ await expect(page.getByText('MOVIMENTO CNJ 60',{exact:true})).toBeVisible()
+ await expect(page.getByText('Autos MNI pendentes', {exact:false})).toBeVisible()
+ await expect(page.locator('iframe[title="Peça importada.pdf"]')).toBeVisible()
+ await page.goto(origin+'/#/comunicacoes')
  await card.getByRole('button',{name:'Triar e encaminhar'}).click()
  await page.getByLabel('Procurador',{exact:true}).selectOption(assignee)
  await expect(page.getByLabel('Vencimento confirmado')).toHaveValue('')
- await page.getByLabel('Vencimento confirmado').fill('2026-12-29')
  await page.getByRole('button',{name:'Confirmar encaminhamento'}).click()
  await expect(card).toHaveCount(0)
 
@@ -154,9 +171,9 @@ for(const pgm of [false,true])test(pgm?'Só trocar do CEO para Procurador não l
    return out({institutionId:inst,institutionName:'Procuradoria de Teste',acronym:'PGM',roleName:'Procurador',
     cabinetId:'30000000-0000-4000-8000-000000000099',levels:{processos:3,prazos:3,agenda:3,autos:3,jurisprudencia:3}})
   }
-  if(url.pathname==='/rest/v1/rpc/sispro_pgm_read_workspace')return out({data:{},revision:1,levels:{processos:3,prazos:3}})
+  if(url.pathname==='/rest/v1/rpc/sispro_pgm_read_workspace')return out({data:{},revision:1,levels:{processos:3,prazos:3,autos:3}})
   if(url.pathname==='/rest/v1/sispro_test_pgm_workspaces')return out([{user_id:uid,active:true,data:{},revision:1}])
-  if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3}})
+  if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3,autos:3}})
   if(url.pathname!=='/rest/v1/rpc/sispro_communication_v3')return out([])
   const body=req.postDataJSON();operations.push(body.operation)
   expect(body.mode_arg).toBe(pgm?'pgm':'standard')

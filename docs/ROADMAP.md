@@ -1,7 +1,8 @@
 ## Candidata Web 1.25.0 — MNI na Comunicação
 
-- Listagem de avisos ligada à fila institucional em configuração desativada por padrão. Sem ciência, consulta automática de autos, cálculo de prazo ou envio judicial. Ver [MNI na Comunicação](MNI-COMUNICACOES.md). Sem publicação oficial.
-- Preparação da sincronização de autos: consultas de cabeçalho, movimentos e documentos pelo contrato MNI, com seleção por ID/SHA-256 e alternativa por data de referência. Ainda sem chamada pela fila ou gravação no Drive institucional. Não altera a versão oficial. Ver [limites e próximos passos](MNI-COMUNICACOES.md#sincronização-de-autos).
+- Aviso MNI registrado na fila institucional antes de consultar autos. Cadastro canônico por procuradoria/CNJ, movimentos incrementais e PDFs no Drive; riscos e limites em [MNI na Comunicação](MNI-COMUNICACOES.md). Testes não acionam serviços judiciais.
+- Encaminhamento com “Prazo a confirmar” sem vencimento oficial disponível, sem criar prazo fictício. Integração protegida por habilitação, permissões, sigilo e ciência separada. Sem publicação oficial.
+
 
 # Roteiro — Sistema Procuradorias
 

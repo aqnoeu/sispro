@@ -38,15 +38,16 @@ export function projectCase(response,number,{readDocuments=false,selectedIds}={}
  if(!numberOk(number))throw invalid()
  const process=one(response,TYPES,'processo')
  const header=one(process,DATA,'dadosBasicos')
- if(header.getAttribute('numero')!==number||!publicItem(header))throw invalid()
+ if(header.getAttribute('numero')!==number)throw invalid()
+ if(!publicItem(header))throw Object.assign(invalid(),{code:'case-restricted'})
  const classCode=header.getAttribute('classeProcessual')
  if(!/^\d{1,10}$/.test(classCode))throw invalid()
  const moves=all(process,DATA,'movimento'),parts=all(process,DATA,'documento')
  if(moves.length>5000||parts.length>500)throw invalid()
- const movements=new Map(),documents=new Map()
+ const movements=new Map(),documents=new Map(),withdrawn={documents:new Set(),movements:new Set()}
  let restricted=0
  for(const row of moves){
-  if(!publicItem(row)){restricted++;continue}
+  if(!publicItem(row)){const id=row.getAttribute('identificadorMovimento');if(idOk(id))withdrawn.movements.add(id);restricted++;continue}
   const at=timestamp(row.getAttribute('dataHora'))
   const national=one(row,DATA,'movimentoNacional',false),local=one(row,DATA,'movimentoLocal',false)
   if(Boolean(national)===Boolean(local))throw invalid()
@@ -63,7 +64,7 @@ export function projectCase(response,number,{readDocuments=false,selectedIds}={}
  const stack=parts.map(node=>({node,parent:null,depth:0}))
  for(let i=0;i<stack.length;i++){
   const {node,parent,depth}=stack[i]
-  if(!publicItem(node)){restricted++;continue}
+  if(!publicItem(node)){const id=node.getAttribute('idDocumento');if(idOk(id))withdrawn.documents.add(id);restricted++;continue}
   if(depth>8||stack.length>500)throw invalid()
   const id=node.getAttribute('idDocumento')
   if(!idOk(id)||documents.has(id))throw invalid()
@@ -85,7 +86,7 @@ export function projectCase(response,number,{readDocuments=false,selectedIds}={}
   documents.set(id,{id,type,at:at?timestamp(at):null,parent,sha,mime,bytes})
   for(const child of all(node,DATA,'documentoVinculado'))stack.push({node:child,parent:id,depth:depth+1})
  }
- return {number,classCode,movements:[...movements.values()],documents:[...documents.values()],restricted}
+ return {number,classCode,movements:[...movements.values()],documents:[...documents.values()],restricted,withdrawn}
 }
 
 // Intentionally takes a transport, not a public URL or browser-supplied SOAP.
@@ -108,6 +109,7 @@ export async function synchronizeCase({ Parser, exchange, credentials, caseRef, 
    const ids=new Set(needed.slice(at,at+20))
    const res=projectCase(await client.consultarProcesso(credentials,{numeroProcesso:number,movimentos:false,documentos:[...ids]}),number,{readDocuments:true,selectedIds:ids})
    partial.restricted+=res.restricted
+   for(const id of res.withdrawn.documents)partial.withdrawn.documents.add(id)
    for(const doc of res.documents){
     const expected=partial.documents.find(x=>x.id===doc.id)
     if(expected.sha&&doc.sha&&expected.sha!==doc.sha)throw invalid()
@@ -120,11 +122,12 @@ export async function synchronizeCase({ Parser, exchange, credentials, caseRef, 
   const res=projectCase(await client.consultarProcesso(credentials,options),number,{readDocuments:true})
   for(const doc of res.documents)docs.set(doc.id,doc)
   partial.restricted+=res.restricted
+  for(const id of res.withdrawn.documents)partial.withdrawn.documents.add(id)
  }
  const changed=[...docs.values()].filter(x=>x.bytes&&known.get(x.id)!==x.sha)
  const missing=[...new Set([...partial.documents.filter(x=>!x.sha||known.get(x.id)!==x.sha).map(x=>x.id),...docs.keys()])]
    .filter(id=>{const d=docs.get(id);return !d?.bytes&&!(d?.sha&&known.get(id)===d.sha)})
  // One scoped storage commit must preserve prior movements/files and make retries idempotent.
  // A missing or restricted piece is never marked received by this function.
- return store.commit(caseRef,{number,classCode:partial.classCode,movements:partial.movements,documents:changed,missing,restricted:partial.restricted})
+ return store.commit(caseRef,{number,classCode:partial.classCode,movements:partial.movements,documents:changed,missing,restricted:partial.restricted,withdrawnDocuments:[...partial.withdrawn.documents],withdrawnMovements:[...partial.withdrawn.movements]})
 }

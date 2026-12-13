@@ -1,3 +1,4 @@
+import {formatCase} from '../../utils/mniCaseView.mjs'
 // Supabase Auth and Data API. Per-tab access-token restoration, never passwords or refresh tokens.
 import { parseHeaderSearchResult } from '../../utils/headerProcessSearch.mjs'
 import {readMfaStatus,prepareMfa,verifyMfa,discardMfa} from './mfa.mjs'
@@ -203,7 +204,15 @@ export class CloudClient {
     const result=await this.request('/rest/v1/rpc/sispro_header_process_search',{token:s.token,method:'POST',
       body:{mode_arg:s.mode,digits_arg:digits}})
     this.assertSession(s)
-    return parseHeaderSearchResult(result,digits)
+    const parsed=parseHeaderSearchResult(result,digits)
+    if(parsed?.kind==='full'||import.meta.env?.VITE_MNI_AUTOS_ENABLED!=='approved')return parsed
+    try{
+      const c=await this.mniCase(digits)
+      this.assertSession(s)
+      if(c)return parseHeaderSearchResult({kind:'full',number:formatCase(digits),routeNumber:formatCase(digits),
+       responsible:parsed?.responsible??null,party:null,caseClass:'Código CNJ '+c.classCode,caseValue:null},digits)
+    }catch{this.assertSession(s)}
+    return parsed
   }
   async processHistory(processId,operation,{opening=null,before=null,filter=null}={}) {
     const s=this.requireSession()
@@ -222,18 +231,56 @@ export class CloudClient {
     const result=await this.request('/rest/v1/rpc/sispro_judicial_grants',{token:s.token,method:'POST',body:{member_arg:member,action_arg:action,entry_arg:entry}})
     this.assertSession(s);return result
   }
+  async mniCatalog() {
+    const s=this.requireSession(), rows=[]
+    if(!['standard','pgm'].includes(s.mode))return {rows,uid:s.uid}
+    let after=''
+    for(let i=0;i<10;i++){
+      const batch=await this.request('/rest/v1/rpc/sispro_mni_catalog_v1',{token:s.token,method:'POST',body:{mode_arg:s.mode,after_arg:after}})
+      this.assertSession(s)
+      if(!Array.isArray(batch)||batch.length>200||batch.some((b,k)=>!/^\d{20}$/.test(b.number)||b.number<=(batch[k-1]?.number??after)))throw Error('Catálogo MNI indisponível.')
+      rows.push(...batch)
+      if(batch.length<200)break
+      after=batch.at(-1).number
+    }
+    return {rows,uid:s.uid}
+  }
+  async mniCase(number) {
+    const s=this.requireSession()
+    if(!['standard','pgm'].includes(s.mode)||!/^\d{20}$/.test(number))return null
+    const r=await this.request('/rest/v1/rpc/sispro_mni_case_read_v1',{token:s.token,method:'POST',body:{mode_arg:s.mode,number_arg:number}})
+    this.assertSession(s)
+    return r?.number===number?r:null
+  }
+  async readMniPdf(number,fileId,size) {
+    const s=this.requireSession()
+    if(!['standard','pgm'].includes(s.mode)||!/^\d{20}$/.test(number)||!/^drive:[A-Za-z0-9_-]{1,150}$/.test(fileId)||
+       !Number.isSafeInteger(size)||size<5||size>5*1024*1024)throw Error('Documento MNI indisponível.')
+    const data=new Uint8Array(size)
+    for(let offset=0;offset<size;){
+      this.assertSession(s)
+      const response=await this.fetcher('/api/mni-avisos',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},
+       body:JSON.stringify({action:'pdf',mode:s.mode,number,fileId,offset}),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(10000)})
+      this.assertSession(s)
+      if(!response.ok)throw Error('Documento MNI indisponível.')
+      const part=await response.json(),bytes=Uint8Array.from(atob(part.data),c=>c.charCodeAt(0))
+      if(part.total!==size||!bytes.length||bytes.length>2*1024*1024||part.next!==offset+bytes.length||part.next>size)throw Error('Documento MNI incompleto.')
+      data.set(bytes,offset);offset=part.next
+    }
+    return data
+  }
   async communication(operation,entry={}) {
     const s=this.requireSession()
-    if((s.mode!=='standard'&&!(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm))||!['access','list','assign','receive','return','register','triage','sync-mni','assign-mni'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
+    if((s.mode!=='standard'&&!(s.mode==='pgm'&&s.user.profileMode==='ceo'&&s.user.canTestPgm))||!['access','list','assign','receive','return','register','triage','sync-mni','assign-mni','receive-mni'].includes(operation))throw Error('Acesso a comunicações não autorizado.')
     if(operation==='sync-mni'){
-      const response=await this.fetcher('/api/mni-avisos',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},body:JSON.stringify({institution:entry.institution,mode:s.mode}),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(28000)})
+      const response=await this.fetcher('/api/mni-avisos',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},body:JSON.stringify({institution:entry.institution,mode:s.mode}),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(53000)})
       this.assertSession(s)
       const result=await response.json()
       if(!response.ok)throw Error(result.error||'Não foi possível sincronizar os avisos.')
       return result
     }
-    const result=operation==='assign-mni'
-      ? await this.request('/rest/v1/rpc/sispro_mni_notice_assign_v1',{token:s.token,method:'POST',body:{mode_arg:s.mode,entry_arg:entry}})
+    const result=operation==='assign-mni'||operation==='receive-mni'
+      ? await this.request('/rest/v1/rpc/sispro_mni_notice_'+(operation==='assign-mni'?'assign':'receive')+'_v1',{token:s.token,method:'POST',body:{mode_arg:s.mode,entry_arg:entry}})
       : await this.request('/rest/v1/rpc/sispro_communication_v3',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
     this.assertSession(s);return result
   }

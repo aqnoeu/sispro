@@ -4,6 +4,9 @@
   "functions": {
     "api/jurisprudencia.js": {
       "maxDuration": 30
+    },
+    "api/mni-avisos.js": {
+      "maxDuration": 55
     }
   },
   "git": {

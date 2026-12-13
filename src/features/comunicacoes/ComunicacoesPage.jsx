@@ -4,6 +4,7 @@ import { Inbox, Send, RotateCcw, Check } from 'lucide-react'
 import { useAuth } from '../../contexts/useAuth'
 import { ManualCommunicationForm, communicationOriginLabel } from './ManualCommunicationForm'
 import { ProcuradorTriagem } from './ProcuradorTriagem'
+import {formatCase} from '../../utils/mniCaseView.mjs'
 import './comunicacoes.css'
 
 export function ComunicacoesPage(){
@@ -33,7 +34,8 @@ function CommunicationWorkspace({currentUser,enter,communicationService,communic
    const result=await call('sync-mni',{institution:mniScope})
    if(!['added','existing','skipped'].every(k=>Number.isInteger(result?.[k])&&result[k]>=0))throw Error('Não foi possível confirmar a sincronização.')
    setView(await call('list',{}));openFolder('triage')
-   setRegistration(result.added+' aviso(s) novo(s) · '+result.existing+' já cadastrado(s) · '+result.skipped+' não importado(s) por restrição de acesso. Nenhuma ciência registrada.')
+   setRegistration(result.added+' aviso(s) novo(s) · '+result.existing+' já cadastrado(s) · '+result.skipped+' não importado(s) por restrição de acesso. Nenhuma ciência solicitada.'+
+    (result.autos?(result.autos.partial?' Autos pendentes ou parcialmente atualizados.':(' '+result.autos.files+' peça(s) nova(s) no Drive.')):''))
   }catch(e){setSyncError(e.message)}
   finally{setBusy(false)}
  }
@@ -60,7 +62,7 @@ function CommunicationWorkspace({currentUser,enter,communicationService,communic
    const payload={id:row.id,revision:row.revision}
    if(action==='assign')await (row.origin==='mni-aviso'?call('assign-mni',{...payload,assignee:value,due}):call('assign',{...payload,assignee:value}))
    else if(action==='return')await call('return',{...payload,reason:value})
-   else setReceived(await call('receive',payload))
+   else setReceived(await (row.origin==='mni-aviso'&&import.meta.env.VITE_MNI_AUTOS_ENABLED==='approved'?call('receive-mni',{...payload,due}):call('receive',payload)))
    setView(await call('list',{}));setSelection(null)
   }catch(e){setError(e.message)}
   finally{setBusy(false)}
@@ -71,7 +73,7 @@ function CommunicationWorkspace({currentUser,enter,communicationService,communic
    {communicationProfiles&&<label className="comm-profile">Perfil fictício<select aria-label="Perfil fictício" value={session} disabled={busy} onChange={e=>enter(e.target.value)}>{communicationProfiles.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}</header>
   {mniAvailable&&<section className="panel-card comm-form" aria-label="Sincronização MNI">
    <h2>Avisos pendentes do MNI</h2>
-   <p>Importa só avisos pendentes liberados para a instituição. Não abre os autos nem registra ciência.</p>
+   <p>Importa os avisos liberados. Quando a consulta de autos sem ciência estiver habilitada, atualiza também os processos e documentos.</p>
    {institutions.length>1&&<label>Procuradoria<select value={mniInstitution} onChange={e=>setMniInstitution(e.target.value)} disabled={busy}><option value="">Selecione</option>{institutions.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>}
    <button type="button" className="secondary-button" onClick={syncMni} disabled={busy||!mniScope}>Sincronizar avisos do MNI</button>
    {syncError&&<p role="alert">{syncError}</p>}
@@ -91,9 +93,9 @@ function CommunicationWorkspace({currentUser,enter,communicationService,communic
   {received&&<div className="panel-card" role="status">Comunicação recebida. <Link to={'/minutas?prazo='+encodeURIComponent(received.deadlineId)}>Abrir em Minutas</Link></div>}
   {!view&&error&&<div className="panel-card" role="alert">{error}</div>}
   {!view&&!error?<section className="panel-card" role="status">Carregando comunicações…</section>:view&&rows.length===0?<section className="panel-card comm-empty"><Inbox size={22} aria-hidden="true"/>Nenhuma comunicação nesta caixa.</section>:view&&<section className="comm-grid" aria-label={folder==='assigned'?'Minhas comunicações':'Fila de triagem'}>{rows.map(row=><article className="panel-card comm-card" key={row.id}>
-   <div><small>{row.type}{row.status==='returned'?' · Devolvida':''}</small><h2>{row.subject}</h2><p>{row.process}</p>{row.reference&&<small>{row.origin==='mni-aviso'?'Aviso MNI':communicationOriginLabel[row.origin]} · {row.reference}</small>}</div>{distributor&&row.status!=='assigned'&&<p>Classe processual: <strong>{row.processClass||'Não informada'}</strong></p>}<p>Vencimento: <strong>{row.due||'Não informado'}</strong></p>
+   <div><small>{row.type}{row.status==='returned'?' · Devolvida':''}</small><h2>{row.subject}</h2><p>{row.process}</p>{row.reference&&<small>{row.origin==='mni-aviso'?'Aviso MNI':communicationOriginLabel[row.origin]} · {row.reference}</small>}</div>{distributor&&row.status!=='assigned'&&<p>Classe processual: <strong>{row.processClass||'Não informada'}</strong></p>}<p>Vencimento: <strong>{row.due||(row.origin==='mni-aviso'?'Prazo a confirmar':'Não informado')}</strong></p>
    {row.history.length>0&&<details><summary>Histórico</summary><ol>{row.history.map((h,i)=><li key={i}><strong>{h.action}</strong> · {h.actor}{h.destination?' → '+h.destination:''}{h.note&&<p>{h.note}</p>}<small>{new Date(h.at).toLocaleString('pt-BR')}</small></li>)}</ol></details>}
-   <div className="comm-actions">{row.status!=='assigned'?distributor&&<button className="primary-button" disabled={busy} onClick={()=>edit(row,'assign')}><Send size={16} aria-hidden="true"/> Triar e encaminhar</button>:<><button className="secondary-button" disabled={busy} onClick={()=>edit(row,'return')}><RotateCcw size={16} aria-hidden="true"/> Redistribuir</button><button className="primary-button" disabled={busy} onClick={()=>edit(row,'receive')}><Check size={16} aria-hidden="true"/> Receber</button></>}</div>
+   <div className="comm-actions">{import.meta.env.VITE_MNI_AUTOS_ENABLED==='approved'&&row.origin==='mni-aviso'&&formatCase(row.process)&&<Link className="secondary-button" to={'/processos/'+encodeURIComponent(formatCase(row.process))+'/autos'}>Ver autos</Link>}{row.status!=='assigned'?distributor&&<button className="primary-button" disabled={busy} onClick={()=>edit(row,'assign')}><Send size={16} aria-hidden="true"/> Triar e encaminhar</button>:<><button className="secondary-button" disabled={busy} onClick={()=>edit(row,'return')}><RotateCcw size={16} aria-hidden="true"/> Redistribuir</button><button className="primary-button" disabled={busy} onClick={()=>edit(row,'receive')}><Check size={16} aria-hidden="true"/> Receber</button></>}</div>
   </article>)}</section>}
   {view?.archivedRows?.length>0&&<details className="panel-card comm-form">
    <summary>Comunicações arquivadas ({view.archivedRows.length})</summary>
@@ -111,8 +113,9 @@ function CommunicationWorkspace({currentUser,enter,communicationService,communic
    {selection.action==='assign'&&<p>Classe processual: <strong>{selection.row.processClass||'Não informada'}</strong></p>}
    {selection.action==='assign'&&distributor&&<ProcuradorTriagem key={selection.row.id+':'+selection.row.revision} row={selection.row} session={session} service={communicationService}/>}
    {selection.action==='assign'&&<label>Procurador<select aria-label="Procurador" autoFocus required value={value} onChange={e=>setValue(e.target.value)}><option value="">Selecione</option>{view.recipients.filter(p=>communicationProfiles||p.institution===selection.row.institution).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-   {selection.action==='assign'&&selection.row.origin==='mni-aviso'&&<label>Vencimento confirmado<input required type="date" value={due} onChange={e=>setDue(e.target.value)}/><small>Informe a data confirmada no tribunal. A listagem MNI não calcula prazo.</small></label>}
+   {selection.action==='assign'&&selection.row.origin==='mni-aviso'&&<label>Vencimento confirmado<input required={import.meta.env.VITE_MNI_AUTOS_ENABLED!=='approved'} type="date" value={due} onChange={e=>setDue(e.target.value)}/><small>Se não houver data confirmada, encaminhe como prazo a confirmar.</small></label>}
    {selection.action==='return'&&<label>Motivo ou sugestão<textarea autoFocus required rows={3} maxLength={500} value={value} onChange={e=>setValue(e.target.value)}/></label>}
+   {selection.action==='receive'&&selection.row.origin==='mni-aviso'&&!selection.row.due&&import.meta.env.VITE_MNI_AUTOS_ENABLED==='approved'&&<label>Vencimento confirmado<input required type="date" value={due} onChange={e=>setDue(e.target.value)}/><small>Sem confirmação, deixe a comunicação na sua caixa.</small></label>}
    {selection.action==='receive'&&<p>O vencimento informado será preservado. Não será realizado nenhum ato judicial.</p>}
    {error&&<p role="alert">{error}</p>}
    <div className="comm-actions"><button type="button" disabled={busy} className="secondary-button" onClick={()=>{setSelection(null);setError('')}}>Cancelar</button><button type="submit" disabled={busy} className="primary-button">{selection.action==='assign'?'Confirmar encaminhamento':selection.action==='return'?'Confirmar devolução':'Confirmar recebimento'}</button></div>

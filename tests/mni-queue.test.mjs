@@ -74,3 +74,75 @@ test('caminho completo do servidor: autorização, SOAP de avisos e RPC privado 
  assert.equal(calls.length,3)
  assert.deepEqual(result,{code:200,body:{added:2,existing:0,skipped:0}})
 })
+
+test('intimação persiste antes dos autos; arquivos verificados seguem ao Drive e ao índice', async()=>{
+ const {createHash}=await import('node:crypto')
+ const number='00000018020000000000'
+ const bytes=Buffer.from('%PDF-1.4\nsem dados reais\n%%EOF\n')
+ const sha=createHash('sha256').update(bytes).digest('hex')
+ const payload=readSamples.replies.find(x=>x.label==='processo/cabeçalho e movimento').body
+  .replace('<d:movimento dataHora=', '<d:movimento identificadorMovimento="70" nivelSigilo="0" dataHora=')
+ const manifest=payload.replace('</t:processo>',`<d:documento nivelSigilo="0" idDocumento="90" tipoDocumento="1" hash="${sha}"/></t:processo>`)
+ const full=manifest.replace(`hash="${sha}"/>`,`hash="${sha}"><d:conteudo>${bytes.toString('base64')}</d:conteudo></d:documento>`)
+ const binding={...JSON.parse(env.MNI_222_NOTICE_BINDING),separatedScience:true}
+ const flags={...env,MNI_AUTOS_SYNC_ENABLED:'approved',MNI_222_NOTICE_BINDING:JSON.stringify(binding)}
+ const id='30000000-0000-4000-8500-000000000001'
+ for(const failDrive of [false,true]){
+  let ingested=false,committed=false
+  const calls=[]
+  const r={setHeader(){},status(code){this.code=code;return this},json(body){return {code:this.code,body}}}
+  const result=await makeMniNoticeHandler({env:flags,driveFactory:async options=>{
+   assert.equal(options.institution,institution)
+   assert.equal(options.id,id)
+   return {async upload(p){
+    assert.equal(p.data,bytes.toString('base64'))
+    if(failDrive)throw Error('Drive offline')
+    return {id:'drive:real_file',hash:sha}
+   }}
+  },request:async (url,req)=>{
+   const input=JSON.parse(url.includes('supabase')?req.body:'{}')
+   if(url.endsWith('/sispro_communication_v3'))return Response.json({triageInstitutions:[{id:institution}]})
+   if(url.endsWith('/sispro_mni_notice_ingest_v1')){ingested=true;return Response.json({added:2})}
+   if(url.endsWith('/sispro_mni_autos_worker_v1')){
+    assert.equal(ingested,true)
+    assert.equal(req.headers.Authorization,'Bearer fixture.only.signature')
+    if(input.action_arg==='claim')return Response.json(input.entry_arg.exclude.length?null:{id,number,lease:id,claimedAt:'2026-12-12T12:00:00Z',documents:{}})
+    assert.equal(input.action_arg,'commit')
+    assert.equal(input.entry_arg.partial,failDrive)
+    assert.deepEqual(Object.keys(input.entry_arg.documents),failDrive?[]:['90'])
+    assert.equal(input.entry_arg.movements['70'].id,'70')
+    assert.doesNotMatch(req.body,new RegExp(bytes.toString('base64')))
+    committed=true
+    return Response.json({saved:true})
+   }
+   assert.equal(url,binding.endpoint)
+   calls.push(req.headers.SOAPAction)
+   if(calls.length===1)return new Response(xml)
+   assert.equal(ingested,true)
+   if(calls.length===2)return new Response(manifest)
+   assert.match(req.body,/<t:documento>90<\/t:documento>/)
+   return new Response(full)
+  }})({method:'POST',headers,body:{mode:'standard',institution}},r)
+  assert.equal(committed,true)
+  assert.equal(calls.length,3)
+  assert.match(calls[0],/consultarAvisosPendentes/)
+  assert.ok(calls.slice(1).every(x=>x.endsWith('consultarProcesso"')))
+  assert.deepEqual(result,{code:200,body:{added:2,existing:0,skipped:0,autos:{processed:1,partial:failDrive?1:0,files:failDrive?0:1}}})
+ }
+})
+
+test('PDF MNI só pode sair pelo vínculo autorizado e presente no índice',async()=>{
+ const fileId='drive:permitted',number='00000018020000000000',body={mode:'standard',action:'pdf',number,fileId,offset:0}
+ const r={setHeader(){},status(code){this.code=code;return this},json(body){return {code:this.code,body}}}
+ for(const allowed of [false,true]){
+  let opened=false
+  const result=await makeMniNoticeHandler({env,driveFactory:async()=>{opened=true;return {readBlock(id,offset){
+   assert.equal(id,fileId);assert.equal(offset,0);return {data:'JVBERi0=',total:5,next:5}
+  }}},request:async (url,req)=>{
+   assert.match(url,/sispro_mni_case_read_v1$/);assert.equal(req.headers.Authorization,headers.authorization)
+   return Response.json({id:uid,institution,number,sources:[{documents:{d:{id:allowed?fileId:'drive:other'}}}]})
+  }})({method:'POST',headers,body},r)
+  assert.equal(opened,allowed)
+  assert.equal(result.code,allowed?200:403)
+ }
+})
