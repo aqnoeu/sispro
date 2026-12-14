@@ -99,11 +99,11 @@ export class CloudClient {
   async authorizeSession(s,authUser){
       const rows = await this.request('/rest/v1/sispro_profiles?select=user_id,display_name,role,active,platform_role&user_id=eq.' + encodeURIComponent(s.uid), { token:s.token })
       const p = rows?.[0]
-      if (!p || p.user_id !== s.uid || !p.active || !['user','admin'].includes(p.role)) throw unauthorized('Conta sem autorização no Sispro.')
+      if (!p || p.user_id !== s.uid || !p.active || !['user','admin'].includes(p.role)) throw unauthorized('Conta sem autorização no CIP.')
       const ceo=p.role==='admin'&&p.platform_role==='ceo'
       const grants=ceo?await this.request('/rest/v1/sispro_test_pgm_workspaces?select=user_id,active&user_id=eq.'+encodeURIComponent(s.uid),{token:s.token}):[]
       const canTestPgm=grants?.some(g=>g.user_id===s.uid&&g.active===true)===true
-      const user={uid:s.uid,email:authUser.email,displayName:p.display_name,isAdmin:p.role==='admin',role:ceo?'CEO':p.role==='admin'?'Administrador':'Usuário',workspace:ceo?'SISPRO · CEO':'Sispro Web',sectorId:'web',sectorName:ceo?'SISPRO':'Ambiente individual',sectorSigla:'WEB',isCloud:true,profileMode:ceo?'ceo':'standard',canTestPgm}
+      const user={uid:s.uid,email:authUser.email,displayName:p.display_name,isAdmin:p.role==='admin',role:ceo?'CEO':p.role==='admin'?'Administrador':'Usuário',workspace:ceo?'CIP · CEO':'CIP Web',sectorId:'web',sectorName:ceo?'CIP':'Ambiente individual',sectorSigla:'WEB',isCloud:true,profileMode:ceo?'ceo':'standard',canTestPgm}
       if(!ceo){
         user.productivityMenu=this.productivityEnabled
         const access=await this.request('/rest/v1/rpc/sispro_read_workspace',{token:s.token,method:'POST',body:{}})
@@ -122,7 +122,7 @@ export class CloudClient {
     const s=this.requireSession()
     const response=await this.fetcher('/api/jurisprudencia',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},body:JSON.stringify(params),credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000)})
     this.assertSession(s)
-    let payload;try{payload=await response.json()}catch{throw Error('O serviço de jurisprudência do Sispro não retornou JSON (HTTP '+response.status+').')}
+    let payload;try{payload=await response.json()}catch{throw Error('O serviço de jurisprudência do CIP não retornou JSON (HTTP '+response.status+').')}
     if(!response.ok)throw Error(payload?.error||'Serviço de jurisprudência indisponível (HTTP '+response.status+').')
     if(!Array.isArray(payload?.rows))throw Error('Resposta inválida do serviço de jurisprudência.')
     return payload

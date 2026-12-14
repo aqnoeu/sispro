@@ -39,7 +39,7 @@ export function Sidebar({ items, restricted=false }) {
             <img src={siproLogo} alt="" className="brand-mark__image" />
           </div>
           <div>
-            <strong>Sistema Procuradorias</strong>
+            <strong>Central Inteligente de Processos</strong>
             <small>{currentUser?.isAdmin ? 'Administração, governança e setores' : currentUser?.sectorName ?? 'Ambiente setorial'}</small>
           </div>
         </div>

@@ -1,4 +1,4 @@
-# Sistema Procuradorias
+# Central Inteligente de Processos (CIP)
 
 **Identidade visual oficial:** [manual de marca e regras de cores](docs/IDENTIDADE-VISUAL.md). As próximas revisões de interface devem seguir esse padrão.
 

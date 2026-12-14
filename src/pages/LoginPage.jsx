@@ -43,17 +43,17 @@ export function LoginPage() {
         <section className="auth-hero">
           <div className="login-brand-content">
             <img className="login-brand-symbol" src={logo} alt="" />
-            <h1>Sistema<br />Procuradorias</h1>
+            <h1>Central Inteligente<br /> de Processos</h1>
             <p className="login-brand-subtitle">Gestão jurídica institucional</p>
             <span className="login-brand-accent" aria-hidden="true" />
-            <p className="login-brand-description">Organize processos, prazos e compromissos da Procuradoria em um ambiente simples, claro e profissional.</p>
+            <p className="login-brand-description">Organize processos, prazos e compromissos da sua equipe em um ambiente simples, claro e profissional.</p>
           </div>
           <p className="sipro-auth-footnote">{isCloud ? 'Ambiente web · Acesso individual' : isPreview ? 'Prévia online · Dados fictícios' : 'Aplicativo Windows · Armazenamento local'}</p>
         </section>
         <section className="auth-card" aria-labelledby="login-title">
           <div className="auth-card__header">
             <h2 id="login-title">{mfaPending?'Verificação em duas etapas':'Entrar no sistema'}</h2>
-            <p>{mfaPending?'Confirme sua identidade para continuar.':'Acesse o Sistema Procuradorias e gerencie o ambiente de gestão jurídica da Procuradoria.'}</p>
+            <p>{mfaPending?'Confirme sua identidade para continuar.':'Acesse a Central Inteligente de Processos para gerenciar sua rotina jurídica.'}</p>
           </div>
           {mfaPending?<MfaChallenge view={mfaPending}/>:<form className="auth-form" onSubmit={handleSubmit}>
             <label className="form-field">

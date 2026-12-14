@@ -1,4 +1,7 @@
-# Roteiro — Sistema Procuradorias
+# Roteiro — Central Inteligente de Processos (CIP)
+
+## Web 1.24.1 — Central Inteligente de Processos (CIP)
+- Atualiza o nome em login, navegação, editor e textos da Web. Preserva logo, URL, dados, integrações e instalador Windows; não inclui a candidata MNI.
 
 ## Candidata Web 1.24.0 — busca e cards no cabeçalho
 - A aba Processos Web fica para consulta e organização, sem criação avulsa. Minutas mantém cadastro de prazos individual e em lote; Autos existentes, registros e a edição desktop não mudam.

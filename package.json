@@ -1,7 +1,7 @@
 {
   "name": "sipro",
   "private": true,
-  "version": "1.24.0",
+  "version": "1.24.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -46,7 +46,7 @@
     "electron": "^40.0.0",
     "electron-builder": "^26.0.0"
   },
-  "description": "Sistema Procuradorias",
+  "description": "Central Inteligente de Processos (CIP)",
   "main": "electron/main.cjs",
   "build": {
     "appId": "br.sipro.desktop",

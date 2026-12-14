@@ -7,7 +7,7 @@ export function createHandler({fetcher=globalThis.fetch,search=searchTJES,key=pr
   const send=(status,payload)=>res.status(status).json(payload)
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,{error:'Método não permitido.'})}
   const auth=req.headers.authorization
-  if(typeof auth!=='string'||!/^Bearer [A-Za-z0-9_.-]{20,8192}$/.test(auth))return send(401,{error:'Entre novamente no Sispro.'})
+  if(typeof auth!=='string'||!/^Bearer [A-Za-z0-9_.-]{20,8192}$/.test(auth))return send(401,{error:'Entre novamente no CIP.'})
   let params=req.body
   try{
    if(typeof params==='string'){if(params.length>2048)throw Error();params=JSON.parse(params)}
@@ -19,15 +19,15 @@ export function createHandler({fetcher=globalThis.fetch,search=searchTJES,key=pr
   try{
    const opts={headers:{apikey:key,Authorization:auth,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)}
    const u=await fetcher(AUTH_ORIGIN+'/auth/v1/user',opts)
-   if(!u.ok)return send(u.status===401||u.status===403?401:503,{error:'Não foi possível validar a sessão do Sispro.'})
+   if(!u.ok)return send(u.status===401||u.status===403?401:503,{error:'Não foi possível validar a sessão do CIP.'})
    const user=await u.json()
    if(user.is_anonymous||!/^[-a-f0-9]{36}$/i.test(user.id||''))return send(403,{error:'Conta não autorizada.'})
    uid=user.id
    const p=await fetcher(AUTH_ORIGIN+'/rest/v1/sispro_profiles?select=user_id,active,role&user_id=eq.'+encodeURIComponent(uid),opts)
-   if(!p.ok)return send(p.status===401||p.status===403?403:503,{error:'Não foi possível verificar a conta do Sispro.'})
+   if(!p.ok)return send(p.status===401||p.status===403?403:503,{error:'Não foi possível verificar a conta do CIP.'})
    const profiles=await p.json()
    if(!profiles.some(v=>v.user_id===uid&&v.active===true&&['user','admin'].includes(v.role)))return send(403,{error:'Conta não autorizada.'})
-  }catch{return send(503,{error:'Não foi possível verificar a sessão do Sispro.'})}
+  }catch{return send(503,{error:'Não foi possível verificar a sessão do CIP.'})}
   const t=now()
   for(const [id,entry] of requests)if(t-entry.start>=60000)requests.delete(id)
   if(requests.size>=5000&&!requests.has(uid))return send(429,{error:'Serviço ocupado. Tente novamente em instantes.'})
@@ -41,7 +41,7 @@ export function createHandler({fetcher=globalThis.fetch,search=searchTJES,key=pr
   }catch(e){
    const http=/HTTP (\d{3})/.exec(e?.message||'')?.[1]
    if(http==='403'||http==='401'||http==='429')return send(502,{error:'O TJES recusou a consulta (HTTP '+http+'). Utilize o portal oficial.'})
-   return send(502,{error:http?'O TJES retornou HTTP '+http+'.':'O servidor Sispro não recebeu uma resposta válida do TJES. Consulte o portal oficial.'})
+   return send(502,{error:http?'O TJES retornou HTTP '+http+'.':'O servidor CIP não recebeu uma resposta válida do TJES. Consulte o portal oficial.'})
   }finally{entry.active=false}
  }
 }

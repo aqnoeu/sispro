@@ -22,7 +22,7 @@ const ProductivityPage=lazy(()=>import('../pages/ProductivityPage.jsx').then(mod
 export function AppRouter() {
   const location = useLocation()
   const {authReady,restoreError,retryRestore,discardRestore,CommunicationsPage,communicationProfiles}=useAuth()
-  if(!authReady)return <main className="page-stack" style={{maxWidth:480,margin:'12vh auto',padding:20}}><section className="panel-card" aria-live="polite"><h2>Sistema Procuradorias</h2><p>{restoreError||'Restaurando sua sessão…'}</p>{restoreError&&<div className="record-form__actions"><button className="primary-button" onClick={retryRestore}>Tentar novamente</button><button className="secondary-button" onClick={discardRestore}>Entrar novamente</button></div>}</section></main>
+  if(!authReady)return <main className="page-stack" style={{maxWidth:480,margin:'12vh auto',padding:20}}><section className="panel-card" aria-live="polite"><h2>Central Inteligente de Processos</h2><p>{restoreError||'Restaurando sua sessão…'}</p>{restoreError&&<div className="record-form__actions"><button className="primary-button" onClick={retryRestore}>Tentar novamente</button><button className="secondary-button" onClick={discardRestore}>Entrar novamente</button></div>}</section></main>
 
   return (
     <Routes location={location} key={location.pathname}>

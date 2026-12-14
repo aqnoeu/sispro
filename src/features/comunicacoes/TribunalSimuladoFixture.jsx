@@ -32,7 +32,7 @@ export function TribunalSimuladoFixture(){
  return <>
   {currentUser.communicationRole==='distributor'&&<section className="panel-card comm-form" aria-label="Importação do Tribunal Simulado (somente teste)">
    <h2>Tribunal Simulado · teste local</h2>
-   <p>Carregue o JSON de intimações fictícias. O simulador não fornece vencimento. Você pode informar uma data de teste por intimação; o Sispro não calcula nem registra ciência.</p>
+   <p>Carregue o JSON de intimações fictícias. O simulador não fornece vencimento. Você pode informar uma data de teste por intimação; o CIP não calcula nem registra ciência.</p>
    <form onSubmit={inspect}><label>Arquivo JSON do Tribunal Simulado<input type="file" accept=".json,application/json" onChange={e=>{setFile(e.currentTarget.files[0]||null);setEntries([]);setDates({});setError('');setStatus('')}}/></label> <button type="submit" className="secondary-button" disabled={!file||busy}>Conferir arquivo</button></form>
    {!!entries.length&&<><ul>{entries.map((row,i)=><li key={row.reference}><strong>{row.process}</strong> · {row.subject}<label>Vencimento de teste ({i+1})<input type="date" value={dates[row.reference]||''} onChange={e=>setDates(prev=>({...prev,[row.reference]:e.target.value}))}/></label></li>)}</ul><button type="button" className="primary-button" onClick={enqueue} disabled={busy}>Adicionar à fila de teste</button></>}
    {error&&<p role="alert">{error}</p>}{status&&<p role="status">{status}</p>}

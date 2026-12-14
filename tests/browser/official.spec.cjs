@@ -46,6 +46,25 @@ async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],mem
 }
 async function login(page){await page.goto(url);await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('qa-fixture-password');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page.getByRole('button',{name:'Menu do usuário',exact:true})).toBeVisible();}
 test('official public page requires login',async({page})=>{await page.goto(url+'#/processos');await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible();await expect(page.getByRole('button',{name:'Entrar',exact:true})).toBeEnabled();await expect(page.getByText('Acesso exclusivo a contas autorizadas. Não há cadastro público.')).toBeVisible()});
+test('CIP brand keeps the existing symbol on desktop and mobile',async({page})=>{
+ const brand='Central Inteligente de Processos';
+ await mock(page,{level:1});
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:900});
+  await page.goto(url);
+  await expect(page).toHaveTitle(brand);
+  const logo=page.locator('.login-brand-symbol');
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+  const heading=page.getByRole('heading',{name:brand,exact:true});
+  await expect(heading).toBeVisible();
+  expect(await heading.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ }
+ await login(page);
+ await expect(page.locator('.brand-mark strong')).toHaveText(brand);
+ await expect(page.locator('.brand-mark__image')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Menu do usuário',exact:true})).toBeInViewport();
+});
 for(const level of [0,1,2,3])test('official UI fixture level '+level,async({page})=>{await mock(page,{level});await login(page);const menu=page.getByRole('button',{name:'Processos',exact:true});if(level===0){await expect(menu).toHaveCount(0);await page.evaluate(()=>location.hash='/processos');await expect.poll(()=>new URL(page.url()).hash).toBe('#/')}else{await expect(menu).toBeVisible();await menu.click();const button=page.getByRole('button',{name:'Cadastrar Processo',exact:true});await expect(page.getByRole('heading',{name:'Monitoramento processual e prioridades'})).toBeVisible();if(!legacyStandalone)await expect(button).toHaveCount(0);else if(level===1)await expect(button).toBeDisabled();else await expect(button).toBeEnabled()}});
 test('CEO changes the institutional role on mobile without changing the account',async({page})=>{
  await page.setViewportSize({width:390,height:844});

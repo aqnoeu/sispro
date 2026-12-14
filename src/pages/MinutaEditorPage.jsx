@@ -160,7 +160,7 @@ function EditorWorkspace({id,user,loaded}){
   function jumpPage(n){const scroll=scroller.current,editor=viewRef.current?.dom;if(!scroll||!editor)return;const target=Math.max(1,Math.min(pageCount,n));const layout=measurePageLayout(editor,sheet.current?.querySelector('.minuta-page-frame'),zoom,vertical),viewport=scroll.getBoundingClientRect();if(vertical)scroll.scrollTop+=layout.rect.top-viewport.top-16+(target-1)*layout.step;else scroll.scrollLeft+=layout.rect.left-viewport.left-32+(target-1)*layout.step;setActivePage(target)}
   const change=(kind,value)=>run(['left','right','top','bottom'].includes(kind)?setMargin(kind,value):setParagraphProperty({indent:'leftMm',first:'firstMm',rightIndent:'rightMm'}[kind],value))
   return <main className="minuta-editor-screen">
-    <header className="minuta-editor-brand"><img src={import.meta.env.BASE_URL+'logo-branca.svg'} alt=""/><strong>Sistema Procuradorias</strong><span>Editor de minutas</span></header>
+    <header className="minuta-editor-brand"><img src={import.meta.env.BASE_URL+'logo-branca.svg'} alt=""/><strong>Central Inteligente de Processos</strong><span>Editor de minutas</span></header>
     <section className="minuta-editor-top">
       <button type="button" className="minuta-back" onClick={back} disabled={busy}><ArrowLeft size={20}/> <span>Minutas</span></button>
       <div className="minuta-editor-identity"><h1>{loaded.prazo.item||'Minuta'}</h1><small>{loaded.prazo.processo??loaded.prazo.numeroProcesso} {loaded.prazo.vencimento?'· '+formatDateLabel(loaded.prazo.vencimento):''}</small></div>

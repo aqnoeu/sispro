@@ -19,7 +19,7 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
  }
  async function exchange(params){
   if(broker)return broker.exchange(params)
-  if(!configured)throw fault(503,'O Sispro não tem cliente OAuth institucional autorizado no servidor.')
+  if(!configured)throw fault(503,'O CIP não tem cliente OAuth institucional autorizado no servidor.')
   const r=await fetcher(tokenUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(9000),
    headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({
     client_id:appId,client_secret:appSecret,...params
@@ -47,7 +47,7 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
   let response=await check()
   if(response.status===404&&canCreate){
    const r=await request('/drive/v3/files',access,{supportsAllDrives:'true',fields:'id'},{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({id:value.folderId,name:'Produtividade - Sistema Procuradorias',mimeType:fMime,appProperties:{sisproInstitution:value.accountTag}})})
+    body:JSON.stringify({id:value.folderId,name:'Produtividade - Central Inteligente de Processos',mimeType:fMime,appProperties:{sisproInstitution:value.accountTag}})})
    if(!r.ok&&r.status!==409)throw fault(503,'Não foi possível preparar a pasta privada no Drive institucional.')
    response=await check()
   }
@@ -126,7 +126,7 @@ export function createInstitutionDriveConnection({env,origin,fetcher,read,write,
   if(action==='drive-status')return status(v,broker?Boolean(await broker.clientId().catch(()=>null)):configured)
   if(action==='drive-start'){
    const clientId=broker?await broker.clientId():configured?appId:null
-   if(!clientId)throw fault(503,'O Sispro não tem cliente OAuth institucional autorizado no servidor.')
+   if(!clientId)throw fault(503,'O CIP não tem cliente OAuth institucional autorizado no servidor.')
    if(v.refreshToken)throw fault(409,'Esta instituição já tem uma autorização. Use Verificar conexão.')
    const state=random(),verifier=random(),challenge=createHash('sha256').update(verifier).digest('base64url')
    await checkContext()
