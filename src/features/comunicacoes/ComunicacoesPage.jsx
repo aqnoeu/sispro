@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Inbox, Send, RotateCcw, Check } from 'lucide-react'
+import { DjenSearch } from './DjenSearch'
 import { useAuth } from '../../contexts/useAuth'
 import { ManualCommunicationForm, communicationOriginLabel } from './ManualCommunicationForm'
 import { ProcuradorTriagem } from './ProcuradorTriagem'
@@ -73,6 +74,7 @@ function CommunicationWorkspace({currentUser,enter,communicationService,communic
   <header className="minutas-title"><div><h1>Comunicações</h1><p>{distributor?'Triagem e encaminhamento':'Caixa pessoal de comunicações encaminhadas'}</p></div>
    {institutions.length>0&&<button type="button" className="primary-button" disabled={busy||manual} onClick={()=>{setSelection(null);setReceived(null);setRegistration('');setManual(true)}}>Cadastrar comunicação</button>}
    {communicationProfiles&&<label className="comm-profile">Perfil fictício<select aria-label="Perfil fictício" value={session} disabled={busy} onChange={e=>enter(e.target.value)}>{communicationProfiles.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}</header>
+  {import.meta.env.VITE_DJEN_ENABLED==='approved'&&currentUser.isCloud&&!currentUser.isDemo&&['standard','pgm'].includes(currentUser.profileMode)&&<DjenSearch user={currentUser}/>}
   {mniAvailable&&<section className="panel-card comm-form" aria-label="Sincronização MNI">
    <h2>Avisos pendentes do MNI</h2>
    <p>Importa os avisos liberados. Quando a consulta de autos sem ciência estiver habilitada, atualiza também os processos e documentos.</p>

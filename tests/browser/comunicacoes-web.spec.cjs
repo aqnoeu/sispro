@@ -213,3 +213,49 @@ for(const pgm of [false,true])test(pgm?'Só trocar do CEO para Procurador não l
   await expect(menu.getByRole('button',{name:'Triagem',exact:true})).toHaveCount(0)
  }
 })
+
+test('DJEN consulta a OAB do perfil em Comunicações e distingue falha de lista vazia',async({page})=>{
+ test.skip(process.env.TEST_DJEN!=='yes','Exige build Web com DJEN habilitado.')
+ await page.setViewportSize({width:390,height:844})
+ const backend='https://ntvxipvivhhjaebnnvcq.supabase.co',uid='00000000-0000-4000-8000-000000000001'
+ const output={rows:[{process:'0000001-80.2000.0.00.0000',date:'2026-12-10',courtUnit:'Vara Fictícia',kind:'Intimação',
+  hash:'fakeDjenCertificate',link:'https://comunicaapi.pje.jus.br/api/v1/comunicacao/fakeDjenCertificate/certidao'}],count:21,oab:'12345',uf:'ES',page:1,more:true}
+ const djenRequests=[]
+ await page.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url())
+  if(url.origin===origin&&url.pathname==='/api/djen'){
+   const body=req.postDataJSON();djenRequests.push(body)
+   expect(req.headers().authorization).toBe('Bearer qa.fixture.jwt')
+   return route.fulfill(body.page===2?{status:502,json:{error:'Não foi possível confirmar o resultado no DJEN. Consulte o portal oficial.'}}:{status:200,json:output})
+  }
+  if(url.origin===origin)return route.continue()
+  if(url.origin!==backend)return route.abort()
+  const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'}
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers})
+  const data={
+   '/auth/v1/token':{access_token:'qa.fixture.jwt',expires_in:300,user:{id:uid,email:'djen@example.invalid'}},
+   '/rest/v1/sispro_profiles':[{user_id:uid,display_name:'Advogada fictícia',role:'user',active:true}],
+   '/rest/v1/rpc/sispro_read_workspace':{data:{},revision:0,levels:{processos:3,prazos:3}},
+   '/rest/v1/rpc/sispro_office_identity_v1':{name:'Escritório fictício',role:'Titular do escritório'},
+   '/rest/v1/rpc/sispro_communication_v3':{available:true,roles:['member'],rows:[]}
+  }
+  return route.fulfill({status:200,headers,json:data[url.pathname]??[]})
+ })
+ await page.goto(origin+'/#/login')
+ await page.getByRole('textbox',{name:'E-mail'}).fill('djen@example.invalid')
+ await page.getByLabel('Senha',{exact:true}).fill('somente-fixture')
+ await page.getByRole('button',{name:'Entrar',exact:true}).click()
+ await expect(page.getByRole('button',{name:'Menu do usuário',exact:true})).toBeVisible()
+ await page.evaluate(()=>location.hash='/comunicacoes')
+ const panel=page.getByRole('region',{name:'Consulta ao DJEN'})
+ await panel.getByLabel('De',{exact:true}).fill('2026-12-01')
+ await panel.getByLabel('Até',{exact:true}).fill('2026-12-11')
+ await panel.getByRole('button',{name:'Consultar DJEN'}).click()
+ await expect(panel.getByText('Disponibilizada em 10/12/2026')).toBeVisible()
+ await expect(panel.getByRole('link',{name:'Ver publicação oficial'})).toHaveAttribute('href',output.rows[0].link)
+ expect(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true)
+ await panel.getByRole('button',{name:'Próxima'}).click()
+ await expect(panel.getByRole('alert')).toContainText('Não foi possível confirmar')
+ await expect(panel.getByText('Nenhuma publicação encontrada',{exact:false})).toHaveCount(0)
+ expect(djenRequests).toEqual([1,2].map(page=>({mode:'standard',from:'2026-12-01',to:'2026-12-11',page})))
+});

@@ -1,5 +1,9 @@
 # Roteiro — Central Inteligente de Processos (CIP)
 
+## Consulta pública ao DJEN — candidata (não publicada)
+
+- Em Comunicações, consulta sob demanda às publicações do TJES usando a OAB do Perfil, período de até 31 dias e paginação. Exibe tribunal, órgão, CNJ, disponibilização e link oficial. Sem credencial PJe, importação automática, ciência ou cálculo de prazo. Ver [DJEN](DJEN.md).
+
 ## Candidata Web 1.25.0 — MNI na Comunicação
 
 - Incorpora a marca CIP da Web 1.24.1 e permite cadastrar escritórios.
