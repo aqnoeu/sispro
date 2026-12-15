@@ -71,7 +71,7 @@ export async function makeReportPdf(month, summary, pdfModule) {
   let y,page
   const startPage=()=>{
     page=doc.addPage([595.28,841.89]);y=788
-    line('Sistema Procuradorias',14,bold);line('Produtividade do gabinete · '+month,12,bold);y-=10
+    line('Central Inteligente de Processos',14,bold);line('Produtividade do gabinete · '+month,12,bold);y-=10
   }
   function line(value,size=11,font=regular) { page.drawText(safe(value),{x:48,y,size,font,color,maxWidth:495});y-=18 }
   startPage()

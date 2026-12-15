@@ -47,7 +47,7 @@
     "electron": "^40.0.0",
     "electron-builder": "^26.0.0"
   },
-  "description": "Sistema Procuradorias",
+  "description": "Central Inteligente de Processos (CIP)",
   "main": "electron/main.cjs",
   "build": {
     "appId": "br.sipro.desktop",

@@ -53,6 +53,25 @@ async function mock(page,{level=0,ceo=false,seed={},members=[],extraRoles=[],mem
 }
 async function login(page){await page.goto(url);await page.getByRole('textbox',{name:'E-mail'}).fill('qa@example.invalid');await page.getByLabel('Senha',{exact:true}).fill('qa-fixture-password');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page.getByRole('button',{name:'Menu do usuário',exact:true})).toBeVisible();}
 test('official public page requires login',async({page})=>{await page.goto(url+'#/processos');await expect(page.getByRole('heading',{name:'Entrar no sistema'})).toBeVisible();await expect(page.getByRole('button',{name:'Entrar',exact:true})).toBeEnabled();await expect(page.getByText('Acesso exclusivo a contas autorizadas. Não há cadastro público.')).toBeVisible()});
+test('CIP brand keeps the existing symbol on desktop and mobile',async({page})=>{
+ const brand='Central Inteligente de Processos';
+ await mock(page,{level:1});
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:900});
+  await page.goto(url);
+  await expect(page).toHaveTitle(brand);
+  const logo=page.locator('.login-brand-symbol');
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+  const heading=page.getByRole('heading',{name:brand,exact:true});
+  await expect(heading).toBeVisible();
+  expect(await heading.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ }
+ await login(page);
+ await expect(page.locator('.brand-mark strong')).toHaveText(brand);
+ await expect(page.locator('.brand-mark__image')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Menu do usuário',exact:true})).toBeInViewport();
+});
 for(const level of [0,1,2,3])test('official UI fixture level '+level,async({page})=>{await mock(page,{level});await login(page);const menu=page.getByRole('button',{name:'Processos',exact:true});if(level===0){await expect(menu).toHaveCount(0);await page.evaluate(()=>location.hash='/processos');await expect.poll(()=>new URL(page.url()).hash).toBe('#/')}else{await expect(menu).toBeVisible();await menu.click();const button=page.getByRole('button',{name:'Cadastrar Processo',exact:true});await expect(page.getByRole('heading',{name:'Monitoramento processual e prioridades'})).toBeVisible();if(!legacyStandalone)await expect(button).toHaveCount(0);else if(level===1)await expect(button).toBeDisabled();else await expect(button).toBeEnabled()}});
 test('CEO changes the institutional role on mobile without changing the account',async({page})=>{
  await page.setViewportSize({width:390,height:844});
@@ -362,3 +381,58 @@ test('CEO cadastra escritório e encontra titular e equipe no celular',async({pa
   ['qa-office','qa-office-team','qa-office-role-0'],['qa-office','qa-office-team','qa-office-role-2']
  ])
 })
+test('PGM indicates an account and only its holder consents',async({browser})=>{
+ test.skip(process.env.TEST_MNI_POLL_AUTH!=='true','Opt-in candidate with mocked MNI authorization only');
+ const leader=await browser.newContext({viewport:{width:390,height:844}});
+ const holder=await browser.newContext({viewport:{width:390,height:844}});
+ const ids={owner:'00000000-0000-4000-8000-000000000002',distributor:uid,grant:'00000000-0000-4000-8000-000000000003',revision:'00000000-0000-4000-8000-000000000004'};
+ let status=null;const writes=[];
+ try{
+  async function setup(context,isHolder){
+   const page=await context.newPage();
+   await mock(page,{level:3});
+   const headers={'access-control-allow-origin':new URL(url).origin,'access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type','content-type':'application/json'};
+   const respond=(route,data)=>route.fulfill(route.request().method()==='OPTIONS'?{status:204,headers}:{status:200,headers,body:JSON.stringify(data)});
+   await page.route('**/sispro_professional_profile',route=>respond(route,{contextKey:isHolder?'qa-holder':'qa-leader',profile:{},operationsEnabled:false}));
+   await page.route('**/api/mni-conexao',route=>respond(route,{connected:false,revision:null,verifiedAt:null}));
+   await page.route('**/sispro_mni_poll_grant_v1',route=>{
+    if(route.request().method()==='OPTIONS')return respond(route,null);
+    const args=route.request().postDataJSON(),{action_arg,degree_arg}=args;
+    if(degree_arg==='2')return respond(route,action_arg==='options'&&!isHolder?{holders:[],distributors:[]}:null);
+    if(action_arg==='status')return respond(route,status?{grant:ids.grant,revision:ids.revision,state:status,role:isHolder?'holder':'leader',holderName:'Titular fictícia',distributorName:'PGM fictício',recipient:'00000000000000'}:null);
+    if(action_arg==='options')return respond(route,isHolder?null:{holders:[{id:ids.owner,name:'Titular fictícia',revision:ids.revision}],distributors:[{id:ids.distributor,name:'PGM fictício'}]});
+    writes.push(args);
+    if(action_arg==='nominate'&&!isHolder){status='pendingConsent';return respond(route,{pendingConsent:true})}
+    if(action_arg==='consent'&&isHolder){status='active';return respond(route,{consented:true})}
+    if(action_arg==='revoke'&&isHolder){status=null;return respond(route,{revoked:true})}
+    throw Error('Unexpected action')
+   });
+   await login(page);
+   await page.getByRole('button',{name:'Menu do usuário'}).click();
+   await page.getByRole('button',{name:'Perfil',exact:true}).click();
+   return page;
+  }
+  const p=await setup(leader,false);
+  const section=p.getByRole('region',{name:'Autorização da busca automática'});
+  await section.getByLabel('Titular da credencial').selectOption(ids.owner);
+  await section.getByLabel('Distribuidor dos avisos').selectOption(ids.distributor);
+  await section.getByLabel('CNPJ do destinatário autorizado no PJe').fill('00000000000000');
+  await section.getByRole('button',{name:'Indicar conta'}).click();
+  await expect(section.getByText('Aguardando autorização do titular')).toBeVisible();
+  await expect(section.getByRole('button',{name:'Autorizar busca de avisos'})).toHaveCount(0);
+  const q=await setup(holder,true), own=q.getByRole('region',{name:'Autorização da busca automática'});
+  await own.getByLabel('Grau da busca automática').selectOption('2');
+  await expect(own.getByText('Nenhuma indicação disponível para este perfil neste grau.')).toBeVisible();
+  await own.getByLabel('Grau da busca automática').selectOption('1');
+  await own.getByRole('button',{name:'Autorizar busca de avisos'}).click();
+  await expect(own.getByText('Autorização concedida',{exact:true})).toBeVisible();
+  q.once('dialog',d=>d.accept());
+  await own.getByRole('button',{name:'Revogar autorização'}).click();
+  await expect(own.getByText('Autorização revogada.')).toBeVisible();
+  expect(writes).toEqual([
+   {action_arg:'nominate',degree_arg:'1',owner_arg:ids.owner,distributor_arg:ids.distributor,recipient_arg:'00000000000000',revision_arg:ids.revision},
+   {action_arg:'consent',degree_arg:'1',grant_arg:ids.grant,revision_arg:ids.revision},
+   {action_arg:'revoke',degree_arg:'1',grant_arg:ids.grant,revision_arg:ids.revision}
+  ]);
+ }finally{await leader.close();await holder.close()}
+});

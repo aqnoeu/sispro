@@ -1,9 +1,9 @@
-# Sistema Procuradorias — Identidade visual oficial
+# Central Inteligente de Processos (CIP) — Identidade visual oficial
 
 **Status:** aprovado pelo responsável do projeto em 27/11/2026. Este documento é a referência normativa para novas telas e revisões de design. A implementação será aperfeiçoada progressivamente; a aprovação da identidade não equivale à validação de todas as telas existentes.
 
 ## 1. Marca
-O nome comercial é **Sistema Procuradorias**, sempre por extenso. Não usar SIPRO, SISPRO ou SISPROC como marca ou abreviação comercial. O repositório e identificadores técnicos históricos podem permanecer inalterados por compatibilidade com atualizações e dados locais. A identidade é inspirada nas cores da bandeira do Espírito Santo, sem pretensão de reproduzir uma especificação cromática oficial da bandeira. Preservar o símbolo radial aprovado; não substituir por outros símbolos. Em fundos azuis ou escuros, usar o símbolo integralmente branco, sem fundo; em fundos claros, usar a versão azul aprovada.
+O nome comercial é **Central Inteligente de Processos**, com a sigla **CIP**, conforme aprovado em 14/12/2026. A troca é apenas de nome; a logo, as cores e os identificadores técnicos permanecem os mesmos. O repositório e identificadores técnicos históricos podem permanecer inalterados por compatibilidade com atualizações e dados locais. A identidade é inspirada nas cores da bandeira do Espírito Santo, sem pretensão de reproduzir uma especificação cromática oficial da bandeira. Preservar o símbolo radial aprovado; não substituir por outros símbolos. Em fundos azuis ou escuros, usar o símbolo integralmente branco, sem fundo; em fundos claros, usar a versão azul aprovada.
 
 ## 2. Paleta oficial
 | Papel | Cor | Hex |

@@ -25,7 +25,7 @@ function InstitutionDriveSettings(){
   return()=>{live=false;close()}
  },[])
  async function connect(){
-  if(!globalThis.BroadcastChannel){setError('Abra o Sispro em um navegador compatível com a janela de autorização.');return}
+  if(!globalThis.BroadcastChannel){setError('Abra o CIP em um navegador compatível com a janela de autorização.');return}
   const popup=window.open('about:blank','_blank','popup,width=600,height=720')
   if(!popup){setError('Permita a abertura da janela de autorização.');return}
   popup.opener=null;setBusy(true);setError('');setNotice('')
@@ -57,7 +57,7 @@ function InstitutionDriveSettings(){
   catch(e){setError(e.message)}finally{setBusy(false)}
  }
  async function disconnect(){
-  if(!window.confirm('Desvincular o Drive desta procuradoria no Sispro? Nenhum arquivo será apagado.'))return
+  if(!window.confirm('Desvincular o Drive desta procuradoria no CIP? Nenhum arquivo será apagado.'))return
   setBusy(true);setNotice('');setError('')
   try{setStatus(await request.current({action:'drive-disconnect'}));setNotice('O Drive foi desvinculado desta procuradoria. Os arquivos foram preservados.')}
   catch(e){setError(e.message)}finally{setBusy(false)}

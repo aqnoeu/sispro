@@ -44,13 +44,27 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare ctx jsonb; inst uuid; cab uuid; actor uuid:=auth.uid(); c sispro_private.mni_vault_credentials%rowtype;
  g sispro_private.mni_notice_poll_grants%rowtype; leader_ok boolean;
 begin
- if degree_arg is null or degree_arg not in ('1','2') or action_arg is null or action_arg not in ('nominate','status','consent','revoke')
+ if degree_arg is null or degree_arg not in ('1','2') or action_arg is null or action_arg not in ('options','nominate','status','consent','revoke')
  then raise exception 'Invalid request' using errcode='22023';end if;
  ctx:=sispro_private.institutional_context_for_mode('standard');
  inst:=(ctx->>'institutionId')::uuid; cab:=(ctx->>'cabinetId')::uuid;
  if actor is null or not exists(select 1 from public.sispro_institutions i where i.id=inst and i.active)
  then raise exception 'MNI access denied' using errcode='42501';end if;
  leader_ok:=exists(select 1 from sispro_private.comms_institution_leadership l where l.institution=inst and l.uid=actor);
+ if action_arg='options' then
+  if not leader_ok then return null;end if;
+  return jsonb_build_object(
+   'holders',coalesce((select jsonb_agg(jsonb_build_object('id',v.owner_uid,'name',p.display_name,'revision',v.revision) order by p.display_name,v.owner_uid)
+    from sispro_private.mni_vault_credentials v
+    join sispro_private.comms_institution_memberships m on m.institution=v.institution and m.uid=v.owner_uid
+     and m.cabinet_id is not distinct from v.cabinet
+    join public.sispro_profiles p on p.user_id=v.owner_uid
+    where v.institution=inst and v.court='TJES' and v.degree=degree_arg and v.operation='consultarAvisosPendentes'
+     and m.role_name in ('pgm','procurador-geral','procurador','procuradora','advogado','advogada')),'[]'::jsonb),
+   'distributors',coalesce((select jsonb_agg(jsonb_build_object('id',r.uid,'name',p.display_name) order by p.display_name,r.uid)
+    from sispro_private.comms_institution_roles r join public.sispro_profiles p on p.user_id=r.uid
+    where r.institution=inst and r.role='distributor'),'[]'::jsonb));
+ end if;
  if action_arg='nominate' then
   if not leader_ok or owner_arg is null or distributor_arg is null or recipient_arg is null or recipient_arg !~ '^[0-9A-Z]{14}$'
    or not exists(select 1 from sispro_private.comms_institution_roles r where r.institution=inst and r.uid=distributor_arg and r.role='distributor')
@@ -59,7 +73,8 @@ begin
    join sispro_private.comms_institution_memberships m on m.institution=v.institution and m.uid=v.owner_uid
      and m.cabinet_id is not distinct from v.cabinet
    where v.institution=inst and v.owner_uid=owner_arg and v.court='TJES' and v.degree=degree_arg
-     and v.operation='consultarAvisosPendentes';
+     and v.operation='consultarAvisosPendentes' and v.revision=revision_arg
+     and m.role_name in ('pgm','procurador-geral','procurador','procuradora','advogado','advogada');
   insert into sispro_private.mni_notice_poll_grants(institution,court,degree,credential,credential_revision,leader,distributor,recipient)
    values(inst,'TJES',degree_arg,c.id,c.revision,actor,distributor_arg,recipient_arg) returning * into g;
   return jsonb_build_object('grant',g.id,'pendingConsent',true);
@@ -68,11 +83,21 @@ begin
  if not found then return null;end if;
  select * into c from sispro_private.mni_vault_credentials where id=g.credential;
  if not leader_ok and (c.owner_uid is distinct from actor or c.cabinet is distinct from cab)
- then raise exception 'MNI access denied' using errcode='42501';end if;
+ then
+  if action_arg='status' then return null;end if;
+  raise exception 'MNI access denied' using errcode='42501';
+ end if;
  if action_arg='status' then
   return jsonb_build_object('grant',g.id,'revision',g.credential_revision,'role',case when c.owner_uid=actor then 'holder' else 'leader' end,
    'state',case when exists(select 1 from sispro_private.mni_poll_eligible e where e.id=g.id) then 'active'
-    when g.consented_at is null then 'pendingConsent' else 'inactive' end,'lastResult',g.last_result,'recipient',g.recipient,'distributor',g.distributor);
+    when c.revision=g.credential_revision and g.consented_at is null
+     and exists(select 1 from sispro_private.comms_institution_leadership l where l.institution=inst and l.uid=g.leader)
+     and exists(select 1 from sispro_private.comms_institution_roles r where r.institution=inst and r.uid=g.distributor and r.role='distributor')
+     and exists(select 1 from sispro_private.comms_institution_memberships m where m.institution=inst and m.uid=c.owner_uid
+       and m.cabinet_id is not distinct from c.cabinet and m.role_name in ('pgm','procurador-geral','procurador','procuradora','advogado','advogada'))
+    then 'pendingConsent' else 'inactive' end,'lastResult',g.last_result,'recipient',g.recipient,
+    'holderName',(select p.display_name from public.sispro_profiles p where p.user_id=c.owner_uid),
+    'distributorName',(select p.display_name from public.sispro_profiles p where p.user_id=g.distributor));
  end if;
  if g.id is distinct from grant_arg or g.credential_revision is distinct from revision_arg
  then raise exception 'Grant changed' using errcode='40001';end if;
@@ -81,6 +106,8 @@ begin
   return jsonb_build_object('revoked',true);
  end if;
  if c.owner_uid is distinct from actor or c.cabinet is distinct from cab or c.revision is distinct from revision_arg
+  or not exists(select 1 from sispro_private.comms_institution_memberships m where m.institution=inst and m.uid=actor
+    and m.cabinet_id is not distinct from c.cabinet and m.role_name in ('pgm','procurador-geral','procurador','procuradora','advogado','advogada'))
   or g.consented_at is not null
   or not exists(select 1 from sispro_private.comms_institution_leadership l where l.institution=inst and l.uid=g.leader)
   or not exists(select 1 from sispro_private.comms_institution_roles r where r.institution=inst and r.uid=g.distributor and r.role='distributor')

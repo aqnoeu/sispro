@@ -1,10 +1,16 @@
+# Roteiro — Central Inteligente de Processos (CIP)
+
 ## Candidata Web 1.25.0 — MNI na Comunicação
+
+- Incorpora a marca CIP da Web 1.24.1 e permite cadastrar escritórios.
+- Perfil profissional: indicação institucional por grau, autorização do titular e revogação da coleta de avisos. Interface e agendador desligados por padrão.
 
 - Aviso MNI registrado na fila institucional antes de consultar autos. Cadastro canônico por procuradoria/CNJ, movimentos incrementais e PDFs no Drive; riscos e limites em [MNI na Comunicação](MNI-COMUNICACOES.md). Testes não acionam serviços judiciais.
 - Encaminhamento com “Prazo a confirmar” sem vencimento oficial disponível, sem criar prazo fictício. Integração protegida por habilitação, permissões, sigilo e ciência separada. Sem publicação oficial.
 
 
-# Roteiro — Sistema Procuradorias
+## Web 1.24.1 — Central Inteligente de Processos (CIP)
+- Atualiza o nome em login, navegação, editor e textos da Web. Preserva logo, URL, dados, integrações e instalador Windows; não inclui a candidata MNI.
 
 ## Candidata Web 1.24.0 — busca e cards no cabeçalho
 - A aba Processos Web fica para consulta e organização, sem criação avulsa. Minutas mantém cadastro de prazos individual e em lote; Autos existentes, registros e a edição desktop não mudam.

@@ -158,6 +158,12 @@ export async function mniConnectionOperation(user,action,entry={}){
  return cloud.mniConnection(action,entry)
 }
 
+export async function mniPollGrantOperation(user,action,entry={}){
+ if(!cloud||!user?.isCloud||user.isDemo||user.profileMode!=='standard'||!canOpenRoute(user,'/minutas'))
+  throw Error('Autorização de avisos indisponível.')
+ return cloud.mniPollGrant(action,entry)
+}
+
 const professionalDemo=new Map()
 export async function professionalOperation(user,action,entry={}){
  if(!user||!canOpenRoute(user,'/minutas')||!['read','save'].includes(action))throw Error('Perfil profissional não autorizado.')

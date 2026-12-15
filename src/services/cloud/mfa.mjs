@@ -26,7 +26,7 @@ export async function prepareMfa(client,s){
   if(factors.some(f=>f.status==='verified'))throw fail('A conta possui outro tipo de verificação. Solicite suporte.')
   // Only unverified TOTP factors belonging to the current user can be removed.
   for(const f of factors.filter(f=>f.status==='unverified'&&f.factor_type==='totp'&&validId(f.id)))await client.request('/auth/v1/factors/'+f.id,{token:s.token,method:'DELETE'})
-  const f=await client.request('/auth/v1/factors',{token:s.token,method:'POST',body:{factor_type:'totp',friendly_name:'Sistema Procuradorias',issuer:'Sistema Procuradorias'}})
+  const f=await client.request('/auth/v1/factors',{token:s.token,method:'POST',body:{factor_type:'totp',friendly_name:'Central Inteligente de Processos',issuer:'Central Inteligente de Processos'}})
   if(!validId(f?.id)||typeof f?.totp?.secret!=='string'||!/^[A-Z2-7]+=*$/i.test(f.totp.secret))throw fail('Não foi possível cadastrar o autenticador.')
   available=[{id:f.id,name:'Novo autenticador'}];secret=f.totp.secret;qr=qrImage(f.totp.qr_code)
  }

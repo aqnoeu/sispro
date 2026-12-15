@@ -32,15 +32,26 @@ begin
  then raise exception 'Worker callable from web';end if;
  if public.sispro_mni_poll_worker_v1('claim') is not null then raise exception 'Vault row alone authorized a poll';end if;
  perform set_config('request.jwt.claim.sub',la::text,true);
- ga:=(public.sispro_mni_poll_grant_v1('nominate','1',oa,la,'00000000000000')->>'grant')::uuid;
+ result:=public.sispro_mni_poll_grant_v1('options','1');
+ if result#>>'{holders,0,id}' is distinct from oa::text or result#>>'{distributors,0,id}' is distinct from la::text
+ or jsonb_array_length(result->'holders')<>1 or result::text like '%sealed%'
+ then raise exception 'Invalid nomination options';end if;
+ ra:=(result#>>'{holders,0,revision}')::uuid;
+ begin
+  perform public.sispro_mni_poll_grant_v1('nominate','1',oa,la,'00000000000000',revision_arg=>gen_random_uuid());
+  raise exception 'Stale nomination accepted';
+ exception when no_data_found then null;end;
+ ga:=(public.sispro_mni_poll_grant_v1('nominate','1',oa,la,'00000000000000',revision_arg=>ra)->>'grant')::uuid;
  if public.sispro_mni_poll_worker_v1('claim') is not null then raise exception 'Nomination alone authorized a poll';end if;
  perform set_config('request.jwt.claim.sub',ob::text,true);
+ if public.sispro_mni_poll_grant_v1('options','1') is not null then raise exception 'Nonleader saw options';end if;
  if public.sispro_mni_poll_grant_v1('status','1') is not null then raise exception 'Other lane grant visible';end if;
  perform set_config('request.jwt.claim.sub',oa::text,true);
  ra:=(public.sispro_mni_poll_grant_v1('status','1')->>'revision')::uuid;
  perform public.sispro_mni_poll_grant_v1('consent','1',grant_arg=>ga,revision_arg=>ra);
  perform set_config('request.jwt.claim.sub',lb::text,true);
- gb:=(public.sispro_mni_poll_grant_v1('nominate','1',ob,lb,'00000000000000')->>'grant')::uuid;
+ rb:=(public.sispro_mni_poll_grant_v1('options','1')#>>'{holders,0,revision}')::uuid;
+ gb:=(public.sispro_mni_poll_grant_v1('nominate','1',ob,lb,'00000000000000',revision_arg=>rb)->>'grant')::uuid;
  perform set_config('request.jwt.claim.sub',ob::text,true);
  rb:=(public.sispro_mni_poll_grant_v1('status','1')->>'revision')::uuid;
  perform public.sispro_mni_poll_grant_v1('consent','1',grant_arg=>gb,revision_arg=>rb);

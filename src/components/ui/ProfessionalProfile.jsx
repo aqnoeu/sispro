@@ -1,5 +1,6 @@
 import {useEffect,useState,useRef} from 'react'
 import {UserRound,LockKeyhole,ShieldCheck,KeyRound} from 'lucide-react'
+import {MniPollAuthorization} from './MniPollAuthorization.jsx'
 import {ProfessionalPjeConnection} from './ProfessionalPjeConnection.jsx'
 import {professionalOperation} from '../../services/local/database.js'
 import {BRAZIL_UFS,normalizeProfessional,signatureLines} from '../../utils/professionalProfile.mjs'
@@ -46,6 +47,7 @@ export function ProfessionalProfile({user}){
   <h3 style={{display:'flex',alignItems:'center',gap:8}}><ShieldCheck size={20}/> Autorizações judiciais</h3>
   <p>Assinatura: {state.canSign?'Concedida (inativa)':'Não concedida'} · Protocolo: {state.canProtocol?'Concedida (inativa)':'Não concedido'}. Operações reais bloqueadas até homologação.</p>
   {real&&import.meta.env.VITE_MNI_VAULT_ENABLED==='approved'&&<ProfessionalPjeConnection key={state.contextKey} user={user}/>}
+  {real&&import.meta.env.VITE_MNI_VAULT_ENABLED==='approved'&&import.meta.env.VITE_MNI_POLL_AUTH_ENABLED==='approved'&&<MniPollAuthorization key={'poll:'+state.contextKey} user={user}/>}
   <h3 style={{display:'flex',alignItems:'center',gap:8}}><LockKeyhole size={20}/> Credenciais por tribunal</h3>
   {real?<><p>O cofre é local e criptografado com frase secreta independente. Não sincroniza entre dispositivos; sem recuperação da frase. Não use a senha de acesso ao sistema como frase secreta. Esse cofre local não envia credenciais ao tribunal.</p>
    <label className="form-field">Tribunal<select aria-label="Tribunal" disabled={vaultBusy} value={court} onChange={e=>{clearSecrets();setCourt(e.target.value);setNotice('')}}>{COURTS.map(c=><option key={c}>{c}</option>)}</select></label>
