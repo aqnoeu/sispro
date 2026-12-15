@@ -50,6 +50,7 @@ test('Distribuidor preserva a navegação e encaminha somente por RPC',async({pa
   if(url.pathname==='/auth/v1/token')return out({access_token:'fictitious-token',expires_in:300,user:{id:uid,email:'qa@example.invalid'}})
   if(url.pathname==='/rest/v1/sispro_profiles')return out([{user_id:uid,display_name:'QA distribuidor',role:'user',active:true}])
   if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3,autos:3}})
+  if(url.pathname==='/rest/v1/rpc/sispro_office_identity_v1')return out(null)
   if(url.pathname==='/rest/v1/rpc/sispro_mni_catalog_v1')return out(mni?[{id:mniId,number:mniDigits,classCode:'1'}]:[])
   if(url.pathname==='/rest/v1/rpc/sispro_mni_case_read_v1'){
    expect(req.postDataJSON()).toEqual({mode_arg:'standard',number_arg:mniDigits})
@@ -174,6 +175,7 @@ for(const pgm of [false,true])test(pgm?'Só trocar do CEO para Procurador não l
   if(url.pathname==='/rest/v1/rpc/sispro_pgm_read_workspace')return out({data:{},revision:1,levels:{processos:3,prazos:3,autos:3}})
   if(url.pathname==='/rest/v1/sispro_test_pgm_workspaces')return out([{user_id:uid,active:true,data:{},revision:1}])
   if(url.pathname==='/rest/v1/rpc/sispro_read_workspace')return out({revision:0,data:{},levels:{processos:3,prazos:3,autos:3}})
+  if(url.pathname==='/rest/v1/rpc/sispro_office_identity_v1')return out(null)
   if(url.pathname!=='/rest/v1/rpc/sispro_communication_v3')return out([])
   const body=req.postDataJSON();operations.push(body.operation)
   expect(body.mode_arg).toBe(pgm?'pgm':'standard')
