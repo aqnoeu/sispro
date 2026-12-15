@@ -21,3 +21,10 @@
 .comm-triage h3,.comm-triage p,.comm-triage ul{margin:0}
 .comm-triage .comm-triage-check{display:flex;align-items:flex-start;gap:.5rem}
 .comm-triage input[type=checkbox]{min-height:auto;margin:.25rem .15rem 0;flex:none}
+.djen-period{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:.65rem;align-items:end}
+.djen-period label,.djen-period input{min-width:0;width:100%}
+.djen-panel a{color:#006b9a}
+.djen-results{display:grid;gap:.75rem}
+.djen-list{margin:0;padding:0;list-style:none;display:grid;gap:.5rem}
+.djen-list li{border:1px solid #d9e4ef;border-radius:8px}
+.djen-list h3{margin:0;font-size:1rem;overflow-wrap:anywhere}

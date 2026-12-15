@@ -289,6 +289,18 @@ export class CloudClient {
       : await this.request('/rest/v1/rpc/sispro_communication_v3',{token:s.token,method:'POST',body:{operation,entry,mode_arg:s.mode}})
     this.assertSession(s);return result
   }
+  async searchDjen({from,to,page}) {
+    const s=this.requireSession()
+    if(!['standard','pgm'].includes(s.mode))throw Error('Consulta ao DJEN não autorizada.')
+    const response=await this.fetcher('/api/djen',{method:'POST',headers:{Authorization:'Bearer '+s.token,'Content-Type':'application/json'},
+     body:JSON.stringify({mode:s.mode,from,to,page}),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(16500)})
+    this.assertSession(s)
+    const result=await response.json()
+    if(!response.ok)throw Error(result?.error||'Não foi possível consultar o DJEN.')
+    if(!Array.isArray(result?.rows)||result.rows.length>20||!Number.isSafeInteger(result.count)||result.page!==page||
+      !/^[0-9]{1,12}[A-Z]?$/.test(result.oab)||!/^[A-Z]{2}$/.test(result.uf))throw Error('Resposta do DJEN indisponível.')
+    return result
+  }
   async mniConnection(action,entry={}) {
     const s=this.requireSession()
     if(s.mode!=='standard'||!['status','connect','revoke'].includes(action))throw Error('Conexão MNI não autorizada.')

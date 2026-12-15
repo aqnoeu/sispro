@@ -2,6 +2,7 @@
   "buildCommand": "npm run build -- --mode web",
   "outputDirectory": "dist",
   "functions": {
+    "api/djen.js": {"maxDuration": 18},
     "api/jurisprudencia.js": {
       "maxDuration": 30
     },

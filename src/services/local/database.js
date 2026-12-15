@@ -152,6 +152,12 @@ export async function libraryOperation(user,action,entry={}){
  throw Error('Operação inválida.')
 }
 
+export async function searchDjen(user,query){
+ if(!cloud||!user?.isCloud||user.isDemo||!['standard','pgm'].includes(user.profileMode)||!canOpenRoute(user,'/minutas'))
+  throw Error('Consulta ao DJEN não autorizada.')
+ return cloud.searchDjen(query)
+}
+
 export async function mniConnectionOperation(user,action,entry={}){
  if(!cloud||!user?.isCloud||user.isDemo||user.profileMode!=='standard'||!canOpenRoute(user,'/minutas'))
   throw Error('Conexão MNI não autorizada.')
