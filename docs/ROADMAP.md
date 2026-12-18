@@ -1,12 +1,19 @@
 # Roteiro — Central Inteligente de Processos (CIP)
 
-## Candidata Web 1.25.0 — MNI na Comunicação
+## Web 1.25.1 — Configurações dos tribunais
+
+- Renomeia a aba de personalização documental para **Estilo das peças**, sem alterar modelos ou estilos já cadastrados.
+- Nova aba **Tribunais**, com Comunicações e Peticionamento, cada qual com linhas TJES 1º e 2º grau. A conexão MNI manual, seus estados e revogação permanecem separados por grau e seguem as permissões existentes.
+- Peticionamento permite apenas guardar credenciais preparatórias, criptografadas localmente e separadas por grau. O cofre anterior e a preferência de certificado continuam acessíveis sem migração de dados. Nenhuma operação de protocolo ou coleta automática é habilitada.
+- Perfil profissional mantém os dados de identificação e assinatura textual. Nenhuma migração de banco necessária.
+
+## Web 1.25.0 — MNI na Comunicação
 
 - Incorpora a marca CIP da Web 1.24.1 e permite cadastrar escritórios.
 - Perfil profissional: indicação institucional por grau, autorização do titular e revogação da coleta de avisos. Interface e agendador desligados por padrão.
 
 - Aviso MNI registrado na fila institucional antes de consultar autos. Cadastro canônico por procuradoria/CNJ, movimentos incrementais e PDFs no Drive; riscos e limites em [MNI na Comunicação](MNI-COMUNICACOES.md). Testes não acionam serviços judiciais.
-- Encaminhamento com “Prazo a confirmar” sem vencimento oficial disponível, sem criar prazo fictício. Integração protegida por habilitação, permissões, sigilo e ciência separada. Sem publicação oficial.
+- Encaminhamento com “Prazo a confirmar” sem vencimento oficial disponível, sem criar prazo fictício. Integração protegida por habilitação, permissões, sigilo e ciência separada. Publicada em 18/12/2026; teste de credencial real pendente.
 
 
 ## Web 1.24.1 — Central Inteligente de Processos (CIP)

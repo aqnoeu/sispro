@@ -6,6 +6,7 @@
 @import './styles/process-cards.css';
 @import './styles/autos.css';
 @import './styles/permissions.css';
+@import './styles/tribunal-settings.css';
 
 * {
   box-sizing: border-box;

@@ -409,7 +409,8 @@ test('PGM indicates an account and only its holder consents',async({browser})=>{
    });
    await login(page);
    await page.getByRole('button',{name:'Menu do usuário'}).click();
-   await page.getByRole('button',{name:'Perfil',exact:true}).click();
+   await page.getByRole('button',{name:'Configurações',exact:true}).click();
+   await page.getByRole('button',{name:'Tribunais',exact:true}).click();
    return page;
   }
   const p=await setup(leader,false);

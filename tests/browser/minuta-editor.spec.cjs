@@ -17,6 +17,7 @@ async function fixture(page,level=2,jurisprudencia=0,autos=0){
   if(p==='/auth/v1/user')return respond({id:uid,email:'qa@example.invalid'});
   if(p.endsWith('/sispro_profiles'))return respond([{user_id:uid,display_name:'QA fictício',role:'user',active:true}]);
   if(p.endsWith('/sispro_read_workspace'))return respond({data,revision,levels});
+  if(p.endsWith('/sispro_mni_poll_grant_v1'))return respond(route.request().postDataJSON().action_arg==='options'?{holders:[],distributors:[]}:null)
   if(p.endsWith('/sispro_professional_profile')){const body=route.request().postDataJSON();professionalRequests.push(body);if(level<1)return respond({},403);if(body.action_arg==='read')return respond(professional);if(body.action_arg==='save'){const e=body.entry_arg;if(e.contextKey!==professional.contextKey||e.revision!==professional.revision)return respond({},409);professional={...professional,profile:e.profile,revision:String(Date.now())};return respond(professional)}return respond({},400)}
   if(p.endsWith('/sispro_minuta_library')){const {action_arg,entry_arg}=route.request().postDataJSON();if(action_arg==='list')return respond({entries:library,context:{key:'fixture:'+uid,name:'QA fictício',role:'Procurador',institution:'Procuradoria fictícia',uid,canWrite:level>=2,canShare:level>=3,canCabinet:level>=3}});if(level<2)return respond({},403);if(action_arg==='save'){if(entry_arg.scope!=='personal'&&level<3)return respond({},403);const item={...entry_arg,id:entry_arg.id||'model-'+(library.length+1),owner_uid:uid,revision:String(Date.now())};library=[...library.filter(x=>x.id!==item.id),item];return respond(item)}if(action_arg==='delete'){library=library.filter(x=>x.id!==entry_arg.id);return respond({deleted:true})}}
   if(p.endsWith('/sispro_write_workspace')){const body=route.request().postDataJSON();if(fail)return respond({code:'failure'},500);if(body.expected_revision!==revision)return respond({},409);data={...data,...body.changes};revision++;return respond(revision)}
@@ -190,11 +191,11 @@ test('biblioteca pessoal: modelo de minuta, variável ausente, revisão, cancela
 
 test('Configurações: criar modelo independente, regras herdadas, aplicar padrão sem trocar texto',async({page})=>{
  await fixture(page);await login(page);await page.goto(origin+'/#/configuracoes')
- await page.getByRole('button',{name:'Peticionamento',exact:true}).click()
+ await page.getByRole('button',{name:'Estilo das peças',exact:true}).click()
  await page.getByRole('button',{name:/Padrão geral de petições/}).click();await page.getByRole('button',{name:'Novo padrão'}).click();await page.getByLabel('Nome do modelo').fill('Padrão QA')
  await expect(page.getByText('Prévia do padrão',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Carregar padrão PGM AMUR'}).click()
  await page.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(page.getByText('Padrão QA',{exact:true})).toBeVisible()
- await page.getByRole('button',{name:'Peticionamento',exact:true}).last().click();await page.getByRole('button',{name:/Modelos de petições/}).click();await page.getByRole('button',{name:'Novo modelo'}).click();await page.getByRole('button',{name:/Criar documento/}).click();await page.getByLabel('Nome do modelo').fill('Modelo independente')
+ await page.getByRole('button',{name:'Estilo das peças',exact:true}).last().click();await page.getByRole('button',{name:/Modelos de petições/}).click();await page.getByRole('button',{name:'Novo modelo'}).click();await page.getByRole('button',{name:/Criar documento/}).click();await page.getByLabel('Nome do modelo').fill('Modelo independente')
  await page.getByRole('textbox',{name:'Documento do modelo'}).fill('Texto {{processo}}')
  await page.getByRole('button',{name:'Salvar modelo',exact:true}).click();await expect(page.getByText('Modelo independente',{exact:true})).toBeVisible()
  await openCard(page,'Contestação QA','Fazer');const ed=page.getByRole('textbox',{name:'Texto da minuta'});await ed.fill('Conteúdo jurídico fictício')
@@ -279,7 +280,7 @@ test('nova minuta abre com estrutura processual e dados pendentes, rascunho reab
 
 test('configuração da abertura é salva e aplicada automaticamente com fundamento editável',async({page})=>{
  await fixture(page);await login(page);await page.goto(origin+'/#/configuracoes')
- await page.getByRole('button',{name:'Peticionamento',exact:true}).last().click()
+ await page.getByRole('button',{name:'Estilo das peças',exact:true}).last().click()
  await page.getByRole('button',{name:/Padrão geral de petições/}).click()
  await page.getByRole('button',{name:'Novo padrão'}).click()
  await page.getByRole('button',{name:'Estrutura inicial',exact:true}).click()
@@ -317,7 +318,7 @@ test('alternância de Minutas não libera Autos sem permissão',async({page})=>{
 
 test('identidade com imagens privadas: cadastro, primeira página, persistência e exportações',async({page})=>{
  const db=await fixture(page);await login(page);await page.goto(origin+'/#/configuracoes')
- await page.getByRole('button',{name:'Peticionamento',exact:true}).last().click()
+ await page.getByRole('button',{name:'Estilo das peças',exact:true}).last().click()
  await page.getByRole('button',{name:/Identidade documental/}).click()
  await page.getByRole('button',{name:'Configurar imagens — Pessoal'}).click()
  const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=600;c.height=60;const ctx=c.getContext('2d');ctx.fillStyle='#006b9a';ctx.fillRect(0,0,600,60);return c.toDataURL('image/png').split(',')[1]}),'base64')
@@ -379,6 +380,9 @@ test('perfil profissional, cofre local e assinatura somente em nova minuta',asyn
  await page.getByLabel('Inserir assinatura textual nas novas minutas').check();
  await page.getByRole('button',{name:'Salvar perfil profissional'}).click();
  await expect(page.getByText('Perfil salvo. A assinatura será aplicada somente às novas minutas.')).toBeVisible();
+ await expect(page.getByLabel('Usuário judicial',{exact:true})).toHaveCount(0);
+ await page.goto(origin+'/#/configuracoes');await page.getByRole('button',{name:'Tribunais',exact:true}).click();
+ await page.getByText('Cofre local anterior e certificado digital',{exact:true}).click();
  await page.getByLabel('Usuário judicial',{exact:true}).fill('usuario-judicial-qa');
  await page.getByLabel('Senha judicial',{exact:true}).fill('senha-judicial-ficticia');
  await page.getByLabel('Frase secreta do cofre',{exact:true}).fill('frase secreta longa QA');
@@ -395,11 +399,12 @@ test('perfil profissional, cofre local e assinatura somente em nova minuta',asyn
  await page.getByLabel('Tribunal',{exact:true}).selectOption('TJES');
  await expect(page.getByText('Credencial criptografada cadastrada neste dispositivo.')).toBeVisible();
  await page.getByLabel('Tipo de certificado previsto').selectOption('A3');
- await page.reload();await expect(page.getByLabel('Nome para assinatura')).toHaveValue('Pessoa Fictícia');
+ await page.reload();await page.getByRole('button',{name:'Tribunais',exact:true}).click();await page.getByText('Cofre local anterior e certificado digital',{exact:true}).click();
  await expect(page.getByLabel('Tipo de certificado previsto')).toHaveValue('A3');
  await expect(page.getByText('Operações reais bloqueadas até homologação.',{exact:false})).toBeVisible();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Excluir credencial local'}).click();
  await expect(page.getByText('Nenhuma credencial cadastrada neste dispositivo.')).toBeVisible();
+ await page.goto(origin+'/#/perfil');await expect(page.getByLabel('Nome para assinatura')).toHaveValue('Pessoa Fictícia');
  await openCard(page,'Contestação QA','Fazer',true);
  await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toContainText('OAB/ES 12345');
  await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toContainText('Pessoa Fictícia');
@@ -408,7 +413,7 @@ test('perfil profissional, cofre local e assinatura somente em nova minuta',asyn
  await expect(page.getByRole('textbox',{name:'Texto da minuta'})).toHaveText('Texto antigo');
 });
 
-test('conectar, trocar e revogar a credencial do PJe no perfil sem persistência local',async({page})=>{
+test('conectar, trocar e revogar a credencial do PJe em Tribunais sem persistência local',async({page})=>{
  test.skip(process.env.MNI_VAULT_BROWSER!=='yes','Esta verificação exige o build isolado com a candidata MNI.')
  await fixture(page)
  const rows=new Map()
@@ -429,30 +434,57 @@ test('conectar, trocar e revogar a credencial do PJe no perfil sem persistência
   const next={connected:true,revision:'fixture-rev-'+(++rev),verifiedAt:'2026-12-13T02:00:00Z'}
   rows.set(input.degree,next);return route.fulfill({json:next})
  })
- await login(page);await page.goto(origin+'/#/perfil')
- const section=page.getByRole('region',{name:'Conectar ao PJe'})
- const fill=async()=>{await section.getByLabel('Usuário do PJe').fill('ficticio-mni');await section.getByLabel('Senha do PJe').fill('senha-ficticia-mni')}
+ await login(page);await page.goto(origin+'/#/perfil');await expect(page.getByText('Conectar ao PJe',{exact:true})).toHaveCount(0);
+ await page.goto(origin+'/#/configuracoes');await page.getByRole('button',{name:'Tribunais',exact:true}).click();
+ const first=page.getByRole('article',{name:'Comunicações · TJES · 1º grau'}),second=page.getByRole('article',{name:'Comunicações · TJES · 2º grau'});
+ await expect(first.getByText('Não conectado',{exact:true})).toBeVisible();await expect(second.getByText('Não conectado',{exact:true})).toBeVisible();
+ await first.getByRole('button',{name:'Configurar'}).click();
+ let section=first
+ const fill=async()=>{await section.getByLabel('Documento ou ID do consultante').fill('ficticio-mni');await section.getByLabel('Senha do tribunal').fill('senha-ficticia-mni')}
  await expect(section.getByText('Não conectado',{exact:true})).toBeVisible()
  await fill();await section.getByRole('button',{name:'Conectar ao PJe',exact:true}).click()
  await expect(section.getByRole('alert')).toContainText('recusou')
  await expect(section.getByText('Não conectado',{exact:true})).toBeVisible()
- await expect(section.getByLabel('Senha do PJe')).toHaveValue('')
+ await expect(section.getByLabel('Senha do tribunal')).toHaveValue('')
  denied=false
  await fill();await section.getByRole('button',{name:'Conectar ao PJe',exact:true}).click()
- await expect(section.getByText('Conectado · última verificação',{exact:false})).toBeVisible()
+ await expect(section.getByText('Conectado',{exact:true})).toBeVisible()
  await fill();await section.getByRole('button',{name:'Atualizar conexão',exact:true}).click()
  await expect.poll(()=>rows.get('1')?.revision).toBe('fixture-rev-2')
  await expect(section.getByRole('button',{name:'Revogar conexão'})).toBeEnabled()
- await section.getByLabel('Grau do PJe').selectOption('2')
+ await first.getByRole('button',{name:'Fechar'}).click();await second.getByRole('button',{name:'Configurar'}).click();section=second
  await expect(section.getByText('Não conectado',{exact:true})).toBeVisible()
  await fill();await section.getByRole('button',{name:'Conectar ao PJe',exact:true}).click()
- await expect(section.getByText('Conectado · última verificação',{exact:false})).toBeVisible()
+ await expect(section.getByText('Conectado',{exact:true})).toBeVisible()
  page.once('dialog',d=>d.accept())
  await section.getByRole('button',{name:'Revogar conexão'}).click()
- await expect(section.getByText('Conexão revogada no Sispro.')).toBeVisible()
- await section.getByLabel('Grau do PJe').selectOption('1')
- await expect(section.getByText('Conectado · última verificação',{exact:false})).toBeVisible()
+ await expect(section.getByText('Conexão revogada no CIP.')).toBeVisible()
+ section=first
+ await expect(section.getByText('Conectado',{exact:true})).toBeVisible()
  const browserStores=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))
  expect(browserStores).not.toContain('ficticio-mni');expect(browserStores).not.toContain('senha-ficticia-mni')
  expect(calls.filter(x=>x.startsWith('revoke'))).toEqual(['revoke:2'])
+})
+
+test('Tribunais separa o cofre local de peticionamento por grau e não aciona o MNI',async({page})=>{
+ await fixture(page);let writes=0
+ await page.route(origin+'/api/mni-conexao',route=>{const input=route.request().postDataJSON();if(input.action!=='status')writes++;return route.fulfill({json:{connected:false,revision:null,verifiedAt:null}})})
+ await login(page);await page.goto(origin+'/#/configuracoes');await page.getByRole('button',{name:'Tribunais',exact:true}).click()
+ const one=page.getByRole('article',{name:'Peticionamento · TJES · 1º grau'}),two=page.getByRole('article',{name:'Peticionamento · TJES · 2º grau'})
+ await expect(one.getByText('Não configurado',{exact:true})).toBeVisible();await expect(two.getByText('Não configurado',{exact:true})).toBeVisible()
+ await two.getByRole('button',{name:'Configurar'}).click()
+ await two.getByLabel('Usuário judicial').fill('ficticio-peticao-2');await two.getByLabel('Senha judicial').fill('senha-ficticia-grau2')
+ await two.getByLabel('Frase secreta do cofre',{exact:true}).fill('frase independente QA');await two.getByLabel('Confirmar frase secreta').fill('frase independente QA')
+ await two.getByRole('button',{name:'Salvar credencial criptografada'}).click()
+ await expect(two.getByText('Salvo no dispositivo',{exact:true})).toBeVisible();await expect(one.getByText('Não configurado',{exact:true})).toBeVisible()
+ expect(writes).toBe(0)
+ const storage=await page.evaluate(()=>JSON.stringify(localStorage));expect(storage).not.toContain('senha-ficticia-grau2');expect(storage).not.toContain('ficticio-peticao-2')
+ await two.getByRole('button',{name:'Fechar'}).click()
+ for(const [width,height] of [[1920,1080],[1366,768],[1024,768],[390,844]]){
+  await page.setViewportSize({width,height});await expect(two.getByRole('button',{name:'Configurar'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()
+ }
+ await page.reload();await page.getByRole('button',{name:'Tribunais',exact:true}).click()
+ await expect(two.getByText('Salvo no dispositivo',{exact:true})).toBeVisible();await expect(one.getByText('Não configurado',{exact:true})).toBeVisible()
+ await two.getByRole('button',{name:'Configurar'}).click();page.once('dialog',d=>d.accept());await two.getByRole('button',{name:'Excluir credencial local'}).click()
+ await expect(two.getByText('Não configurado',{exact:true})).toBeVisible()
 })
