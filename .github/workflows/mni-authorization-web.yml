@@ -1,0 +1,38 @@
+name: MNI — autorização no Perfil (fixtures locais)
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/browser/official.spec.cjs'
+      - 'docs/sql/mni-notice-poll.sql'
+      - 'package.json'
+      - '.github/workflows/mni-authorization-web.yml'
+permissions:
+  contents: read
+jobs:
+  authorization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      VITE_SUPABASE_URL: https://ntvxipvivhhjaebnnvcq.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+      VITE_MNI_VAULT_ENABLED: approved
+      VITE_MNI_POLL_AUTH_ENABLED: approved
+      TEST_MNI_POLL_AUTH: 'true'
+      TEST_LAW_OFFICE: 'yes'
+      OFFICIAL_TEST_ORIGIN: http://127.0.0.1:4173
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Validar marca, cadastro de escritório e autorização sem serviços externos
+        run: |
+          npx vite build --mode web
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -fsS "$OFFICIAL_TEST_ORIGIN/" >/dev/null && break; sleep 1; done
+          npx playwright test 'tests/browser/official\.spec\.cjs$' --grep 'CIP brand|cadastra escritório|PGM indicates' --workers=1 --reporter=line

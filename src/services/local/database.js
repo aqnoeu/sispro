@@ -1,3 +1,4 @@
+import {mergeMniCatalog} from '../../utils/mniCaseView.mjs'
 import {normalizeProfessional} from '../../utils/professionalProfile.mjs'
 import {canOpenRoute} from '../../utils/mechanicAccess.js'
 // Offline document store. Electron persists the data in its per-user directory.
@@ -52,7 +53,17 @@ function resolve(ref, data) {
   const docs = entries.map(([id, data]) => snapshot(id, data))
   return { docs, empty: docs.length === 0, size: docs.length }
 }
-export async function getDocs(ref) { return resolve(ref, cloud ? (await cloud.read()).data : read()) }
+export async function getDocs(ref) {
+ if(!cloud)return resolve(ref,read())
+ const state=await cloud.read()
+ let data=state.data
+ // Virtual rows are added only to collection reads, never to the individual workspace or write payloads.
+ if(ref.name==='processos'&&import.meta.env?.VITE_MNI_AUTOS_ENABLED==='approved'){
+   try{const {rows,uid}=await cloud.mniCatalog();cloud.assertSession(state.session);data=mergeMniCatalog(data,rows,uid)}
+   catch{cloud.assertSession(state.session)}
+ }
+ return resolve(ref,data)
+}
 export function onSnapshot(ref, callback, error) {
   let active = true
   let sequence = 0
@@ -139,6 +150,18 @@ export async function libraryOperation(user,action,entry={}){
  }
  if(action==='delete'){const prior=rows[entry.id];if(!prior||prior.owner_uid!==uid||prior.revision!==entry.revision)throw Error('Acesso revogado ou conflito.');apply(data,{name:'minutaLibrary',id:entry.id},{},false,true);write(data);notify();return {deleted:true}}
  throw Error('Operação inválida.')
+}
+
+export async function mniConnectionOperation(user,action,entry={}){
+ if(!cloud||!user?.isCloud||user.isDemo||user.profileMode!=='standard'||!canOpenRoute(user,'/minutas'))
+  throw Error('Conexão MNI não autorizada.')
+ return cloud.mniConnection(action,entry)
+}
+
+export async function mniPollGrantOperation(user,action,entry={}){
+ if(!cloud||!user?.isCloud||user.isDemo||user.profileMode!=='standard'||!canOpenRoute(user,'/minutas'))
+  throw Error('Autorização de avisos indisponível.')
+ return cloud.mniPollGrant(action,entry)
 }
 
 const professionalDemo=new Map()

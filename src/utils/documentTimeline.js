@@ -9,7 +9,7 @@ export function enrichDocuments(rows,metadata){return rows.map(row=>{
  const pageMatch=String(row.name||'').match(/^(?:\d{3}-)?(?:Documento \d{4,16}|Capa e páginas iniciais|Páginas não identificadas) \(p\. (\d+)-\d+\)\.pdf$/i)
  const pjePage=Number.isSafeInteger(m.pjePage)&&m.pjePage>0?m.pjePage:pageMatch?Number(pageMatch[1]):0,pjeOrder=Number.isSafeInteger(m.pjeOrder)&&m.pjeOrder>0?m.pjeOrder:0
  const type=DOCUMENT_TYPES.includes(m.type)&&m.type!=='Não classificado'?m.type:DOCUMENT_TYPES.find(t=>normalize(t)===normalize(m.pjeType))||'Não classificado'
- return {...row,storageName:row.name,name:m.pjeTitle||row.name,cover,pjeReference,pjePage,pjeOrder,pjeType:m.pjeType||'',type,joinedAt,reference:String(m.reference||pjeReference),indexDate,indexTime,indexDateKind:indexKind,sortDate:joinedAt||indexDate||(pjePage||pjeReference?'':dateKey(row.date)),sortTime:joinedAt?(joinedAt===indexDate&&indexKind==='juntada'?indexTime:''):indexDate?indexTime:'',dateOrigin:joinedAt?'juntada':indexDate&&indexKind?indexKind:pjePage||pjeReference?'pje-desconhecida':row.source==='link'?'referência':'armazenamento'}
+ return {...row,storageName:row.name,name:m.pjeTitle||row.name,cover,pjeReference,pjePage,pjeOrder,pjeType:m.pjeType||'',type,joinedAt,reference:String(m.reference||pjeReference||row.reference||''),indexDate,indexTime,indexDateKind:indexKind,sortDate:joinedAt||indexDate||(pjePage||pjeReference?'':dateKey(row.date)),sortTime:joinedAt?(joinedAt===indexDate&&indexKind==='juntada'?indexTime:''):indexDate?indexTime:'',dateOrigin:joinedAt?'juntada':indexDate&&indexKind?indexKind:pjePage||pjeReference?'pje-desconhecida':row.source==='link'?'referência':'armazenamento'}
 })}
 export function compareTimeline(a,b,ascending=false){
  const direction=ascending?1:-1
