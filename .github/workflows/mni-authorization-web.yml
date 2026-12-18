@@ -1,9 +1,10 @@
-name: MNI — autorização no Perfil (fixtures locais)
+name: MNI — autorização em Tribunais (fixtures locais)
 on:
   pull_request:
     paths:
       - 'src/**'
       - 'tests/browser/official.spec.cjs'
+      - 'tests/browser/minuta-editor.spec.cjs'
       - 'docs/sql/mni-notice-poll.sql'
       - 'package.json'
       - '.github/workflows/mni-authorization-web.yml'
@@ -19,6 +20,7 @@ jobs:
       VITE_MNI_VAULT_ENABLED: approved
       VITE_MNI_POLL_AUTH_ENABLED: approved
       TEST_MNI_POLL_AUTH: 'true'
+      MNI_VAULT_BROWSER: 'yes'
       TEST_LAW_OFFICE: 'yes'
       OFFICIAL_TEST_ORIGIN: http://127.0.0.1:4173
     steps:
@@ -36,3 +38,4 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
           for i in $(seq 1 30); do curl -fsS "$OFFICIAL_TEST_ORIGIN/" >/dev/null && break; sleep 1; done
           npx playwright test 'tests/browser/official\.spec\.cjs$' --grep 'CIP brand|cadastra escritório|PGM indicates' --workers=1 --reporter=line
+          npx playwright test 'tests/browser/minuta-editor\.spec\.cjs$' --grep 'credencial do PJe em Tribunais|Tribunais separa' --workers=1 --reporter=line
